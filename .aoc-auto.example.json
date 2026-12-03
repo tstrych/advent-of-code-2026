@@ -4,5 +4,5 @@
   "budget_usd": 3,
   "timeout_s": 2400,
   "last_day": 12,
-  "smtp_env": "~/Projects/job-radar/.env"
+  "smtp_env": "~/path/to/smtp.env"
 }

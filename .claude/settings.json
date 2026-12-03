@@ -1,12 +1,14 @@
 {
   "permissions": {
     "allow": [
-      "Bash(uv run tools/check.py:*)",
-      "Bash(uv run tools/scale.py:*)",
-      "Bash(uv run tools/peek.py:*)",
-      "Bash(uv run tools/new_day.py:*)",
-      "Bash(uv run tools/aoc_api.py input:*)",
-      "Bash(uv run tools/aoc_api.py puzzle:*)",
+      "Bash(uv run aoc-check:*)",
+      "Bash(uv run aoc-scale:*)",
+      "Bash(uv run aoc-peek:*)",
+      "Bash(uv run aoc-explore:*)",
+      "Bash(uv run aoc-lint:*)",
+      "Bash(uv run aoc-new:*)",
+      "Bash(uv run aoc input:*)",
+      "Bash(uv run aoc puzzle:*)",
       "Bash(head:*)",
       "Bash(wc:*)"
     ],

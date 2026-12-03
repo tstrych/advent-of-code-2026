@@ -5,11 +5,10 @@ usage: aoc-new DAY
 
 from __future__ import annotations
 
-import json
 import sys
 
 from tools import aoc_api
-from tools.common import ROOT, day_dir
+from tools.common import ROOT, Answers, day_dir, save_answers
 
 TEMPLATES = ("solution.py", "PLAN.md")
 
@@ -29,8 +28,8 @@ def scaffold(day: int) -> None:
             (folder / name).write_text("")
             created.append(name)
     if not (folder / "answers.json").exists():
-        answers = {"example1.txt": {"p1": None, "p2": None}, "input.txt": {"p1": None, "p2": None}}
-        (folder / "answers.json").write_text(json.dumps(answers, indent=2) + "\n")
+        answers: Answers = {"example1.txt": {"p1": None, "p2": None}, "input.txt": {"p1": None, "p2": None}}
+        save_answers(day, answers)
         created.append("answers.json")
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 

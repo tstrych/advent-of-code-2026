@@ -14,75 +14,148 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass, field
+from pathlib import Path
 
-from tools.common import DAYS, DEFAULT_TIMEOUT, day_dir, load_answers, run_part
+from tools.common import DAYS, DEFAULT_TIMEOUT, Answer, RunResult, day_dir, load_answers, run_part
+
+PARTS = (1, 2)
+INPUT_FILE = "input.txt"
+EXAMPLE_TIMEOUT = 10.0  # examples are tiny: anything slower is a hang
+DIFF_TIMEOUT = 60.0
+DIFF_MISMATCH = "MISMATCH"
+DIFF_OK = "ok"
 
 
-def check_day(day: int, examples_only: bool, diff: bool, timeout: float, verbose: bool) -> bool:
-    d = day_dir(day)
-    if not (d / "solution.py").exists():
+@dataclass(frozen=True)
+class CheckOptions:
+    """What to run for each day."""
+
+    examples_only: bool
+    diff: bool
+    timeout: float
+    verbose: bool
+
+
+@dataclass
+class DayReport:
+    """Collected one-line entries for a day and whether everything passed."""
+
+    entries: list[str] = field(default_factory=list)
+    passed: bool = True
+
+    def add(self, entry: str | None, failed: bool = False) -> None:
+        """Record an entry (None = nothing worth printing); a failure flips the day to FAIL."""
+        if entry is not None:
+            self.entries.append(entry)
+        if failed:
+            self.passed = False
+
+    def line(self, day: int) -> str:
+        """The token-cheap summary: `dayNN PASS | item | item`."""
+        status = "PASS" if self.passed else "FAIL"
+        return " | ".join([f"day{day:02d} {status}", *self.entries])
+
+
+def _crash_entry(tag: str, outcome: RunResult, limit: float) -> str | None:
+    """Entry for a run that produced no answer at all (killed or raised)."""
+    if outcome.get("timeout"):
+        return f"{tag} SLOW >{limit:g}s"
+    error = outcome.get("err")
+    if error is not None:
+        return f"{tag} ERR {error}"
+    return None
+
+
+def _answer_entry(
+    tag: str, outcome: RunResult, want: Answer, *, verbose: bool, is_input: bool
+) -> tuple[str | None, bool]:
+    """Compare an answer with the expectation: (entry or None, failed). Real-input passes are always shown."""
+    answer = outcome.get("ans")
+    seconds = outcome.get("t", 0)
+    if answer is None:
+        return (f"{tag} TODO" if verbose or want is not None else None), False
+    if want is None:
+        return f"{tag}={answer}? {seconds:.2f}s", False
+    if str(want) != answer:
+        return f"{tag} FAIL got {answer} want {want}", True
+    return (f"{tag} ok {seconds:.2f}s" if verbose or is_input else None), False
+
+
+def _has_content(path: Path) -> bool:
+    return path.exists() and bool(path.read_text().strip())
+
+
+def _check_file(day: int, filename: str, expected: dict[str, Answer], options: CheckOptions, report: DayReport) -> None:
+    """Run both parts on one input file and record the outcomes."""
+    is_input = filename == INPUT_FILE
+    label = "in" if is_input else filename.removesuffix(".txt").replace("example", "ex")
+    limit = options.timeout if is_input else min(options.timeout, EXAMPLE_TIMEOUT)
+    for part in PARTS:
+        want = expected.get(f"p{part}")
+        if want is None and not is_input:
+            continue  # no expectation for this example/part
+        outcome = run_part(day, part, filename, limit)
+        tag = f"{label}.p{part}"
+        crash = _crash_entry(tag, outcome, limit)
+        if crash is None:
+            report.add(*_answer_entry(tag, outcome, want, verbose=options.verbose, is_input=is_input))
+        else:
+            report.add(crash, failed=True)
+
+
+def _check_diff(day: int, report: DayReport) -> None:
+    """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
+    for part in PARTS:
+        outcome = run_part(day, part, "-", DIFF_TIMEOUT, mode="diff")
+        verdict = outcome.get("ans")
+        error = outcome.get("err")
+        if verdict == DIFF_MISMATCH:
+            report.add(f"diff.p{part} {outcome.get('note')}", failed=True)
+        elif verdict == DIFF_OK:
+            report.add(f"diff.p{part} ok")
+        elif error is not None:
+            report.add(f"diff.p{part} ERR {error}", failed=True)
+
+
+def check_day(day: int, options: CheckOptions) -> bool:
+    """Check one day, print its summary line and return whether it passed."""
+    folder = day_dir(day)
+    if not (folder / "solution.py").exists():
         print(f"day{day:02d} missing")
         return False
-    answers = load_answers(day)
-    items, ok = [], True
-    for fname, exp in answers.items():
-        is_input = fname == "input.txt"
-        if is_input and examples_only:
+    report = DayReport()
+    for filename, expected in load_answers(day).items():
+        if filename == INPUT_FILE and options.examples_only:
             continue
-        if not (d / fname).exists() or not (d / fname).read_text().strip():
-            continue
-        label = "in" if is_input else fname.removesuffix(".txt").replace("example", "ex")
-        for part in (1, 2):
-            want = exp.get(f"p{part}")
-            if want is None and not is_input:
-                continue  # no expectation for this example/part
-            r = run_part(day, part, fname, timeout if is_input else min(timeout, 10))
-            tag = f"{label}.p{part}"
-            if "timeout" in r:
-                items.append(f"{tag} SLOW >{timeout:g}s")
-                ok = False
-            elif "err" in r:
-                items.append(f"{tag} ERR {r['err']}")
-                ok = False
-            elif r["ans"] is None:
-                if verbose or want is not None:
-                    items.append(f"{tag} TODO")
-            elif want is None:
-                items.append(f"{tag}={r['ans']}? {r['t']:.2f}s")
-            elif str(want) != r["ans"]:
-                items.append(f"{tag} FAIL got {r['ans']} want {want}")
-                ok = False
-            elif verbose or is_input:
-                items.append(f"{tag} ok {r['t']:.2f}s")
-    if diff:
-        for part in (1, 2):
-            r = run_part(day, part, "-", 60, mode="diff")
-            if r.get("ans") == "MISMATCH":
-                items.append(f"diff.p{part} {r['note']}")
-                ok = False
-            elif r.get("ans") == "ok":
-                items.append(f"diff.p{part} ok")
-            elif "err" in r:
-                items.append(f"diff.p{part} ERR {r['err']}")
-                ok = False
-    print(f"day{day:02d} {'PASS' if ok else 'FAIL'}" + (" | " + " | ".join(items) if items else ""))
-    return ok
+        if _has_content(folder / filename):
+            _check_file(day, filename, expected, options, report)
+    if options.diff:
+        _check_diff(day, report)
+    print(report.line(day))
+    return report.passed
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("days", nargs="*", type=int)
-    ap.add_argument("--all", action="store_true")
-    ap.add_argument("--examples", action="store_true")
-    ap.add_argument("--diff", action="store_true")
-    ap.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
-    ap.add_argument("-v", "--verbose", action="store_true")
-    a = ap.parse_args()
-    days = a.days or ([int(p.name[3:]) for p in sorted(DAYS.glob("day[0-9][0-9]"))] if a.all else [])
+def _all_days() -> list[int]:
+    return [int(folder.name.removeprefix("day")) for folder in sorted(DAYS.glob("day[0-9][0-9]"))]
+
+
+def main() -> None:
+    """CLI entry point."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("days", nargs="*", type=int)
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--examples", action="store_true")
+    parser.add_argument("--diff", action="store_true")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    parser.add_argument("-v", "--verbose", action="store_true")
+    args = parser.parse_args()
+    days = _all_days() if args.all and not args.days else args.days
     if not days:
-        ap.error("give a day or --all")
-    results = [check_day(d, a.examples, a.diff, a.timeout, a.verbose) for d in days]
-    sys.exit(0 if all(results) else 1)
+        parser.error("give a day or --all")
+    options = CheckOptions(examples_only=args.examples, diff=args.diff, timeout=args.timeout, verbose=args.verbose)
+    outcomes = [check_day(day, options) for day in days]
+    sys.exit(0 if all(outcomes) else 1)
 
 
 if __name__ == "__main__":

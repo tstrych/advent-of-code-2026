@@ -1,51 +1,48 @@
-"""Shared helpers. Import with: from lib.aoc import *"""
+"""Shared helpers for daily solutions. Import explicitly, e.g. `from lib.aoc import bfs, lines`."""
 
 from __future__ import annotations
 
 import heapq
 import math
+import os
 import re
-from collections import Counter, defaultdict, deque
-from functools import cache
-from itertools import combinations, pairwise, permutations, product
+from collections import deque
+from collections.abc import Callable, Hashable, Iterable, Mapping
+from concurrent.futures import ProcessPoolExecutor
+from typing import overload
 
-__all__ = [
-    "DIRS4",
-    "DIRS8",
-    "Counter",
-    "bfs",
-    "blocks",
-    "cache",
-    "combinations",
-    "defaultdict",
-    "deque",
-    "dijkstra",
-    "find_cycle",
-    "grid",
-    "grid_find",
-    "heapq",
-    "ints",
-    "lines",
-    "math",
-    "merge_intervals",
-    "nbrs4",
-    "nbrs8",
-    "pairwise",
-    "permutations",
-    "pmap",
-    "product",
-    "re",
-]
+type Point = tuple[int, int]  # (row, col)
+type Grid = dict[Point, str]
+type Interval = tuple[int, int]  # inclusive [low, high]
+type WeightedEdges[State] = Iterable[tuple[State, int]]  # (next_state, cost) pairs
 
-_INT = re.compile(r"-?\d+")
+_INT_PATTERN = re.compile(r"-?\d+")
+_FALLBACK_WORKERS = 4  # when os.cpu_count() is unknown
+_CHUNKS_PER_WORKER = 4  # several chunks per worker balance uneven task costs
+
+# --- directions as (d_row, d_col); row grows downwards -----------------------------------------
+NORTH: Point = (-1, 0)
+EAST: Point = (0, 1)
+SOUTH: Point = (1, 0)
+WEST: Point = (0, -1)
+DIRS4: tuple[Point, ...] = (NORTH, EAST, SOUTH, WEST)  # clockwise
+NORTH_EAST: Point = (-1, 1)
+SOUTH_EAST: Point = (1, 1)
+SOUTH_WEST: Point = (1, -1)
+NORTH_WEST: Point = (-1, -1)
+DIRS8: tuple[Point, ...] = (*DIRS4, NORTH_EAST, SOUTH_EAST, SOUTH_WEST, NORTH_WEST)
 
 
-def ints(s: str) -> list[int]:
+# --- parsing ------------------------------------------------------------------------------------
+
+
+def ints(text: str) -> list[int]:
     """All integers in a string (handles negatives)."""
-    return [int(x) for x in _INT.findall(s)]
+    return [int(token) for token in _INT_PATTERN.findall(text)]
 
 
 def lines(text: str) -> list[str]:
+    """Non-empty-trimmed lines of the input."""
     return text.strip("\n").split("\n")
 
 
@@ -54,106 +51,151 @@ def blocks(text: str) -> list[str]:
     return text.strip("\n").split("\n\n")
 
 
-# --- grids: complex numbers are compact; use (r, c) tuples ---------------
-DIRS4 = [(-1, 0), (0, 1), (1, 0), (0, -1)]  # N E S W (clockwise)
-DIRS8 = DIRS4 + [(-1, 1), (1, 1), (1, -1), (-1, -1)]
+# --- grids: (row, col) tuples ------------------------------------------------------------------
+def grid(text: str) -> tuple[Grid, int, int]:
+    """Return ({(row, col): char}, height, width)."""
+    rows = lines(text)
+    cells: Grid = {}
+    for row, line in enumerate(rows):
+        cells.update({(row, col): char for col, char in enumerate(line)})
+    return cells, len(rows), len(rows[0])
 
 
-def grid(text: str) -> tuple[dict[tuple[int, int], str], int, int]:
-    """Return ({(r,c): ch}, height, width)."""
-    ls = lines(text)
-    return {(r, c): ch for r, row in enumerate(ls) for c, ch in enumerate(row)}, len(ls), len(ls[0])
+def grid_find(cells: Mapping[Point, str], char: str) -> list[Point]:
+    """All positions holding `char`."""
+    return [point for point, cell in cells.items() if cell == char]
 
 
-def grid_find(g: dict, ch: str) -> list[tuple[int, int]]:
-    return [p for p, v in g.items() if v == ch]
+def nbrs4(point: Point) -> list[Point]:
+    """The 4 orthogonal neighbours (N E S W); no bounds check."""
+    row, col = point
+    return [(row + d_row, col + d_col) for d_row, d_col in DIRS4]
 
 
-def nbrs4(p):
-    r, c = p
-    return [(r + dr, c + dc) for dr, dc in DIRS4]
+def nbrs8(point: Point) -> list[Point]:
+    """The 8 neighbours including diagonals; no bounds check."""
+    row, col = point
+    return [(row + d_row, col + d_col) for d_row, d_col in DIRS8]
 
 
-def nbrs8(p):
-    r, c = p
-    return [(r + dr, c + dc) for dr, dc in DIRS8]
-
-
-# --- search ---------------------------------------------------------------
-def bfs(start, neighbors, goal=None) -> dict:
-    """Unweighted shortest distances. neighbors(state) -> iterable. Stops early at goal(state)."""
+# --- search ------------------------------------------------------------------------------------
+def bfs[State: Hashable](
+    start: State,
+    neighbors: Callable[[State], Iterable[State]],
+    goal: Callable[[State], bool] | None = None,
+) -> dict[State, int]:
+    """Unweighted shortest distances from `start`. Stops early once goal(state) is popped."""
     dist = {start: 0}
-    q = deque([start])
-    while q:
-        s = q.popleft()
-        if goal and goal(s):
+    queue = deque([start])
+    while queue:
+        current = queue.popleft()
+        if goal is not None and goal(current):
             return dist
-        for n in neighbors(s):
-            if n not in dist:
-                dist[n] = dist[s] + 1
-                q.append(n)
+        for following in neighbors(current):
+            if following not in dist:
+                dist[following] = dist[current] + 1
+                queue.append(following)
     return dist
 
 
-def dijkstra(start, neighbors, goal=None) -> dict:
-    """neighbors(state) -> iterable of (next_state, cost). States must be orderable or hashable+tiebreak."""
+def dijkstra[State: Hashable](
+    start: State,
+    neighbors: Callable[[State], WeightedEdges[State]],
+    goal: Callable[[State], bool] | None = None,
+) -> dict[State, int]:
+    """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable."""
     dist = {start: 0}
-    pq = [(0, 0, start)]
-    tick = 0
-    while pq:
-        d, _, s = heapq.heappop(pq)
-        if d > dist.get(s, math.inf):
+    heap: list[tuple[int, int, State]] = [(0, 0, start)]
+    tiebreak = 0
+    while heap:
+        cost, _, current = heapq.heappop(heap)
+        if cost > dist.get(current, math.inf):
             continue
-        if goal and goal(s):
+        if goal is not None and goal(current):
             return dist
-        for n, w in neighbors(s):
-            nd = d + w
-            if nd < dist.get(n, math.inf):
-                dist[n] = nd
-                tick += 1
-                heapq.heappush(pq, (nd, tick, n))
+        for following, step_cost in neighbors(current):
+            new_cost = cost + step_cost
+            if new_cost < dist.get(following, math.inf):
+                dist[following] = new_cost
+                tiebreak += 1
+                heapq.heappush(heap, (new_cost, tiebreak, following))
     return dist
 
 
-# --- the classic "10^9 iterations" escape ----------------------------------
-def find_cycle(state, step, key=lambda s: s, total: int | None = None):
-    """Iterate step() until a state repeats.
-    Returns (start, length) or, if total given, the state after `total` steps."""
-    seen: dict = {}
-    history = []
-    i = 0
-    while (k := key(state)) not in seen:
-        seen[k] = i
+# --- the classic "10^9 iterations" escape ------------------------------------------------------
+@overload
+def find_cycle[State](
+    state: State,
+    step: Callable[[State], State],
+    key: Callable[[State], Hashable] | None = None,
+    total: None = None,
+) -> tuple[int, int]: ...
+
+
+@overload
+def find_cycle[State](
+    state: State,
+    step: Callable[[State], State],
+    key: Callable[[State], Hashable] | None = None,
+    *,
+    total: int,
+) -> State: ...
+
+
+def find_cycle[State](
+    state: State,
+    step: Callable[[State], State],
+    key: Callable[[State], Hashable] | None = None,
+    total: int | None = None,
+) -> tuple[int, int] | State:
+    """Iterate step() until the state (or key(state), when given) repeats.
+
+    Returns (cycle_start, cycle_length), or, if `total` is given, the state after `total` steps.
+    """
+    first_seen: dict[Hashable, int] = {}
+    history: list[State] = []
+    fingerprint = state if key is None else key(state)
+    while fingerprint not in first_seen:
+        first_seen[fingerprint] = len(history)
         history.append(state)
         state = step(state)
-        i += 1
-        if total is not None and i == total:
+        if len(history) == total:
             return state
-    start, length = seen[k], i - seen[k]
+        fingerprint = state if key is None else key(state)
+    cycle_start = first_seen[fingerprint]
+    cycle_length = len(history) - cycle_start
     if total is None:
-        return start, length
-    return history[start + (total - start) % length]
+        return cycle_start, cycle_length
+    return history[cycle_start + (total - cycle_start) % cycle_length]
 
 
-def merge_intervals(iv: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Merge inclusive intervals [a, b]."""
-    out: list[list[int]] = []
-    for a, b in sorted(iv):
-        if out and a <= out[-1][1] + 1:
-            out[-1][1] = max(out[-1][1], b)
+def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
+    """Merge inclusive intervals [low, high]; touching ones (high + 1 == next low) merge too."""
+    merged: list[Interval] = []
+    for low, high in sorted(intervals):
+        if merged and low <= merged[-1][1] + 1:
+            last_low, last_high = merged.pop()
+            merged.append((last_low, max(last_high, high)))
         else:
-            out.append([a, b])
-    return [tuple(x) for x in out]
+            merged.append((low, high))
+    return merged
 
 
-# --- parallelism: last resort (≤ cores× speedup); fix the algorithm first -------------------
-def pmap(fn, items, chunksize: int | None = None) -> list:
+# --- parallelism: last resort (<= cores x speedup); fix the algorithm first --------------------
+type Task[Arg, Out] = Callable[[Arg], Out]
+
+
+def pmap[Arg, Out](
+    func: Task[Arg, Out],
+    inputs: Iterable[Arg],
+    chunksize: int | None = None,
+) -> list[Out]:
     """Parallel map over processes (true parallelism for CPU-bound work).
-    `fn` must be a top-level function in solution.py (lambdas/closures can't be pickled)."""
-    import os
-    from concurrent.futures import ProcessPoolExecutor
 
-    items = list(items)
-    workers = os.cpu_count() or 4
-    with ProcessPoolExecutor(workers) as ex:
-        return list(ex.map(fn, items, chunksize=chunksize or max(1, len(items) // (workers * 4))))
+    `func` must be a top-level function in solution.py (lambdas/closures can't be pickled).
+    """
+    tasks = list(inputs)
+    workers = os.cpu_count() or _FALLBACK_WORKERS
+    chunk = chunksize or max(1, len(tasks) // (workers * _CHUNKS_PER_WORKER))
+    with ProcessPoolExecutor(workers) as executor:
+        return list(executor.map(func, tasks, chunksize=chunk))

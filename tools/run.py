@@ -1,8 +1,8 @@
-"""Low-level runner (used by check/scale). Prints one JSON line.
+"""Low-level runner (used by check/scale). Prints one JSON line {"ans": str|None, "t": float[, "note": str]}.
 
-run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff]
-mode=diff: needs gen(rng)->text and bruteN(data) in solution.py; FILE is ignored,
-           runs 200 random small cases, reports the first mismatch.
+run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff] [--cases N]
+mode=diff: needs gen(rng)->text and bruteN(parsed) in solution.py; FILE is ignored,
+           runs --cases random small cases, reports the first mismatch.
 """
 
 from __future__ import annotations
@@ -13,65 +13,116 @@ import json
 import random
 import sys
 import time
-from pathlib import Path
+from collections.abc import Callable
+from types import ModuleType
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.setrecursionlimit(100_000)
+from tools.common import day_dir
+
+RECURSION_LIMIT = 100_000  # memoised recursion over deep states is a common AoC pattern
+DEFAULT_DIFF_CASES = 200
+DIFF_SEED = 1  # fixed so a reported mismatch is reproducible
+NOTE_MAX_CHARS = 400
+
+sys.setrecursionlimit(RECURSION_LIMIT)
+
+type KwValue = int | float | str
+type Solver = Callable[..., object]
+type Generator = Callable[[random.Random], str]
 
 
-def num(v: str):
+def _coerce(raw: str) -> KwValue:
+    """'1e9' -> 1000000000, '0.5' -> 0.5, anything non-numeric stays a string."""
     try:
-        f = float(v)
-        return int(f) if f.is_integer() else f
+        number = float(raw)
     except ValueError:
-        return v
+        return raw
+    return int(number) if number.is_integer() else number
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("day", type=int)
-    ap.add_argument("part", type=int)
-    ap.add_argument("file")
-    ap.add_argument("--kw", action="append", default=[])
-    ap.add_argument("--lines", type=int)
-    ap.add_argument("--mode", default="run")
-    ap.add_argument("--cases", type=int, default=200)
-    a = ap.parse_args()
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("day", type=int)
+    parser.add_argument("part", type=int)
+    parser.add_argument("file")
+    parser.add_argument("--kw", action="append", default=[])
+    parser.add_argument("--lines", type=int)
+    parser.add_argument("--mode", default="run")
+    parser.add_argument("--cases", type=int, default=DEFAULT_DIFF_CASES)
+    return parser.parse_args()
 
-    d = ROOT / "days" / f"day{a.day:02d}"
-    # A real package module (installed editable by uv), so process-pool workers can re-import it.
-    mod = importlib.import_module(f"days.day{a.day:02d}.solution")
-    fn = getattr(mod, f"part{a.part}")
-    kw = {k: num(v) for k, v in (x.split("=", 1) for x in a.kw)}
 
-    if a.mode == "diff":
-        brute = getattr(mod, f"brute{a.part}", None)
-        gen = getattr(mod, "gen", None)
-        if not (brute and gen):
-            print(json.dumps({"ans": None, "t": 0, "note": f"no gen/brute{a.part}"}))
-            return
-        rng = random.Random(1)
-        t0 = time.perf_counter()
-        for i in range(a.cases):
-            text = gen(rng)
-            fast, slow = fn(mod.parse(text), **kw), brute(mod.parse(text), **kw)
-            if str(fast) != str(slow):
-                print(
-                    json.dumps(
-                        {"ans": "MISMATCH", "t": 0, "note": f"case {i}: fast={fast} brute={slow} input={text!r}"[:400]}
-                    )
-                )
-                return
-        print(json.dumps({"ans": "ok", "t": time.perf_counter() - t0, "note": f"{a.cases} cases"}))
+def _emit(answer: str | None, elapsed: float, note: str | None = None) -> None:
+    report: dict[str, str | float | None] = {"ans": answer, "t": elapsed}
+    if note is not None:
+        report["note"] = note
+    print(json.dumps(report))
+
+
+def _parsed(solution: ModuleType, text: str) -> object:
+    parse: Callable[[str], object] = solution.parse
+    return parse(text)
+
+
+def _parse_kwargs(pairs: list[str]) -> dict[str, KwValue]:
+    """['steps=1e9', 'name=x'] -> {'steps': 1000000000, 'name': 'x'}."""
+    kwargs: dict[str, KwValue] = {}
+    for pair in pairs:
+        name, raw = pair.split("=", 1)
+        kwargs[name] = _coerce(raw)
+    return kwargs
+
+
+def _mismatch(
+    solution: ModuleType, solvers: tuple[Solver, Solver], text: str, kwargs: dict[str, KwValue]
+) -> str | None:
+    """Describe how the fast and brute answers differ on one input, or None when they agree."""
+    fast, brute = solvers
+    fast_answer = fast(_parsed(solution, text), **kwargs)
+    brute_answer = brute(_parsed(solution, text), **kwargs)
+    if str(fast_answer) == str(brute_answer):
+        return None
+    return f"fast={fast_answer} brute={brute_answer} input={text!r}"
+
+
+def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases: int) -> None:
+    fast: Solver = getattr(solution, f"part{part}")
+    brute: Solver | None = getattr(solution, f"brute{part}", None)
+    generate: Generator | None = getattr(solution, "gen", None)
+    if brute is None or generate is None:
+        _emit(None, 0, f"no gen/brute{part}")
         return
+    rng = random.Random(DIFF_SEED)
+    started = time.perf_counter()
+    for case in range(cases):
+        mismatch = _mismatch(solution, (fast, brute), generate(rng), kwargs)
+        if mismatch is not None:
+            _emit("MISMATCH", 0, f"case {case}: {mismatch}"[:NOTE_MAX_CHARS])
+            return
+    _emit("ok", time.perf_counter() - started, f"{cases} cases")
 
-    text = (d / a.file).read_text()
-    if a.lines:
-        text = "\n".join(text.strip("\n").split("\n")[: a.lines]) + "\n"
-    t0 = time.perf_counter()
-    ans = fn(mod.parse(text), **kw)
-    t = time.perf_counter() - t0
-    print(json.dumps({"ans": None if ans is None else str(ans), "t": t}))
+
+def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, KwValue]) -> None:
+    text = (day_dir(args.day) / args.file).read_text()
+    if args.lines:
+        kept = "\n".join(text.strip("\n").split("\n")[: args.lines])
+        text = f"{kept}\n"
+    solve: Solver = getattr(solution, f"part{args.part}")
+    started = time.perf_counter()
+    answer = solve(_parsed(solution, text), **kwargs)
+    elapsed = time.perf_counter() - started
+    _emit(None if answer is None else str(answer), elapsed)
+
+
+def main() -> None:
+    """CLI entry point."""
+    args = _parse_args()
+    # A real package module (installed editable by uv), so process-pool workers can re-import it.
+    solution = importlib.import_module(f"days.day{args.day:02d}.solution")
+    kwargs = _parse_kwargs(args.kw)
+    if args.mode == "diff":
+        _run_diff(solution, args.part, kwargs, args.cases)
+    else:
+        _run_file(solution, args, kwargs)
 
 
 if __name__ == "__main__":
