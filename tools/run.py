@@ -1,7 +1,7 @@
 """Low-level runner (used by check/scale). Prints one JSON line {"ans": str|None, "t": float[, "note": str]}.
 
 run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff] [--cases N]
-mode=diff: needs gen(rng)->text and bruteN(parsed) in solution.py; FILE is ignored,
+mode=diff: needs gen(rng)->text and bruteN(parsed) in solution/solve.py; FILE is ignored,
            runs --cases random small cases, reports the first mismatch.
 """
 
@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from types import ModuleType
 
-from tools.common import day_dir
+from tools.common import input_dir, solution_module
 
 RECURSION_LIMIT = 100_000  # memoised recursion over deep states is a common AoC pattern
 DEFAULT_DIFF_CASES = 200
@@ -102,7 +102,7 @@ def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases
 
 
 def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, KwValue]) -> None:
-    text = (day_dir(args.day) / args.file).read_text()
+    text = (input_dir(args.day) / args.file).read_text()
     if args.lines:
         kept = "\n".join(text.strip("\n").split("\n")[: args.lines])
         text = f"{kept}\n"
@@ -117,7 +117,7 @@ def main() -> None:
     """CLI entry point."""
     args = _parse_args()
     # A real package module (installed editable by uv), so process-pool workers can re-import it.
-    solution = importlib.import_module(f"days.day{args.day:02d}.solution")
+    solution = importlib.import_module(solution_module(args.day))
     kwargs = _parse_kwargs(args.kw)
     if args.mode == "diff":
         _run_diff(solution, args.part, kwargs, args.cases)

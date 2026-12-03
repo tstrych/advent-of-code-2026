@@ -9,7 +9,7 @@ import re
 import sys
 from collections import Counter
 
-from tools.common import day_dir
+from tools.common import input_dir
 
 INT_PATTERN = re.compile(r"-?\d+")
 MAX_BLOCKS_SHOWN = 12
@@ -76,7 +76,7 @@ def main() -> None:
     """CLI entry point."""
     day = int(sys.argv[1])
     filename = sys.argv[2] if len(sys.argv) > 2 else "input.txt"
-    print("\n".join(describe(filename, (day_dir(day) / filename).read_text())))
+    print("\n".join(describe(filename, (input_dir(day) / filename).read_text())))
 
 
 if __name__ == "__main__":

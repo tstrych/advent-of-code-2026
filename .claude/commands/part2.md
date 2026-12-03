@@ -1,16 +1,16 @@
 ---
 description: PLAN part 2 of an AoC day (Opus) — complexity-first. No solution code.
-argument-hint: <day number> [extra hints, e.g. "too high: 123"]
+argument-hint: "<day number> [extra hints, e.g. too high 123]"
 model: claude-opus-5-5
 allowed-tools: Bash(uv run aoc puzzle:*), Bash(uv run aoc-check:*), Bash(uv run aoc-peek:*), Bash(uv run aoc-explore:*)
 ---
 Part 2 for day $ARGUMENTS — PLANNING phase.
 !`uv run aoc puzzle $0`
 
-You are the planner. Do NOT write `solution.py` code; `/impl` (Sonnet) implements from your plan.
-Read ONLY the part 2 section of `puzzle.md` (or what I paste). Then, per CLAUDE.md:
-1. Add the part 2 example answer to `answers.json`.
-2. Fill the Part 2 section of `PLAN.md`: what scaled, naive cost, escape route, target ops (< 60s hard limit).
+You are the planner. Do NOT write code in `days/dayNN/solution/` except `explore.py`; `/impl` (Sonnet) implements from your plan.
+Read ONLY the part 2 section of `input/puzzle.md` (or what I paste). Then, per CLAUDE.md:
+1. Add the part 2 example answer to `output/answers.json`.
+2. Fill the Part 2 section of `output/PLAN.md`: what scaled, naive cost, escape route, target ops (< 60s hard limit).
    If naive > 1e8 ops, the plan must NOT be the naive version.
 3. Spell the algorithm out as numbered steps, plus: whether `brute2` + `gen` are needed for a `--diff`
    check, and the exact `uv run aoc-scale ...` command to run if part 2 has a size/steps parameter.

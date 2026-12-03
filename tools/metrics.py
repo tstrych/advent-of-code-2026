@@ -1,6 +1,6 @@
 """Size and quality metrics of one day's code, for the daily email.
 
-Counts every Python module in days/dayNN except an empty `__init__.py`: files, non-blank lines,
+Counts every Python module in days/dayNN/solution except an empty `__init__.py`: files, non-blank lines,
 functions, classes and the longest function, plus the quality-gate verdict for the folder.
 """
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
 
-from tools.common import ROOT, day_dir
+from tools.common import ROOT, solution_dir
 from tools.quality import collect_issues
 
 
@@ -62,8 +62,8 @@ def _nonblank_lines(source: str) -> int:
 
 
 def code_stats(day: int) -> CodeStats:
-    """Measure days/dayNN."""
-    folder = day_dir(day)
+    """Measure days/dayNN/solution."""
+    folder = solution_dir(day)
     modules = [module for module in sorted(folder.glob("*.py")) if _is_code(module)]
     sources = [module.read_text() for module in modules]
     trees = [ast.parse(source) for source in sources]

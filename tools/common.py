@@ -37,13 +37,33 @@ class RunOptions(TypedDict, total=False):
 
 
 def day_dir(day: int | str) -> Path:
-    """Folder of one day, e.g. days/day05."""
+    """Folder of one day, e.g. days/day05 (holds input/, solution/, output/)."""
     return DAYS / f"day{int(day):02d}"
+
+
+def input_dir(day: int | str) -> Path:
+    """Private puzzle material: puzzle.md, input.txt, example*.txt (git-ignored)."""
+    return day_dir(day) / "input"
+
+
+def solution_dir(day: int | str) -> Path:
+    """The day's Python package: solve.py (parse/part1/part2) plus any helper modules."""
+    return day_dir(day) / "solution"
+
+
+def output_dir(day: int | str) -> Path:
+    """What the agents and tools produced: PLAN.md, AGENT_LOG.md, answers, attempts, emails/."""
+    return day_dir(day) / "output"
+
+
+def solution_module(day: int | str, name: str = "solve") -> str:
+    """Import path of a module in the day's solution package."""
+    return f"days.day{int(day):02d}.solution.{name}"
 
 
 def load_answers(day: int | str) -> Answers:
     """Expected answers per file and part (empty when the day has none yet)."""
-    answers_path = day_dir(day) / ANSWERS_FILE
+    answers_path = output_dir(day) / ANSWERS_FILE
     if not answers_path.exists():
         return {}
     return cast(Answers, json.loads(answers_path.read_text()))
@@ -52,7 +72,8 @@ def load_answers(day: int | str) -> Answers:
 def save_answers(day: int | str, answers: Answers) -> None:
     """Write answers.json (pretty, trailing newline)."""
     serialized = json.dumps(answers, indent=2)
-    (day_dir(day) / ANSWERS_FILE).write_text(f"{serialized}\n")
+    output_dir(day).mkdir(parents=True, exist_ok=True)
+    (output_dir(day) / ANSWERS_FILE).write_text(f"{serialized}\n")
 
 
 def run_part(

@@ -192,7 +192,7 @@ def pmap[Arg, Out](
 ) -> list[Out]:
     """Parallel map over processes (true parallelism for CPU-bound work).
 
-    `func` must be a top-level function in solution.py (lambdas/closures can't be pickled).
+    `func` must be a top-level function in a solution module (lambdas/closures can't be pickled).
     """
     tasks = list(inputs)
     workers = os.cpu_count() or _FALLBACK_WORKERS

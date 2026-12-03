@@ -1,4 +1,4 @@
-"""Day DD — see PLAN.md.
+"""Day 01 entry point — see output/PLAN.md.
 
 Contract (tools/run.py and aoc-check rely on these module-level names):
   parse(text: str) -> Puzzle      raw input -> typed structure; set the `Puzzle` alias below to its shape

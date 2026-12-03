@@ -84,7 +84,8 @@ class DayReport:
         rounds = ", ".join(f"p{part} round {round_no}" for part, round_no in solved_rounds if round_no)
         if self.dry:
             return f"AoC day {self.day}: dry run OK ({rounds}) · ${day_cost:.2f}"
-        return f"AoC {aoc_api.YEAR} day {self.day}: solved ⭐⭐ ({rounds}) · ${day_cost:.2f}"
+        verb = "re-solved (verified against accepted answers, not submitted)" if self.cfg.get("rerun") else "solved"
+        return f"AoC {aoc_api.YEAR} day {self.day}: {verb} ⭐⭐ ({rounds}) · ${day_cost:.2f}"
 
     def body(self) -> str:
         """Per part: status + round, reason, history, cost; then resume hint, total cost and models."""

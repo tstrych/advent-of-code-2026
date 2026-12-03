@@ -4,6 +4,8 @@
                            exits quietly outside the event
   aoc-auto 3               a specific day (resumes: parts already solved are skipped)
   aoc-auto 3 --no-submit   solve + verify only, email/print the answers it would submit
+  aoc-auto 3 --rerun       re-solve a solved day: no AoC submission, no e-mail; answers are checked
+                           against the ones AoC accepted, then the day is published
 
 Per part, up to MAX_ROUNDS rounds of: Opus plans (resumed session on revisions) → Sonnet implements
 (fresh session, PLAN.md is the hand-off) → `tools.check` + the real input → this script submits.
@@ -88,20 +90,20 @@ RULES = (
     f"If a package is truly required, reply starting with '{NEED_PKG} <name>: <why the available tools fail>'. "
     "Use Bash ONLY for single `uv run aoc-*` commands: no cd, &&, ;, pipes, cat, ls or python -c. "
     "Read files with Read, list with Glob, search with Grep. To analyse the real input, write "
-    "days/dayNN/explore.py with explore(text) -> summary and run `uv run aoc-explore N`. "
+    "days/dayNN/solution/explore.py with explore(text) -> summary and run `uv run aoc-explore N`. "
     "Finish with one short line. If you cannot do your job trustworthily (ambiguous puzzle, plan "
     "can't fit 60s, examples won't pass), reply starting with 'STUCK:' and one sentence saying "
     "exactly where and why."
 )
 REVISE_AFTER_PROBLEM = (
-    "{problem}\nRevise the Part {part} section of days/day{day:02d}/PLAN.md so it "
+    "{problem}\nRevise the Part {part} section of days/day{day:02d}/output/PLAN.md so it "
     "can be implemented correctly within 60s (different algorithm if it was too slow). "
     "Planning only: do not write solution code."
 )
 REVISE_AFTER_WRONG = (
     "AoC rejected {answer} for part {part}: {verdict}. Examples pass, so the plan has a wrong "
     "assumption about the REAL input. Use `uv run aoc-peek`, re-read the puzzle, find the edge "
-    "case and revise the Part {part} section of PLAN.md. Planning only: no solution code."
+    "case and revise the Part {part} section of output/PLAN.md. Planning only: no solution code."
 )
 
 
@@ -298,14 +300,16 @@ class PartSolver:
 
     def _submit_answer(self, round_no: int, answer: str) -> PartResult | None:
         """Submit step (waits out rate limits); a wrong answer sends the verdict back to the planner."""
-        verdict = aoc_api.submit(self.day, self.part, answer)
+        offline = bool(self._cfg.get("rerun"))
+        verdict = aoc_api.submit(self.day, self.part, answer, offline=offline)
         self._submissions += 1
         while verdict.startswith(aoc_api.RATE_LIMITED):
             log(f"{self._tag} {verdict}; sleeping {RATE_LIMIT_SLEEP_S}s")
             time.sleep(RATE_LIMIT_SLEEP_S)
             verdict = aoc_api.submit(self.day, self.part, answer)
         log(f"{self._tag} submitted {answer}: {verdict}")
-        self._history.append(f"round {round_no}: submitted {answer} → {verdict}")
+        action = "checked against the accepted answer" if self._cfg.get("rerun") else "submitted"
+        self._history.append(f"round {round_no}: {action} {answer} → {verdict}")
         if verdict in {"right", "already solved"}:
             return self._outcome(round_no, answer=answer)
         if not verdict.startswith("rejected"):
@@ -358,12 +362,14 @@ def solve_day(day: int, cfg: notify.AutoConfig, *, submit: bool) -> dict[int, Pa
 
 
 def main() -> None:
-    """CLI entry point: aoc-auto [DAY] [--no-submit]; exit 1 when a part is stuck."""
+    """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
     parser.add_argument("day", nargs="?", type=int)
     parser.add_argument("--no-submit", action="store_true")
+    parser.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
     args = parser.parse_args()
     cfg = notify.config()
+    cfg["rerun"] = args.rerun
     day = args.day or target_day(cfg)
     if day is None:
         log("outside the event, nothing to do")
@@ -378,7 +384,11 @@ def main() -> None:
         tokens=usage.combine(outcome["tokens"] for outcome in outcomes.values()),
     )
     usage.record(day, report.tokens)
-    notify.send(report.subject(), f"{report.body()}\nGitHub: {report.publish()}")
+    published = report.publish()
+    if args.rerun:
+        log(f"{report.subject()} | {published}")
+    else:
+        notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
     if report.failed_part is not None:
         sys.exit(1)
 

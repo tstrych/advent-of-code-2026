@@ -38,6 +38,7 @@ class AutoConfig(TypedDict, total=False):
     timeout_s: float
     last_day: int
     grace_hours: float
+    rerun: bool
     smtp_env: str
     email: str
     claude_bin: str

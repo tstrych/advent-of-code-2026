@@ -1,7 +1,5 @@
 # AoC asks that puzzle text and inputs are not redistributed
-days/*/input.txt
-days/*/puzzle.md
-days/*/example*.txt
+days/*/input/
 
 # local config, secrets and runtime state
 .aoc-auto.json

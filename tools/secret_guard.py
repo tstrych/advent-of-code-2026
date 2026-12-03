@@ -24,6 +24,7 @@ from tools import aoc_api, notify
 from tools.common import ROOT
 
 FORBIDDEN_PATHS = (
+    "days/*/input/*",
     "days/*/input.txt",
     "days/*/puzzle.md",
     "days/*/example*.txt",

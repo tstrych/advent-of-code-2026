@@ -17,7 +17,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tools.common import DAYS, DEFAULT_TIMEOUT, Answer, RunResult, day_dir, load_answers, run_part
+from tools.common import DAYS, DEFAULT_TIMEOUT, Answer, RunResult, input_dir, load_answers, run_part, solution_dir
 
 PARTS = (1, 2)
 INPUT_FILE = "input.txt"
@@ -120,8 +120,8 @@ def _check_diff(day: int, report: DayReport) -> None:
 
 def check_day(day: int, options: CheckOptions) -> bool:
     """Check one day, print its summary line and return whether it passed."""
-    folder = day_dir(day)
-    if not (folder / "solution.py").exists():
+    folder = input_dir(day)
+    if not (solution_dir(day) / "solve.py").exists():
         print(f"day{day:02d} missing")
         return False
     report = DayReport()

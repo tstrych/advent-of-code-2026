@@ -1,6 +1,7 @@
 # Advent of Code 2026: vibe-coded, verified cheaply
 
-One folder per day (`days/dayNN/`), one shared system: `CLAUDE.md` (the plan + complexity rules),
+One folder per day (`days/dayNN/` with `input/` (private), `solution/` (code), `output/` (plan, agent log,
+answers, attempts, archived e-mails)), one shared system: `CLAUDE.md` (the plan + complexity rules),
 `tools/` (verification), `.claude/` (hooks + slash commands).
 
 Python: uv project pinned to 3.15 (`uv sync` once; everything runs via `uv run`).

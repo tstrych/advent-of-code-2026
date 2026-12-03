@@ -1,7 +1,7 @@
 """Talk to adventofcode.com (input, puzzle text, submit).
 
-  aoc input DAY                 -> days/dayNN/input.txt (cached, fetched once)
-  aoc puzzle DAY                -> days/dayNN/puzzle.md (re-fetch after part 1 to get part 2)
+  aoc input DAY                 -> days/dayNN/input/input.txt (cached, fetched once)
+  aoc puzzle DAY                -> days/dayNN/input/puzzle.md (re-fetch after part 1 to get part 2)
   aoc submit DAY PART ANSWER    -> right / too high / too low / wait; remembers bad guesses
 
 Auth: env AOC_SESSION, file ~/.config/aoc/session, or macOS Keychain item 'aoc-session'
@@ -13,20 +13,18 @@ Inputs and puzzle text must not be committed publicly (both are .gitignored).
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
 import sys
-import time
 from collections.abc import Mapping
-from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from tools.common import day_dir, load_answers, save_answers
+from tools.attempts import AttemptLog
+from tools.common import input_dir, load_answers, output_dir, save_answers
 
 YEAR = int(os.environ.get("AOC_YEAR", "2026"))
 USER_AGENT = os.environ.get("AOC_USER_AGENT", "personal-aoc-helper (python urllib)")
@@ -49,16 +47,6 @@ VERDICTS = (
     ("too low", "too low"),
     ("Did you already complete it", "already solved"),
 )
-
-
-@dataclass(frozen=True)
-class Attempt:
-    """One submitted answer; stored in days/dayNN/attempts.json as {"part", "answer", "result", "at"}."""
-
-    part: int
-    answer: str
-    verdict: str
-    at: str
 
 
 def find_session() -> str | None:
@@ -145,81 +133,29 @@ class Article2Md(HTMLParser):
 
 
 def cmd_input(day: int) -> None:
-    """Fetch the personal input once into days/dayNN/input.txt."""
-    input_path = day_dir(day) / "input.txt"
+    """Fetch the personal input once into days/dayNN/input/input.txt."""
+    input_path = input_dir(day) / "input.txt"
     if input_path.exists() and input_path.read_text().strip():
-        print(f"cached {input_path.relative_to(day_dir(day).parent.parent)}")
+        print(f"cached {input_path.relative_to(input_dir(day).parents[2])}")
         return
     input_path.write_text(request(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
 
 
 def cmd_puzzle(day: int) -> None:
-    """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/puzzle.md."""
+    """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/input/puzzle.md."""
     converter = Article2Md()
     converter.feed(request(f"day/{day}"))
     markdown = re.sub(r"\n{3,}", "\n\n", "".join(converter.out)).strip()
     markdown = f"{markdown}\n"
-    (day_dir(day) / "puzzle.md").write_text(markdown)
+    (input_dir(day) / "puzzle.md").write_text(markdown)
     parts = markdown.count("\n## ") + markdown.startswith("## ")
     plural = "s" if parts > 1 else ""
     print(f"saved puzzle.md ({parts} part{plural}, ~{len(markdown) // CHARS_PER_TOKEN} tokens)")
 
 
-class AttemptLog:
-    """Answers submitted so far for one day (days/dayNN/attempts.json, both parts)."""
-
-    def __init__(self, day: int) -> None:
-        self.path = day_dir(day) / "attempts.json"
-        stored = json.loads(self.path.read_text()) if self.path.exists() else []
-        self.attempts = [self._from_json(row) for row in stored]
-
-    def for_part(self, part: int) -> list[Attempt]:
-        """Earlier attempts for one part, oldest first."""
-        return [attempt for attempt in self.attempts if attempt.part == part]
-
-    def refusal(self, part: int, answer: str) -> str | None:
-        """Why `answer` must not be sent (repeated or impossible guess), or None if it may be."""
-        for earlier in self.for_part(part):
-            if earlier.answer == answer:
-                return f"rejected: already tried {answer} ({earlier.verdict})"
-            if self._contradicts(answer, earlier):
-                return f"rejected: {answer} impossible, {earlier.answer} was {earlier.verdict}"
-        return None
-
-    def record(self, part: int, answer: str, verdict: str) -> None:
-        """Append a verdict and save the log."""
-        self.attempts.append(Attempt(part, answer, verdict, time.strftime("%Y-%m-%d %H:%M:%S")))
-        stored = [self._to_json(attempt) for attempt in self.attempts]
-        self.path.write_text(f"{json.dumps(stored, indent=1)}\n")
-
-    def _contradicts(self, answer: str, earlier: Attempt) -> bool:
-        """True if `answer` is impossible given an earlier "too high"/"too low" verdict."""
-        numbers = (answer.lstrip("-"), earlier.answer.lstrip("-"))
-        if not all(number.isdigit() for number in numbers):
-            return False
-        guess, previous = int(answer), int(earlier.answer)
-        if earlier.verdict == "too high":
-            return guess >= previous
-        return earlier.verdict == "too low" and guess <= previous
-
-    def _to_json(self, attempt: Attempt) -> dict[str, str | int]:
-        """The attempts.json row (key order and the "result" key kept for existing files)."""
-        return {
-            "part": attempt.part,
-            "answer": attempt.answer,
-            "result": attempt.verdict,
-            "at": attempt.at,
-        }
-
-    def _from_json(self, row: dict[str, str | int]) -> Attempt:
-        """Parse one attempts.json row."""
-        return Attempt(
-            part=int(row["part"]),
-            answer=str(row["answer"]),
-            verdict=str(row["result"]),
-            at=str(row["at"]),
-        )
+def _online_verdict(day: int, part: int, answer: str) -> str:
+    return _verdict(request(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
 def _verdict(html: str) -> str:
@@ -232,17 +168,22 @@ def _verdict(html: str) -> str:
     return next((verdict for marker, verdict in VERDICTS if marker in reply), "wrong")
 
 
-def submit(day: int, part: int, answer: str) -> str:
+def submit(day: int, part: int, answer: str, *, offline: bool = False) -> str:
     """Submit an answer unless attempts.json proves it wrong (saves a lockout minute).
 
+    offline=True (re-runs) never contacts AoC: the answer is compared with the one AoC already accepted.
     Returns: right | too high | too low | wrong | already solved | rejected: ... | rate limited: ...
     A right answer is saved to answers.json (input.txt pN), so it becomes a regression test.
     """
     attempt_log = AttemptLog(day)
-    refusal = attempt_log.refusal(part, answer)
-    if refusal:
-        return refusal
-    verdict = _verdict(request(f"day/{day}/answer", {"level": part, "answer": answer}))
+    if offline:
+        verdict = attempt_log.offline_verdict(part, answer)
+    else:
+        verdict = attempt_log.refusal(part, answer) or _online_verdict(day, part, answer)
+    if verdict.startswith((RATE_LIMITED, "rejected")):
+        return verdict
+    if not offline:
+        attempt_log.record(part, answer, verdict)
     if verdict.startswith(RATE_LIMITED):
         return verdict
     attempt_log.record(part, answer, verdict)
@@ -260,7 +201,8 @@ def main() -> None:
         sys.exit(__doc__)
     command, day = arguments[0], int(arguments[1])
     rest = arguments[2:]
-    day_dir(day).mkdir(parents=True, exist_ok=True)
+    input_dir(day).mkdir(parents=True, exist_ok=True)
+    output_dir(day).mkdir(parents=True, exist_ok=True)
     if command == "input":
         cmd_input(day)
     elif command == "puzzle":

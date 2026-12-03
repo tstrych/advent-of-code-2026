@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from statistics import linear_regression
 
-from tools.common import DEFAULT_TIMEOUT, RunResult, day_dir, run_part
+from tools.common import DEFAULT_TIMEOUT, RunResult, input_dir, run_part
 
 LINES_LABEL = "lines"
 MIN_SECONDS = 1e-6  # floor so log() never sees zero
@@ -49,7 +49,7 @@ class Probe:
 
     def full_line_count(self) -> int:
         """Line count of the whole input file (the default --lines target)."""
-        text = (day_dir(self.day) / self.filename).read_text()
+        text = (input_dir(self.day) / self.filename).read_text()
         return len(text.strip("\n").split("\n"))
 
     def seconds(self, size: int) -> float | None:

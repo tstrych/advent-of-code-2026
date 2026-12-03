@@ -1,9 +1,9 @@
 # Day DD plan  (written by the planner/Opus, implemented by Sonnet; precise enough to need no puzzle text)
 
 ## File structure
-- `solution.py`: entry point; `parse`, `part1`, `part2` only wire the modules below together.
-- `<module>.py`: <single responsibility, public functions/types with signatures>
-- (Keep it to `solution.py` alone when the day is small; split when a file would mix responsibilities.)
+- `solution/solve.py`: entry point; `parse`, `part1`, `part2` only wire the modules below together.
+- `solution/<module>.py`: <single responsibility, public functions/types with signatures>
+- (Keep it to `solve.py` alone when the day is small; split when a file would mix responsibilities.)
 
 ## Part 1
 - Input size (from peek): 

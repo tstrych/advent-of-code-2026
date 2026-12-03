@@ -1,9 +1,10 @@
-"""Publish a day to GitHub: code, plan, results and agent log on success, the status email always.
+"""Publish a day to GitHub: solution, plan and agent log on success, the status e-mail always.
 
 usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits)
 
-On success it commits days/dayNN (`.gitignore` keeps puzzle text, examples and the input out) and the
-e-mail archive; on failure only the e-mail archive. Every commit passes aoc-guard first: anything
+Everything lives in the day folder: solution/ (code), output/ (PLAN.md, AGENT_LOG.md, answers,
+attempts, emails/). input/ is git-ignored, so puzzle text, examples and the input never leave the
+machine. On failure only the e-mail is committed. Every commit passes aoc-guard first: anything
 blocked is unstaged and reported, and nothing is pushed.
 """
 
@@ -15,9 +16,8 @@ import subprocess
 import sys
 
 from tools import agent_log, secret_guard
-from tools.common import ROOT, day_dir
+from tools.common import ROOT, day_dir, output_dir
 
-EMAIL_ARCHIVE = ROOT / "reports" / "emails"
 TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 REMOTE = re.compile(r"github\.com[:/](?P<repo>[\w.-]+/[\w.-]+?)(?:\.git)?$")
 SHOWN_FINDINGS = 3
@@ -33,25 +33,25 @@ def _first_line(completed: subprocess.CompletedProcess[str]) -> str:
     return lines[0] if lines else "(no output)"
 
 
-def archive_email(day: int, subject: str, body: str) -> str:
-    """Save subject + body (no sender/recipient) under reports/emails; returns the repo-relative path."""
-    EMAIL_ARCHIVE.mkdir(parents=True, exist_ok=True)
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    archived = EMAIL_ARCHIVE / f"day{day:02d}-{stamp}.md"
-    archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n```\n"))
-    return str(archived.relative_to(ROOT))
+def _relative(path_text: object) -> str:
+    return str(path_text).replace(f"{ROOT}/", "")
 
 
-def write_day_files(day: int, body: str, runs: list[agent_log.RunRecord]) -> None:
-    """RESULTS.md (report + fresh verification) and AGENT_LOG.md in the day folder."""
-    folder = day_dir(day)
+def verification(day: int) -> str:
+    """Fresh `aoc-check` and `aoc-lint` lines for the day."""
     check = _first_line(_run(sys.executable, "-m", "tools.check", str(day)))
-    relative_folder = str(folder.relative_to(ROOT))
-    lint = _first_line(_run(sys.executable, "-m", "tools.quality", "--no-fix", relative_folder))
-    verification = f"## Verification (re-run at publish time)\n\n- `aoc-check`: {check}\n- `aoc-lint`: {lint}\n"
-    report = f"# Day {day} results\n\n```\n{body}\n```\n\n{verification}"
-    (folder / "RESULTS.md").write_text(agent_log.scrub(report))
-    (folder / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
+    solution_folder = _relative(day_dir(day) / "solution")
+    lint = _first_line(_run(sys.executable, "-m", "tools.quality", "--no-fix", solution_folder))
+    return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
+
+
+def archive_email(day: int, subject: str, body: str) -> str:
+    """Save subject + body + verification (no sender/recipient) in output/emails; returns the repo path."""
+    emails = output_dir(day) / "emails"
+    emails.mkdir(parents=True, exist_ok=True)
+    archived = emails / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
+    archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
+    return _relative(archived)
 
 
 def _commit_link() -> str:
@@ -78,12 +78,12 @@ def commit_and_push(paths: list[str], message: str) -> str:
 
 
 def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecord], *, solved: bool) -> str:
-    """Archive the e-mail; on success also the day's files. Returns the status line."""
-    paths = [archive_email(day, subject, body)]
-    if solved:
-        write_day_files(day, body, runs)
-        paths.append(str(day_dir(day).relative_to(ROOT)))
-    return commit_and_push(paths, f"day {day:02d}: {subject}")
+    """Archive the e-mail; on success also the day's solution and outputs. Returns the status line."""
+    archived = archive_email(day, subject, body)
+    if not solved:
+        return commit_and_push([archived], f"day {day:02d}: {subject}")
+    (output_dir(day) / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
+    return commit_and_push([_relative(day_dir(day))], f"day {day:02d}: {subject}")
 
 
 def main() -> None:
@@ -91,8 +91,7 @@ def main() -> None:
     if len(sys.argv) < 2:
         sys.exit("usage: aoc-publish DAY")
     day = int(sys.argv[1])
-    folder = str(day_dir(day).relative_to(ROOT))
-    print(commit_and_push([folder], f"day {day:02d}: manual update"))
+    print(commit_and_push([_relative(day_dir(day))], f"day {day:02d}: manual update"))
 
 
 if __name__ == "__main__":
