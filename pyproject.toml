@@ -1,0 +1,86 @@
+[project]
+name = "advent-of-code-2026"
+version = "0.1.0"
+description = "Advent of Code 2026 — vibe-coded with cheap, automatic verification"
+requires-python = ">=3.15"
+dependencies = [
+    "numpy", # vectorised grids / constant-factor speedups
+    "networkx", # graphs when a hand-written BFS isn't worth it
+    "z3-solver", # linear/constraint puzzles
+    "sympy", # exact algebra, CRT, polynomial fitting
+    "pydantic>=2.14.4",
+    "polars>=2.2.0",
+    "pandas>=3.1.2",
+    "scipy>=1.18.1",
+    "more-itertools>=11.2.1",
+    "sortedcontainers>=2.4.0",
+    "parse>=1.22.4",
+    "joblib>=1.6.0",
+    "numba>=0.68.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "hypothesis",
+    "mypy>=2.4.1",
+    "wemake-python-styleguide>=1.9.0",
+]
+
+[project.scripts]
+aoc = "tools.aoc_api:main"          # aoc input|puzzle|submit
+aoc-new = "tools.new_day:main"
+aoc-check = "tools.check:main"
+aoc-scale = "tools.scale:main"
+aoc-peek = "tools.peek:main"
+aoc-lint = "tools.quality:main"
+aoc-auto = "tools.auto:main"
+aoc-notify = "tools.notify:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lib", "tools", "days"]
+
+# ---------------------------------------------------------------- quality gate (aoc-lint)
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+# PEP 8 + validity + bug patterns + readability. wemake (flake8, WPS only) adds design rules on top.
+select = [
+    "E", "W",     # pycodestyle: PEP 8
+    "F",          # pyflakes: undefined names, unused imports/variables — "is the code valid"
+    "I",          # import order
+    "N",          # PEP 8 naming
+    "UP",         # modern syntax for py3.14+
+    "B",          # bugbear: likely bugs (mutable defaults, loop-variable capture, …)
+    "C4", "SIM", "RET", "PIE", "PERF", "FURB",  # simpler / faster idioms
+    "PLE", "PLW", # pylint errors + warnings
+    "C90",        # mccabe cyclomatic complexity
+    "ANN",        # type annotations everywhere (mypy needs them)
+    "RUF",
+]
+ignore = ["PLW2901", "PLW1510"]  # reassigning loop vars; subprocess.run(check=...) is explicit where it matters
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tools/template/*" = ["ANN401"]
+
+[tool.mypy]
+python_version = "3.15"
+strict = true
+warn_unreachable = true
+pretty = false
+show_error_codes = true
+explicit_package_bases = true
+exclude = ["^tools/template/"]
+
+[[tool.mypy.overrides]]
+module = ["z3.*", "networkx.*", "sympy.*", "parse.*", "joblib.*", "numba.*", "sortedcontainers.*", "scipy.*"]
+ignore_missing_imports = true

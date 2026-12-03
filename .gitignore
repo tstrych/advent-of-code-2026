@@ -1,0 +1,10 @@
+# AoC asks that inputs and puzzle text are not redistributed
+days/*/input.txt
+days/*/puzzle.md
+.claude/state.json
+.claude/settings.local.json
+__pycache__/
+*.pyc
+.aoc-auto.json
+logs/
+days/*/attempts.json

@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run tools/check.py:*)",
+      "Bash(uv run tools/scale.py:*)",
+      "Bash(uv run tools/peek.py:*)",
+      "Bash(uv run tools/new_day.py:*)",
+      "Bash(uv run tools/aoc_api.py input:*)",
+      "Bash(uv run tools/aoc_api.py puzzle:*)",
+      "Bash(head:*)",
+      "Bash(wc:*)"
+    ],
+    "deny": [
+      "Read(./days/**/input.txt)",
+      "Bash(uv add:*)",
+      "Bash(uv pip:*)",
+      "Bash(pip:*)",
+      "Bash(pip3:*)",
+      "Bash(python3 -m pip:*)",
+      "Bash(brew:*)",
+      "Edit(pyproject.toml)",
+      "Edit(uv.lock)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/aoc_hook.py post",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/aoc_hook.py stop",
+            "timeout": 320
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+# wemake-python-styleguide: readability + design rules only (ruff covers PEP 8 / pyflakes).
+[flake8]
+select = WPS
+max-line-length = 120
+show-source = false
+format = %(path)s:%(row)d %(code)s %(text)s
+# AoC-tuned limits (defaults are tuned for business code)
+max-local-variables = 8
+max-module-members = 12
+max-cognitive-score = 14
+max-line-complexity = 16
+max-imports = 15
+max-returns = 5
+max-arguments = 6
+max-string-usages = 5
+per-file-ignores =
+    # puzzle constants are fine as literals; solutions are pure functions, no classes needed
+    days/*: WPS432, WPS226, WPS111
+    # CLI tools: printing, subprocess and sys.exit are their job
+    tools/*: WPS421, WPS226, WPS229, WPS213, WPS237
+    .claude/hooks/*: WPS421, WPS226
