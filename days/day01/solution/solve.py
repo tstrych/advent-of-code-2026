@@ -1,36 +1,43 @@
 """Day 01 entry point — see output/PLAN.md.
 
-Contract (tools/run.py and aoc-check rely on these module-level names):
-  parse(text: str) -> Puzzle      raw input -> typed structure; set the `Puzzle` alias below to its shape
-  part1(puzzle) / part2(puzzle)   -> Answer (int or str); return None while the part is not implemented
-Optional, for hard parts:
-  brute1/brute2(puzzle, **kw)     slow-but-obviously-correct reference; aoc-check --diff compares it to partN
-  gen(rng: random.Random) -> str  random SMALL input text for the diff test
-  keyword params                  e.g. def part2(puzzle: Puzzle, steps: int = 10**9) so aoc-scale can time
-                                  steps=1e3, 2e3, 4e3, ... and fit the exponent
-Style: explicit imports (`from lib.aoc import bfs, grid`), full type hints, descriptive names,
-named constants instead of magic numbers, small single-purpose functions, no `#` comments.
-Reshape `Puzzle` to the parsed structure, e.g. list[tuple[int, int]] or tuple[Grid, int, int].
-NOT_IMPLEMENTED (None) is reported by the tools as "not done yet".
+Part 1 multiplies together the IDs that occur most often, part 2 those that
+occur least often.
 """
+
+import math
+from collections import Counter
 
 from lib.aoc import lines
 
-type Puzzle = list[str]
+type Puzzle = tuple[int, ...]
 type Answer = int | str | None
-NOT_IMPLEMENTED: Answer = None
+PICK_COUNT = 3
 
 
 def parse(text: str) -> Puzzle:
-    """Turn the raw puzzle input into the structure both parts work on."""
-    return lines(text)
+    """Read one integer ID per line."""
+    return tuple(int(line) for line in lines(text))
+
+
+def count_ids(ids: Puzzle) -> Counter[int]:
+    """Count how often each ID occurs."""
+    return Counter(ids)
+
+
+def ranked_ids(counts: Counter[int], pick_count: int) -> tuple[int, ...]:
+    """Return all IDs, most frequent first, requiring at least `pick_count`."""
+    if len(counts) < pick_count:
+        raise ValueError(
+            f"got {len(counts)} distinct IDs, expected at least {pick_count}",
+        )
+    return tuple(id_value for id_value, _ in counts.most_common())
 
 
 def part1(puzzle: Puzzle) -> Answer:
-    """Answer for part 1."""
-    return NOT_IMPLEMENTED
+    """Product of the most frequent IDs."""
+    return math.prod(ranked_ids(count_ids(puzzle), PICK_COUNT)[:PICK_COUNT])
 
 
 def part2(puzzle: Puzzle) -> Answer:
-    """Answer for part 2."""
-    return NOT_IMPLEMENTED
+    """Product of the least frequent IDs."""
+    return math.prod(ranked_ids(count_ids(puzzle), PICK_COUNT)[-PICK_COUNT:])
