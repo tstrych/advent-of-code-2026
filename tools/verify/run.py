@@ -21,6 +21,7 @@ from types import ModuleType
 
 from config.settings import settings
 from lib.parsing import lines
+from tools.answers import Part
 from tools.day_files import input_dir, solution_module
 from tools.runtime import allow_deep_recursion
 
@@ -48,7 +49,7 @@ def _coerce(raw: str) -> KwValue:
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("day", type=int)
-    parser.add_argument("part", type=int)
+    parser.add_argument("part", type=Part.from_text)
     parser.add_argument("file")
     parser.add_argument("--kw", action="append", default=[])
     parser.add_argument("--lines", type=int, default=argparse.SUPPRESS, help="keep only the first N lines")
@@ -96,7 +97,7 @@ def _mismatch_note(case: int, answers: tuple[str, str], text: str) -> str:
     return note[: settings().limits.note_max_chars]
 
 
-def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases: int) -> None:
+def _run_diff(solution: ModuleType, part: Part, kwargs: dict[str, KwValue], cases: int) -> None:
     brute_name = f"brute{part}"
     if not (hasattr(solution, brute_name) and hasattr(solution, "gen")):
         _emit({"todo": True})

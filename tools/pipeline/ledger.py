@@ -12,6 +12,7 @@ from enum import Enum
 
 from whenever import Instant
 
+from tools.answers import Part
 from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeRun
 from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, merge_role_usages, no_cost
@@ -26,9 +27,9 @@ class RunMode(Enum):
     RERUN = "rerun"
 
     @property
-    def parts(self) -> tuple[int, ...]:
+    def parts(self) -> tuple[Part, ...]:
         """The parts to solve: a dry run stops after part 1, whose answer it cannot submit to unlock part 2."""
-        return (1,) if self is RunMode.DRY else (1, 2)
+        return (Part.ONE,) if self is RunMode.DRY else tuple(Part)
 
 
 @dataclass(frozen=True)

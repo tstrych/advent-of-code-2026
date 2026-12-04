@@ -12,6 +12,7 @@ from enum import StrEnum
 
 from whenever import Instant
 
+from tools.answers import Part
 from tools.clock import iso_seconds, parse_attempt_time
 from tools.day_files import output_files
 
@@ -74,7 +75,7 @@ type Clearance = Allowed | Refused
 class Attempt:
     """One answer given to AoC; stored as {"part", "answer", "result", "at"} with `at` in ISO 8601 UTC."""
 
-    part: int
+    part: Part
     answer: str
     verdict: str
     at: Instant
@@ -83,7 +84,7 @@ class Attempt:
     def from_row(cls, row: AttemptRow) -> Attempt:
         """Parse one attempts.json row; `at` may be the legacy local-time shape, garbled raises TimestampError."""
         return cls(
-            part=int(row["part"]),
+            part=Part(int(row["part"])),
             answer=str(row["answer"]),
             verdict=str(row["result"]),
             at=parse_attempt_time(str(row["at"])),
@@ -91,7 +92,8 @@ class Attempt:
 
     def to_row(self) -> AttemptRow:
         """The attempts.json row (key order and the "result" key kept for existing files)."""
-        return {"part": self.part, "answer": self.answer, "result": self.verdict, "at": iso_seconds(self.at)}
+        answered_at = iso_seconds(self.at)
+        return {"part": self.part.value, "answer": self.answer, "result": self.verdict, "at": answered_at}
 
     def rules_out(self, answer: str) -> bool:
         """True if this earlier "too high"/"too low" verdict makes `answer` impossible."""
@@ -113,11 +115,11 @@ class AttemptLog:
         stored = json.loads(self.path.read_text()) if self.path.exists() else []
         self.attempts = [Attempt.from_row(row) for row in stored]
 
-    def for_part(self, part: int) -> list[Attempt]:
+    def for_part(self, part: Part) -> list[Attempt]:
         """Earlier attempts for one part, oldest first."""
         return [attempt for attempt in self.attempts if attempt.part == part]
 
-    def refusal(self, part: int, answer: str) -> Clearance:
+    def refusal(self, part: Part, answer: str) -> Clearance:
         """Refused (repeated or impossible guess, with the reason) or Allowed."""
         for earlier in self.for_part(part):
             if earlier.answer == answer:
@@ -126,7 +128,7 @@ class AttemptLog:
                 return Refused(f"{answer} impossible, {earlier.answer} was {earlier.verdict}")
         return Allowed()
 
-    def offline_verdict(self, part: int, answer: str) -> Outcome:
+    def offline_verdict(self, part: Part, answer: str) -> Outcome:
         """Re-run verdict without AoC: compare with the answer AoC accepted earlier."""
         accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict == Verdict.RIGHT]
         if not accepted:
@@ -135,7 +137,7 @@ class AttemptLog:
             return Outcome(Verdict.RIGHT)
         return Outcome(Verdict.WRONG, "differs from the answer AoC accepted")
 
-    def record(self, part: int, answer: str, outcome: Outcome) -> None:
+    def record(self, part: Part, answer: str, outcome: Outcome) -> None:
         """Append an outcome (stored as its text), stamped now to the second (what the file keeps), and save."""
         answered_at = Instant.now().round("second", mode="floor")
         self.attempts.append(Attempt(part, answer, str(outcome), answered_at))

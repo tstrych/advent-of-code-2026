@@ -14,6 +14,7 @@ import argparse
 import json
 
 from config.settings import project_root, settings
+from tools.answers import Part
 from tools.aoc import api, cookie
 from tools.day_files import (
     day_dir,
@@ -34,7 +35,8 @@ def _from_template(name: str, day: int) -> str:
 
 def _write_answers_skeleton(day: int) -> None:
     """answers.json with a JSON null (no expectation yet) for each part of each answer file."""
-    skeleton = {name: {"p1": None, "p2": None} for name in settings().paths.answer_files}
+    no_answers = dict.fromkeys(part.key for part in Part)
+    skeleton = dict.fromkeys(settings().paths.answer_files, no_answers)
     serialized = json.dumps(skeleton, indent=2)
     output_dir(day).mkdir(parents=True, exist_ok=True)
     output_files(day).answers.write_text(f"{serialized}\n")

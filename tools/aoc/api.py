@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from config.settings import project_root, settings
-from tools.answers import load_answers, save_answers
+from tools.answers import Part, load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
@@ -74,7 +74,7 @@ def fetch_puzzle(day: int) -> None:
     print(f"saved {settings().paths.puzzle_file} ({parts} part{plural}, ~{tokens} tokens)")
 
 
-def _judge(attempt_log: AttemptLog, day: int, part: int, answer: str, *, offline: bool) -> Outcome:
+def _judge(attempt_log: AttemptLog, day: int, part: Part, answer: str, *, offline: bool) -> Outcome:
     """Offline: compared with the accepted answer. Else AoC's verdict, unless attempts.json refuses the answer."""
     if offline:
         return attempt_log.offline_verdict(part, answer)
@@ -85,12 +85,12 @@ def _judge(attempt_log: AttemptLog, day: int, part: int, answer: str, *, offline
             return reply.verdict(post_form(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
-def submit(day: int, part: int, answer: str, *, offline: bool = False) -> Outcome:
+def submit(day: int, part: Part, answer: str, *, offline: bool = False) -> Outcome:
     """Submit an answer unless attempts.json proves it wrong (saves a lockout minute).
 
     offline=True (re-runs) never contacts AoC: the answer is compared with the one AoC already accepted.
     Returns an Outcome: right | too high | too low | wrong | already solved | rejected (reason) | rate limited (wait).
-    A right answer is saved to answers.json (input.txt pN), so it becomes a regression test.
+    A right answer is saved to answers.json (input.txt p1 / p2), so it becomes a regression test.
     """
     attempt_log = AttemptLog(day)
     outcome = _judge(attempt_log, day, part, answer, offline=offline)
@@ -99,7 +99,7 @@ def submit(day: int, part: int, answer: str, *, offline: bool = False) -> Outcom
     attempt_log.record(part, answer, outcome)
     if outcome.verdict is Verdict.RIGHT:
         answers = load_answers(day)
-        answers.setdefault(settings().paths.input_file, {})[f"p{part}"] = answer
+        answers.setdefault(settings().paths.input_file, {})[part.key] = answer
         save_answers(day, answers)
     return outcome
 
@@ -111,15 +111,15 @@ def _parser() -> argparse.ArgumentParser:
         commands.add_parser(fetch_command).add_argument("day", type=int)
     submit_command = commands.add_parser("submit")
     submit_command.add_argument("day", type=int)
-    submit_command.add_argument("part", type=int)
+    submit_command.add_argument("part", type=Part.from_text)
     submit_command.add_argument("answer")
     return parser
 
 
-def _submit_and_report(day: int, part: int, answer: str) -> None:
+def _submit_and_report(day: int, part: Part, answer: str) -> None:
     previous = len(AttemptLog(day).for_part(part))
     outcome = submit(day, part, answer)
-    print(f"day{day:02d} p{part} {answer}: {outcome} (previous attempts: {previous})")
+    print(f"day{day:02d} {part.key} {answer}: {outcome} (previous attempts: {previous})")
 
 
 def main() -> None:

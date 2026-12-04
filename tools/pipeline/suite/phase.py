@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
+from tools.answers import Part
 from tools.kinds import SuiteSummary, missing_kinds
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
@@ -91,7 +92,7 @@ class SuitePhase:
 
 
 def suite_for(
-    day: int, pipeline: PipelineSettings, outcomes: dict[int, PartOutcome], mode: RunMode, agents: SuiteAgents
+    day: int, pipeline: PipelineSettings, outcomes: dict[Part, PartOutcome], mode: RunMode, agents: SuiteAgents
 ) -> SuiteOutcome:
     """Run the test phase after a submit or re-run whose parts are all solved; skip it on dry runs and stuck parts."""
     if mode is RunMode.DRY:

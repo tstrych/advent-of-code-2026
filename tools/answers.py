@@ -8,6 +8,7 @@ dropped on load, so Python code only ever sees int or str answers.
 from __future__ import annotations
 
 import json
+from enum import IntEnum
 from pathlib import Path
 from typing import TypeIs
 
@@ -16,6 +17,30 @@ from tools.day_files import output_dir, output_files
 type Answer = str | int
 type PartAnswers = dict[str, Answer]
 type Answers = dict[str, PartAnswers]
+
+
+class PartKeyError(ValueError):
+    """Text that names no puzzle part: neither `1`/`2` nor the answers.json keys `p1`/`p2`."""
+
+
+class Part(IntEnum):
+    """A puzzle part; answers.json keys it as `p1` / `p2`, the CLIs and attempts.json as 1 / 2."""
+
+    ONE = 1
+    TWO = 2
+
+    @property
+    def key(self) -> str:
+        """The answers.json key: p1 or p2."""
+        return f"p{self.value}"
+
+    @classmethod
+    def from_text(cls, text: str) -> Part:
+        """`1`, `2`, `p1` or `p2`; PartKeyError naming the text otherwise."""
+        number = text.removeprefix("p")
+        if not number.isdecimal() or int(number) not in cls:
+            raise PartKeyError(f"part {text!r}: expected one of 1, 2, p1, p2")
+        return cls(int(number))
 
 
 class AnswersFormatError(ValueError):

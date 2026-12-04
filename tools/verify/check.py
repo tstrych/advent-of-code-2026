@@ -14,10 +14,9 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
-from typing import ClassVar
 
 from config.settings import project_root, settings
-from tools.answers import Answer, PartAnswers, load_answers
+from tools.answers import Answer, Part, PartAnswers, load_answers
 from tools.day_files import input_dir, solution_files
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
@@ -27,8 +26,6 @@ from tools.verify.run import DiffVerdict
 @dataclass(frozen=True)
 class CheckOptions:
     """What to run for each day."""
-
-    parts: ClassVar[tuple[int, ...]] = (1, 2)
 
     examples_only: bool
     diff: bool
@@ -107,30 +104,30 @@ def _part_entry(
 def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOptions, report: DayCheck) -> None:
     """Run both parts on one input file and record the outcomes; example parts without an answer are skipped."""
     file_run = FileRun.of(filename, options)
-    for part in options.parts:
-        key = f"p{part}"
+    for part in Part:
+        key = part.key
         if key in expected or file_run.is_input:
             outcome = run_part(day, part, filename, file_run.limit)
             entry, failed = _part_entry(file_run, key, outcome, expected, options)
             report.add(entry, failed=failed)
 
 
-def _diff_entry(part: int, outcome: RunOutcome) -> tuple[str, bool]:
+def _diff_entry(part: Part, outcome: RunOutcome) -> tuple[str, bool]:
     """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
     match outcome:
         case Answered(answer=DiffVerdict.MISMATCH, note=note):
-            return f"diff.p{part} {note}", True
+            return f"diff.{part.key} {note}", True
         case Answered(answer=DiffVerdict.OK):
-            return f"diff.p{part} ok", False
+            return f"diff.{part.key} ok", False
         case Crashed(error=error):
-            return f"diff.p{part} ERR {error}", True
+            return f"diff.{part.key} ERR {error}", True
         case _:
             return "", False
 
 
 def _check_diff(day: int, report: DayCheck) -> None:
     """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
-    for part in CheckOptions.parts:
+    for part in Part:
         outcome = run_part(day, part, "-", settings().limits.diff_timeout_s, mode="diff")
         entry, failed = _diff_entry(part, outcome)
         report.add(entry, failed=failed)

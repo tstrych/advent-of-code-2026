@@ -28,7 +28,7 @@ from whenever import Instant, hours
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
-from tools.answers import load_answers
+from tools.answers import Part, load_answers
 from tools.clock import aoc_time
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger, usage
@@ -70,25 +70,25 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     return pending
 
 
-def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[int, ledger.PartOutcome]:
+def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[Part, ledger.PartOutcome]:
     """Solve the mode's parts in order; stop at the first unsolved part.
 
     On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
     submitting = mode is ledger.RunMode.SUBMIT
     solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
-    outcomes: dict[int, ledger.PartOutcome] = {}
+    outcomes: dict[Part, ledger.PartOutcome] = {}
     for part in mode.parts:
-        earlier = solved.get(f"p{part}")
+        earlier = solved.get(part.key)
         if earlier:
             outcomes[part] = ledger.SolvedEarlier(str(earlier))
             continue
         outcome = PartSolver(day, part, pipeline, mode).solve()
         outcomes[part] = outcome
         if isinstance(outcome, ledger.Stuck):
-            journal.log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
+            journal.log(f"day{day:02d} {part.key} STUCK: {outcome.reason}")
             break
-        journal.log(f"day{day:02d} p{part} OK round {outcome.round_number}")
+        journal.log(f"day{day:02d} {part.key} OK round {outcome.round_number}")
     return outcomes
 
 

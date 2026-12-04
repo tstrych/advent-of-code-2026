@@ -12,6 +12,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from whenever import Instant
 
+from tools.answers import Part
 from tools.aoc import attempts
 from tools.clock import TimestampError
 from tools.day_files import OutputFiles
@@ -58,9 +59,9 @@ def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> atte
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
     monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(tmp_path))
     writer = attempts.AttemptLog(LOG_DAY)
-    writer.record(1, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
-    writer.record(1, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))
-    writer.record(2, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
+    writer.record(Part.ONE, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
+    writer.record(Part.ONE, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))
+    writer.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
     return attempts.AttemptLog(LOG_DAY)
 
 
@@ -83,7 +84,7 @@ class TestAttempt:
     )
     def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:
         """Only numeric guesses on the wrong side of a too high/low bound are ruled out."""
-        earlier = attempts.Attempt(part=1, answer=previous, verdict=verdict, at=ANSWERED_AT)
+        earlier = attempts.Attempt(part=Part.ONE, answer=previous, verdict=verdict, at=ANSWERED_AT)
         assert earlier.rules_out(guess) is impossible
 
 
@@ -94,16 +95,16 @@ class TestAttemptLog:
     @pytest.mark.parametrize(
         ("part", "guess", "refusal_start"),
         [
-            (1, UPPER, "already tried 100"),
-            (1, "150", "150 impossible, 100 was too high"),
-            (1, "30", "30 impossible, 40 was too low"),
-            (2, ACCEPTED, "already tried 7"),
+            (Part.ONE, UPPER, "already tried 100"),
+            (Part.ONE, "150", "150 impossible, 100 was too high"),
+            (Part.ONE, "30", "30 impossible, 40 was too low"),
+            (Part.TWO, ACCEPTED, "already tried 7"),
         ],
     )
     def test_refuses_doomed_guesses(
         self,
         attempt_log: attempts.AttemptLog,
-        part: int,
+        part: Part,
         guess: str,
         refusal_start: str,
     ) -> None:
@@ -113,15 +114,15 @@ class TestAttemptLog:
         assert refusal.reason.startswith(refusal_start)
         assert str(refusal.outcome()).startswith(f"rejected: {refusal_start}")
 
-    @pytest.mark.parametrize(("part", "guess"), [(1, "70"), (2, "8")])
-    def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
+    @pytest.mark.parametrize(("part", "guess"), [(Part.ONE, "70"), (Part.TWO, "8")])
+    def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: Part, guess: str) -> None:
         """A new guess inside the bounds may be sent."""
         assert attempt_log.refusal(part, guess) == attempts.Allowed()
 
     def test_records_the_frozen_moment_in_iso_utc(self, attempt_log: attempts.AttemptLog) -> None:
         """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
         with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
-            attempt_log.record(2, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
+            attempt_log.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
         assert attempt_log.attempts[-1].to_row()["at"] == "2026-12-01T06:00:00Z"
 
     def test_legacy_rows_still_load(self, attempt_log: attempts.AttemptLog) -> None:
@@ -139,9 +140,9 @@ class TestAttemptLog:
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
-        assert attempt_log.offline_verdict(2, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
-        assert str(attempt_log.offline_verdict(2, "8")) == "wrong (differs from the answer AoC accepted)"
-        assert str(attempt_log.offline_verdict(1, "70")).startswith("rejected: no accepted answer")
+        assert attempt_log.offline_verdict(Part.TWO, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
+        assert str(attempt_log.offline_verdict(Part.TWO, "8")) == "wrong (differs from the answer AoC accepted)"
+        assert str(attempt_log.offline_verdict(Part.ONE, "70")).startswith("rejected: no accepted answer")
 
 
 @pytest.mark.unit

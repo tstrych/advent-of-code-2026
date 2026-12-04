@@ -7,6 +7,7 @@ import pytest
 from config.settings import settings
 from tests.pipeline.conftest import GitHubSpy
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
+from tools.answers import Part
 from tools.kinds import SuiteSummary
 from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
@@ -21,7 +22,7 @@ DAY = 3
 
 def day_report(suite: SuiteOutcome) -> DayReport:
     """A submit-mode report for a solved day with the given suite."""
-    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
     return DayReport(
         DAY,
         outcomes,
@@ -36,7 +37,7 @@ def day_report(suite: SuiteOutcome) -> DayReport:
 def suite_with(*summaries: SuiteSummary) -> SuiteOutcome:
     """Run the phase against queued aoc-test summaries."""
     agents = phase.SuiteAgents(ask=FakeClaude(), run_suite=FakeSuite(list(summaries)))
-    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 

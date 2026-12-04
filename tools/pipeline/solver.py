@@ -14,6 +14,7 @@ from typing import ClassVar
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
+from tools.answers import Part
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline import ledger
@@ -84,20 +85,20 @@ class PartSolver:
 
     accepted_verdicts: ClassVar[frozenset[Verdict]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
-    def __init__(self, day: int, part: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> None:
+    def __init__(self, day: int, part: Part, pipeline: PipelineSettings, mode: ledger.RunMode) -> None:
         """Set up a fresh ledger for the part; `mode` decides whether answers go to AoC, are checked offline, or not."""
         self.day = day
         self.part = part
         self.mode = mode
         self._pipeline = pipeline
-        self._tag = f"day{day:02d} p{part}"
+        self._tag = f"day{day:02d} {part.key}"
         self._plan_prompt = pipeline.plan_commands[part - 1].format(day=day)
         self._plan_session: Session = NewSession()
         self._ledger = ledger.PartLedger()
 
     def solve(self) -> ledger.Solved | ledger.Stuck:
         """Run rounds until solved, stopped, out of submissions or out of rounds."""
-        if self.part == 2:
+        if self.part is Part.TWO:
             api.fetch_puzzle(self.day)
         max_rounds = self._pipeline.max_rounds
         for round_number in range(1, max_rounds + 1):

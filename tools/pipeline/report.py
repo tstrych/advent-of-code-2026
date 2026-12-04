@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
+from tools.answers import Part
 from tools.pipeline import metrics, usage
 from tools.pipeline.ledger import PartOutcome, RunMode, Seconds, Solved, SolvedEarlier, Stuck
 from tools.pipeline.review.outcome import (
@@ -24,22 +25,22 @@ from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split
 from tools.publishing import github
 
 
-def day_role_tokens(outcomes: dict[int, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
+def day_role_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
     """The day's tokens per role and model: every part, the test phase and the review loop."""
     part_tokens = [outcome.spend.role_tokens for outcome in outcomes.values()]
     return merge_role_usages([*part_tokens, suite.spend.role_tokens, review.spend.role_tokens])
 
 
-def day_cost(outcomes: dict[int, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> float:
+def day_cost(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> float:
     """The day's dollars over all six roles."""
     part_costs = [outcome.spend.cost for outcome in outcomes.values()]
     return sum(total_cost([*part_costs, suite.spend.cost, review.spend.cost]).values())
 
 
-def solved_rounds(outcomes: dict[int, PartOutcome]) -> str:
+def solved_rounds(outcomes: dict[Part, PartOutcome]) -> str:
     """Which round solved each part, like "p1 round 1, p2 round 3" (parts solved earlier are left out)."""
     solved = {part: outcome for part, outcome in outcomes.items() if isinstance(outcome, Solved)}
-    labels = [f"p{part} round {outcome.round_number}" for part, outcome in solved.items()]
+    labels = [f"{part.key} round {outcome.round_number}" for part, outcome in solved.items()]
     return ", ".join(labels)
 
 
@@ -50,7 +51,7 @@ def runtime_text(outcome: PartOutcome) -> str:
     return f"{outcome.runtime.elapsed:.3f}s"
 
 
-def part_heading(part: int, outcome: PartOutcome, max_rounds: int) -> str:
+def part_heading(part: Part, outcome: PartOutcome, max_rounds: int) -> str:
     """`Part N: SOLVED in round R of M: answer X`, `... in earlier run ...`, or STUCK with the reason."""
     match outcome:
         case Solved(answer=answer, round_number=round_number):
@@ -72,7 +73,7 @@ class DayReport:
     """The status email for one day's run."""
 
     day: int
-    outcomes: dict[int, PartOutcome]
+    outcomes: dict[Part, PartOutcome]
     pipeline: PipelineSettings
     mode: RunMode
     suite: SuiteOutcome
@@ -80,7 +81,7 @@ class DayReport:
     tokens: usage.Usage = field(default_factory=dict)
 
     @property
-    def stuck_parts(self) -> dict[int, Stuck]:
+    def stuck_parts(self) -> dict[Part, Stuck]:
         """The parts that were not solved, in order (the first one is the part that failed)."""
         return {part: outcome for part, outcome in self.outcomes.items() if isinstance(outcome, Stuck)}
 
@@ -149,7 +150,7 @@ class DayReport:
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         return f"Day total: {elapsed} · ${dollars:.2f} · models: {plan_model} (plan) → {impl_model} (implement)\n"
 
-    def _part_lines(self, part: int, outcome: PartOutcome) -> list[str]:
+    def _part_lines(self, part: Part, outcome: PartOutcome) -> list[str]:
         spend = outcome.spend
         lines = [part_heading(part, outcome, self.pipeline.max_rounds)]
         lines.extend(f"  - {event}" for event in spend.history)

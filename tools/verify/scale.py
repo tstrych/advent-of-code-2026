@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from config.settings import settings
 from lib.parsing import lines
+from tools.answers import Part
 from tools.day_files import input_dir
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
@@ -32,7 +33,7 @@ class Probe(ABC):
     """How to time a part at one size; the subclass says what a size is."""
 
     day: int
-    part: int
+    part: Part
     filename: str
     budget: float
 
@@ -110,7 +111,7 @@ def measure(probe: Probe, sizes: list[int]) -> tuple[list[Timing], list[str]]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("day", type=int)
-    parser.add_argument("part", type=int)
+    parser.add_argument("part", type=Part.from_text)
     axis = parser.add_mutually_exclusive_group(required=True)
     axis.add_argument("--kw", help="name=v1,v2,v3")
     axis.add_argument("--lines", help="n1,n2,n3")

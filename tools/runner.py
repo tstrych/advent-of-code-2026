@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TypedDict, Unpack
 
 from config.settings import settings
+from tools.answers import Part
 from tools.process import Expired, run_in_root_within
 from tools.runtime import python_executable
 
@@ -50,7 +51,7 @@ class RunOptions(TypedDict, total=False):
 
 def run_part(
     day: int,
-    part: int,
+    part: Part,
     filename: str,
     timeout: float,
     **options: Unpack[RunOptions],
