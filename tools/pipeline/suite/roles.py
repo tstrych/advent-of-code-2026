@@ -7,10 +7,12 @@ writes them. Dollars come from each run's `total_cost_usd`; tokens stay per mode
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from config.settings import settings
 from tools.pipeline import usage
+from tools.publishing import agent_log
 
 
 class Role(StrEnum):
@@ -29,6 +31,20 @@ type RoleUsage = dict[Role, usage.Usage]
 def no_cost() -> Cost:
     """Zero dollars for every role."""
     return dict.fromkeys(Role, 0)
+
+
+@dataclass(frozen=True)
+class Spend:
+    """What a part or the test phase spent: dollars and tokens by role, time, turns, submissions, runs, history."""
+
+    cost: Cost = field(default_factory=no_cost)
+    tokens: usage.Usage = field(default_factory=dict)
+    role_tokens: RoleUsage = field(default_factory=dict)
+    seconds: float = 0
+    turns: int = 0
+    submissions: int = 0
+    runs: list[agent_log.RunRecord] = field(default_factory=list)
+    history: list[str] = field(default_factory=list)
 
 
 def total_cost(costs: Iterable[Cost]) -> Cost:

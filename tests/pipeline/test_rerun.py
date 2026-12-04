@@ -10,7 +10,8 @@ from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.common import Answers
 from tools.pipeline import auto
-from tools.pipeline.report import PartResult, solved_earlier
+from tools.pipeline.ledger import NotMeasured, Solved, SolvedEarlier
+from tools.pipeline.suite.roles import Spend
 
 pytestmark = pytest.mark.regression
 
@@ -39,9 +40,9 @@ class SolverSpy:
         self.submit_flags.append(submit)
         return self
 
-    def solve(self) -> PartResult:
-        """Report the part as solved."""
-        return solved_earlier("fresh")
+    def solve(self) -> Solved:
+        """Report the part as solved in round 1."""
+        return Solved("fresh", 1, NotMeasured(), Spend())
 
 
 @pytest.fixture
@@ -70,4 +71,4 @@ def test_normal_run_skips_parts_already_accepted(spy: SolverSpy) -> None:
     """Without rerun, accepted parts are reported as solved earlier and not solved again."""
     outcomes = auto.solve_day(DAY, pipeline_with(rerun=False), submit=True)
     assert not spy.solved_parts
-    assert [outcome["answer"] for outcome in outcomes.values()] == ["11", "22"]
+    assert list(outcomes.values()) == [SolvedEarlier("11"), SolvedEarlier("22")]

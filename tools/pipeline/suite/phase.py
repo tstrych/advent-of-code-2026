@@ -16,8 +16,7 @@ from config.settings import prompt, settings
 from tools.kinds import SuiteSummary, missing_kinds
 from tools.pipeline.headless import ClaudeResult, claude
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import PartLedger, RunStart
-from tools.pipeline.report import PartResult
+from tools.pipeline.ledger import PartLedger, PartResult, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
 from tools.pipeline.suite.roles import Role
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, empty_summary, passes, skipped
@@ -87,20 +86,8 @@ class SuitePhase:
 
     def _finish(self, summary: SuiteSummary, fix_rounds: int, reason: str) -> SuiteResult:
         status = SuiteStatus.GREEN if passes(summary) else SuiteStatus.RED
-        spent = self._ledger.outcome(fix_rounds + 1, reason=reason)
         log(f"day{self.day:02d} tests {status} {reason}".rstrip())
-        return {
-            "status": status,
-            "reason": reason,
-            "summary": summary,
-            "fix_rounds": fix_rounds,
-            "cost": spent["cost"],
-            "role_tokens": spent["role_tokens"],
-            "tokens": spent["tokens"],
-            "seconds": spent["seconds"],
-            "turns": spent["turns"],
-            "runs": spent["runs"],
-        }
+        return SuiteResult(status, reason, summary, fix_rounds, self._ledger.spend())
 
 
 def suite_for(
@@ -109,7 +96,7 @@ def suite_for(
     """Run the test phase after a submit or re-run whose parts are all solved; skip it on dry runs and stuck parts."""
     if dry:
         return skipped("dry run")
-    stuck = [part for part, outcome in outcomes.items() if not outcome["ok"]]
+    stuck = [part for part, outcome in outcomes.items() if isinstance(outcome, Stuck)]
     if stuck:
         return skipped(f"part {stuck[0]} is stuck")
     return SuitePhase(day, pipeline, agents).run()

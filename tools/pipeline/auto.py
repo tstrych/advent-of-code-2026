@@ -29,9 +29,9 @@ from config.settings import settings
 from tools.clock import aoc_time
 from tools.common import load_answers, output_dir
 from tools.ops import new_day, notify
-from tools.pipeline import usage
+from tools.pipeline import ledger, usage
 from tools.pipeline.journal import log
-from tools.pipeline.report import DayReport, PartResult, solved_earlier
+from tools.pipeline.report import DayReport
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
 from tools.publishing import pull_request
@@ -73,24 +73,24 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     return pending
 
 
-def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int, PartResult]:
+def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int, ledger.PartResult]:
     """Solve part 1 then part 2; stop at the first unsolved part.
 
     Parts AoC already accepted are skipped, except on a re-run, whose whole point is to solve them again.
     """
     solved = {} if pipeline.rerun else load_answers(day).get(settings().paths.input_file, {})
-    outcomes: dict[int, PartResult] = {}
+    outcomes: dict[int, ledger.PartResult] = {}
     for part in (1, 2) if submit else (1,):
         earlier = solved.get(f"p{part}")
         if earlier and submit:
-            outcomes[part] = solved_earlier(str(earlier))
+            outcomes[part] = ledger.SolvedEarlier(str(earlier))
             continue
         outcome = PartSolver(day, part, pipeline, submit=submit).solve()
         outcomes[part] = outcome
-        if not outcome["ok"]:
-            log(f"day{day:02d} p{part} STUCK: {outcome['reason']}")
+        if isinstance(outcome, ledger.Stuck):
+            log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
             break
-        log(f"day{day:02d} p{part} OK round {outcome['round']}")
+        log(f"day{day:02d} p{part} OK round {outcome.round_no}")
     return outcomes
 
 
@@ -99,14 +99,14 @@ def run_day(day: int, pipeline: PipelineSettings, *, dry: bool) -> bool:
     new_day.scaffold(day)
     outcomes = solve_day(day, pipeline, submit=not dry)
     suite = suite_for(day, pipeline, outcomes, dry=dry, agents=SuiteAgents())
-    part_tokens = [outcome["tokens"] for outcome in outcomes.values()]
+    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
     report = DayReport(
         day,
         outcomes,
         pipeline,
         dry=dry,
         suite=suite,
-        tokens=usage.combine([*part_tokens, suite["tokens"]]),
+        tokens=usage.combine([*part_tokens, suite.spend.tokens]),
     )
     usage.record(day, report.tokens)
     published = report.publish()
@@ -114,7 +114,7 @@ def run_day(day: int, pipeline: PipelineSettings, *, dry: bool) -> bool:
         log(f"{report.subject()} | {published}")
     else:
         notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
-    return bool(report.unsolved_parts)
+    return bool(report.stuck_parts)
 
 
 def main() -> None:

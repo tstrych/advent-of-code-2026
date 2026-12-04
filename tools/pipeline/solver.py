@@ -19,8 +19,7 @@ from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline.headless import ClaudeResult, claude
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Step
-from tools.pipeline.report import PartResult
+from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Seconds, Solved, Step, Stuck
 from tools.pipeline.suite.roles import Role
 from tools.runner import Answered, run_part
 from tools.runtime import python_executable
@@ -78,7 +77,7 @@ class PartSolver:
         self._plan_session = ""
         self._ledger = PartLedger()
 
-    def solve(self) -> PartResult:
+    def solve(self) -> Solved | Stuck:
         """Run rounds until solved, stopped, out of submissions or out of rounds."""
         if self.part == 2:
             api.cmd_puzzle(self.day)
@@ -90,14 +89,14 @@ class PartSolver:
             if not isinstance(step, NextRound):
                 return step
             if self._ledger.wrong_answers >= self._pipeline.max_submits:
-                return self._ledger.outcome(
+                return self._ledger.stuck(
                     round_no,
-                    reason=f"{self._ledger.wrong_answers} wrong answers were submitted; "
+                    f"{self._ledger.wrong_answers} wrong answers were submitted; "
                     "no round found the wrong assumption about the real input",
                 )
         last_problem = self._ledger.history[-1] if self._ledger.history else "?"
         reason = f"all {max_rounds} plan→implement rounds failed; last problem: {last_problem}"
-        return self._ledger.outcome(max_rounds, reason=reason)
+        return self._ledger.stuck(max_rounds, reason)
 
     def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeResult:
         """One headless Claude run, logged and recorded in the ledger."""
@@ -116,10 +115,10 @@ class PartSolver:
         excerpt = reply.reply[: self._pipeline.excerpt_chars]
         if self._pipeline.need_package_marker in reply.reply:
             self._ledger.history.append(f"round {round_no}: planner requests a package: {excerpt}")
-            return self._ledger.outcome(round_no, reason=package_request(reply.reply, self._pipeline))
+            return self._ledger.stuck(round_no, package_request(reply.reply, self._pipeline))
         if reply.gave_up:
             self._ledger.history.append(f"round {round_no}: planner gave up: {excerpt}")
-            return self._ledger.outcome(round_no, reason=f"Opus (planner) couldn't produce a plan: {excerpt}")
+            return self._ledger.stuck(round_no, f"Opus (planner) couldn't produce a plan: {excerpt}")
         return NextRound()
 
     def _verify(self) -> tuple[subprocess.CompletedProcess[str], str]:
@@ -133,7 +132,7 @@ class PartSolver:
         )
         match run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s):
             case Answered(ans=answer, seconds=seconds):
-                self._ledger.runtime = seconds
+                self._ledger.runtime = Seconds(seconds)
                 return check, answer
             case _:
                 return check, ""
@@ -147,7 +146,7 @@ class PartSolver:
         if package:
             excerpt = package[: self._pipeline.excerpt_chars]
             self._ledger.history.append(f"round {round_no}: implementer requests a package: {excerpt}")
-            return self._ledger.outcome(round_no, reason=package_request(package, self._pipeline))
+            return self._ledger.stuck(round_no, package_request(package, self._pipeline))
         problem = _implementation_problem(reply, check, answer)
         if problem:
             log(f"{self._tag} {problem}")
@@ -156,7 +155,7 @@ class PartSolver:
             return NextRound()
         if not self.submit:
             self._ledger.history.append(f"round {round_no}: answer {answer} (dry run, not submitted)")
-            return self._ledger.outcome(round_no, answer=answer)
+            return self._ledger.solved(round_no, answer)
         return self._submit_answer(round_no, answer)
 
     def _submit_answer(self, round_no: int, answer: str) -> Step:
@@ -172,7 +171,7 @@ class PartSolver:
         log(f"{self._tag} {action} {answer}: {outcome}")
         self._ledger.history.append(f"round {round_no}: {action} {answer} → {outcome}")
         if outcome.verdict in self.accepted_verdicts:
-            return self._ledger.outcome(round_no, answer=answer)
+            return self._ledger.solved(round_no, answer)
         if outcome.verdict is not Verdict.REJECTED:
             self._ledger.wrong_answers += 1
         revise = prompt("revise_after_wrong")
