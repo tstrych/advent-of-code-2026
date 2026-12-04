@@ -169,20 +169,20 @@ class TestUsage:
         """Shared models add up, the others are kept, the inputs are untouched."""
         first = {OPUS: opus_run}
         merged = usage.merge(first, {OPUS: opus_run, SONNET: sonnet_run})
-        assert merged == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
+        assert merged == {OPUS: opus_run + opus_run, SONNET: sonnet_run}
         assert first == {OPUS: opus_run}
 
     def test_combine_and_total(self) -> None:
         """Any number of runs combine per model; total sums every model."""
         combined = usage.merge_all([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
-        assert combined == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
-        assert usage.total(combined) == opus_run.plus(opus_run).plus(sonnet_run)
+        assert combined == {OPUS: opus_run + opus_run, SONNET: sonnet_run}
+        assert usage.total(combined) == opus_run + opus_run + sonnet_run
         assert not usage.merge_all([])
         assert usage.total({}) == usage.ModelUsage()
 
     def test_empty_cost_is_a_float(self) -> None:
         """An empty usage (and a sum of two) is a valid float under PEP 484, where int is accepted."""
-        assert usage.ModelUsage().plus(usage.ModelUsage()).cost_usd == 0
+        assert (usage.ModelUsage() + usage.ModelUsage()).cost_usd == 0
 
 
 @pytest.mark.property
