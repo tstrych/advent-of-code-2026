@@ -1,0 +1,34 @@
+{
+  "example1.txt": {
+    "p1": 5,
+    "p2": 6
+  },
+  "example2.txt": {
+    "p1": 30,
+    "p2": 50
+  },
+  "example3.txt": {
+    "p1": 1,
+    "p2": 5
+  },
+  "example4.txt": {
+    "p1": 2,
+    "p2": 4
+  },
+  "example5.txt": {
+    "p1": 2,
+    "p2": 3
+  },
+  "example6.txt": {
+    "p1": 91,
+    "p2": 196
+  },
+  "example7.txt": {
+    "p1": 0,
+    "p2": 6
+  },
+  "input.txt": {
+    "p1": "327",
+    "p2": "1242"
+  }
+}
