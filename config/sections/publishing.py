@@ -40,6 +40,7 @@ class GuardSettings(Section):
         "*.key",
     )
     committable_paths: tuple[str, ...] = (".env.example",)
+    fixture_paths: tuple[str, ...] = ("tests/tools/test_guard.py", "tests/tools/test_text.py")
     hash_files: tuple[str, ...] = ("uv.lock", ".github/workflows/*.yml")
     min_secret_length: PositiveInt = 6
     allowed_mail_domains: tuple[str, ...] = ("users.noreply.github.com", "anthropic.com", "example.com")

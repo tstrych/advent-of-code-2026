@@ -10,6 +10,8 @@ Blocks:
     the global git e-mail
   - secret-shaped text: long hex tokens, private keys, `password=`/`token=`-style assignments
   - absolute home paths and e-mail addresses other than noreply/example ones
+The guard's own test fixtures (settings().guard.fixture_paths) must hold secret-shaped text to test it, so only
+the real secret values are looked for in them; their paths are checked like any other.
 Findings name the file, line and rule, never the matched text.
 """
 
@@ -100,8 +102,10 @@ def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
 
 def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[LineFinding]:
     found = [LineFinding(path, number, "known secret value") for secret in secrets if secret in text]
-    found.extend(LineFinding(path, number, rule) for rule in _pattern_hits(path, text))
     guard = settings().guard
+    if any(fnmatch.fnmatch(path, pattern) for pattern in guard.fixture_paths):
+        return found
+    found.extend(LineFinding(path, number, rule) for rule in _pattern_hits(path, text))
     found.extend(
         LineFinding(path, number, "e-mail address")
         for match in re.finditer(guard.email_pattern, text)

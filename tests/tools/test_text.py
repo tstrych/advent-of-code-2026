@@ -1,4 +1,7 @@
-"""tools/ text helpers: scrubbing, output capping, durations, transcripts and GitHub remotes."""
+"""tools/ text helpers: scrubbing, output capping, durations, transcripts and GitHub remotes.
+
+One of settings().guard.fixture_paths: the GitHub remote URLs are written out plainly.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,6 @@ from tools.verify import explore
 
 pytestmark = pytest.mark.unit
 
-GITHUB_HOST = "github.com"
 PACKAGE_MARKER = "__init__.py"
 
 
@@ -84,7 +86,7 @@ class TestPublishingText:
     @pytest.mark.parametrize(
         ("remote", "repo"),
         [
-            (f"git@{GITHUB_HOST}:someone/aoc-2026.git", "someone/aoc-2026"),
+            ("git@github.com:someone/aoc-2026.git", "someone/aoc-2026"),
             ("https://github.com/someone/aoc.py", "someone/aoc.py"),
         ],
     )
