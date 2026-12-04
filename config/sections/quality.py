@@ -27,6 +27,7 @@ class LintSettings(Section):
     )
     none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
     none_allowed: tuple[str, ...] = ("tools/aoc/article.py::Article2Md.handle_starttag",)
+    exit_homes: tuple[str, ...] = ("tools/runtime.py",)
     check_command: str = "check"
     mypy_no_files: str = "There are no .py[i] files"
     python_location: str = ".py:"

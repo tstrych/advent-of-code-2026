@@ -12,6 +12,7 @@ Path stages (every run):
   comments                         no `#` comments, so no noqa / type-ignore hacks either
   const                            no module-level UPPER_CASE constants outside config/ and constants.py
   none                             no None as a value: optional annotations and None defaults
+  exit                             the process stops only through tools.runtime (fail / exit_with)
   vulture + pyscn deadcode         unused and unreachable code
   pyscn clones                     duplicated code
   typos                            misspelled names
@@ -29,7 +30,7 @@ import argparse
 from collections.abc import Callable, Mapping
 
 from config.settings import project_root, settings
-from tools.lint import rules, size, stages
+from tools.lint import exits, rules, size, stages
 from tools.lint.comments import comment_issues
 from tools.runtime import exit_with, fail
 
@@ -46,6 +47,7 @@ def path_stages() -> Mapping[str, PathStage]:
         "cmt ": comment_issues,
         "const": rules.const_issues,
         "none": rules.none_issues,
+        "exit": exits.exit_issues,
         "dead": stages.dead_code_issues,
         "dup ": stages.clone_issues,
         "typo": stages.spelling_issues,
