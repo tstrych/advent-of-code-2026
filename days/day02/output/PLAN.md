@@ -2,15 +2,15 @@
 
 ## File structure
 - `solution/solve.py`: entry point; `parse`, `part1`, `part2` wire `colors.py` together. Stays thin.
-- `solution/colors.py`: the colour cycle and distance rule.
+- `solution/constants.py`: the only module-level constants: `COLOR_LETTERS: Final = "roygbv"`,
+  `CYCLE_LENGTH: Final = len(COLOR_LETTERS)`.
+- `solution/colors.py` (test first in `solution/test_colors.py`): the colour cycle and distance rule. No module constants here.
   - `class Color(IntEnum)`: `RED = 0, ORANGE = 1, YELLOW = 2, GREEN = 3, BLUE = 4, VIOLET = 5`
     (order of the repeating waypoint pattern `r o y g b v`).
-  - `COLOR_BY_LETTER: Final[dict[str, Color]] = {"r": RED, "o": ORANGE, "y": YELLOW, "g": GREEN, "b": BLUE, "v": VIOLET}`
-  - `CYCLE_LENGTH: Final = len(Color)` (= 6), `START: Final = Color.RED`.
-  - `def color_of(letter: str) -> Color` — lookup; unknown letter → `ValueError(f"unknown colour letter {letter!r}, expected one of 'roygbv'")`.
+  - `def color_of(letter: str) -> Color` — `COLOR_LETTERS.find(letter)`; `-1` → `ValueError(f"unknown colour letter {letter!r}, expected one of {COLOR_LETTERS!r}")`.
   - `def distance(current: Color, target: Color) -> int` — `(target - current - 1) % CYCLE_LENGTH + 1`.
     Always in 1..6; same colour → 6 (next waypoint of the same colour, never 0).
-  - `def total_distance(program: Sequence[Color], start: Color = START) -> int` — walk the program.
+  - `def total_distance(program: Sequence[Color], start: Color = Color.RED) -> int` — walk the program.
 
 ## Part 1
 - Problem in one sentence: an infinite strip of waypoints coloured `roygbv roygbv …`; the robot starts on a red
@@ -28,7 +28,7 @@
 - Worked check (`obbvb`, indices r0 o1 y2 g3 b4 v5): r→o 1, o→b 3, b→b 6, b→v 1, v→b 5 → 16.
 - Examples: ex1 `obbvb`=16, ex2 `roygbv`=11, ex3 `vbgyor`=30, ex4 `vvvvvv`=35 (p1). ex5–8 are part-2 only (p1 null).
 - Edge cases / traps: same colour is distance 6, not 0; modulo of a negative must use Python `%` (already non-negative);
-  `part2` keeps returning `None` for now.
+  `part2` raises `NotImplementedError` until planned (no `None`).
 
 ## Part 2
 - Problem in one sentence: reorder the same multiset of colours greedily — at each step, from the current colour,
@@ -40,12 +40,12 @@
 - Naive cost (ops / extrapolated time): step-by-step greedy, each step scans 6 candidates → ~6e3 ops. Trivial.
 - Escape route: none needed.
 - Target complexity / est. ops (< 60s hard limit): O(6·n) ≈ 6e3 ops, microseconds.
-- File structure changes: add to `solution/colors.py` (reuse `Color`, `distance`, `total_distance`, `START`, `CYCLE_LENGTH`):
+- File structure changes: add to `solution/colors.py` (reuse `Color`, `distance`, `total_distance`; start colour is `Color.RED`):
   - `type ColorCounts = Counter[Color]` (from `collections`).
   - `def farthest_available(current: Color, remaining: ColorCounts) -> Color` — the colour `c` with
     `remaining[c] > 0` maximising `distance(current, c)`; i.e. `max((c for c in Color if remaining[c] > 0), key=lambda c: distance(current, c))`.
     Empty `remaining` → `ValueError(f"no colours remaining to move from {current.name}")`.
-  - `def greedy_order(program: Sequence[Color], start: Color = START) -> tuple[Color, ...]` — the rearranged program.
+  - `def greedy_order(program: Sequence[Color], start: Color = Color.RED) -> tuple[Color, ...]` — the rearranged program.
   - `solve.py`: `part2(puzzle) = total_distance(greedy_order(puzzle))`.
 - Algorithm (numbered steps):
   1. `remaining = Counter(program)` (a local copy; never mutate the argument).

@@ -1,34 +1,26 @@
 {
   "example1.txt": {
-    "p1": 16,
-    "p2": null
+    "p1": 16
   },
   "example2.txt": {
-    "p1": 11,
-    "p2": null
+    "p1": 11
   },
   "example3.txt": {
-    "p1": 30,
-    "p2": null
+    "p1": 30
   },
   "example4.txt": {
-    "p1": 35,
-    "p2": null
+    "p1": 35
   },
   "example5.txt": {
-    "p1": null,
     "p2": 32
   },
   "example6.txt": {
-    "p1": null,
     "p2": 33
   },
   "example7.txt": {
-    "p1": null,
     "p2": 55
   },
   "example8.txt": {
-    "p1": null,
     "p2": 103
   },
   "input.txt": {
