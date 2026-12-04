@@ -3,7 +3,7 @@
 HookState is the dirty days / repo files since the last clean Stop (settings().paths.hook_state), validated by
 pydantic on every read. edited_paths gives the file(s) a PostToolUse event names (Edit, Write, MultiEdit:
 `file_path`; NotebookEdit: `notebook_path`); EditedFile maps one to its day, to repo code or configuration
-(settings().hook.repo_code_dirs and repo_files), or to anything else.
+(settings().hook.repo_code_dirs and repo_files, inside this project), or to anything else.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from config.settings import project_root, settings
+from config.settings import project_root, repo_relative, settings
 
 type HookEvent = dict[str, object]
 
@@ -62,8 +62,7 @@ class HookState(BaseModel):
                 days = sorted({*self.dirty_days, day})
                 self.model_copy(update={"dirty_days": days}).save()
             case RepoEdit(path=path):
-                relative = path.removeprefix(f"{project_root()}/")
-                files = sorted({*self.dirty_files, relative})
+                files = sorted({*self.dirty_files, repo_relative(project_root() / path)})
                 self.model_copy(update={"dirty_files": files}).save()
 
 
@@ -108,6 +107,8 @@ class EditedFile:
 
     def _is_repo_edit(self) -> bool:
         hook = settings().hook
+        if not (project_root() / self.path).is_relative_to(project_root()):
+            return False
         anchored = f"/{self.path}"
         in_code_dir = any(f"/{folder}/" in anchored for folder in hook.repo_code_dirs)
         is_repo_file = any(anchored.endswith(f"/{name}") for name in hook.repo_files)

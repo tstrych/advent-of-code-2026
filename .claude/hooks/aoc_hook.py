@@ -18,11 +18,12 @@ from __future__ import annotations
 import argparse
 import shutil
 
-from config.settings import project_root, settings
+from config.settings import project_root, repo_relative, settings
+from tools.commands import all_tests_command, check_command, day_tests_command, quality_command
 from tools.day_files import day_dir, day_tests_dir
 from tools.ops.hook_checks import Check, failure_tails, failures, run_check
 from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit, edited_paths, parsed_event
-from tools.runtime import exit_with, python_executable, read_stdin, warn
+from tools.runtime import exit_with, read_stdin, warn
 
 
 def ruff_problems(path: str) -> list[str]:
@@ -30,19 +31,18 @@ def ruff_problems(path: str) -> list[str]:
     ruff = shutil.which("ruff")
     if not (ruff and path.endswith(".py")):
         return []
+    relative = repo_relative(project_root() / path)
     timeout = settings().hook.ruff_timeout_s
-    run_check([ruff, "format", "-q", path], timeout)
-    run_check([ruff, "check", "-q", "--fix", path], timeout)
-    exit_code, output = run_check([ruff, "check", "-q", "--output-format", "concise", path], timeout)
-    relative_output = output.replace(f"{project_root()}/", "")[: settings().hook.ruff_report_chars]
-    return [relative_output] if exit_code else []
+    run_check([ruff, "format", "-q", relative], timeout)
+    run_check([ruff, "check", "-q", "--fix", relative], timeout)
+    exit_code, output = run_check([ruff, "check", "-q", "--output-format", "concise", relative], timeout)
+    return [output[: settings().hook.ruff_report_chars]] if exit_code else []
 
 
 def examples_check(day: int) -> Check:
     """The day's examples (aoc-check DAY --examples)."""
-    command = [python_executable(), "-m", "tools.verify.check", str(day), "--examples"]
     hook = settings().hook
-    return Check(command, hook.examples_timeout_s, hook.examples_hint)
+    return Check(check_command([day], "--examples"), hook.examples_timeout_s, hook.examples_hint)
 
 
 def edit_problems(path: str) -> list[str]:
@@ -72,16 +72,13 @@ def has_day_tests(day: int) -> bool:
 def day_problems(days: list[int]) -> list[str]:
     """Failures of the full check, the quality gate and (once written) the day's tests, for these days."""
     hook = settings().hook
-    python = python_executable()
-    day_paths = [str(day_dir(day)) for day in days]
+    day_paths = [repo_relative(day_dir(day)) for day in days]
     checks = (
-        Check([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
-        Check([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
+        Check(check_command(days), hook.check_timeout_s, hook.slow_hint),
+        Check(quality_command(day_paths), hook.quality_timeout_s, hook.quality_hint),
     )
     suites = tuple(
-        Check([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
-        for day in days
-        if has_day_tests(day)
+        Check(day_tests_command(day), hook.tests_timeout_s, hook.day_tests_hint) for day in days if has_day_tests(day)
     )
     return failures(checks) + failure_tails(suites, hook.report_chars)
 
@@ -89,10 +86,9 @@ def day_problems(days: list[int]) -> list[str]:
 def repo_problems() -> list[str]:
     """What prek runs on a commit: the whole-repo quality gate (tach included) and the whole test suite."""
     hook = settings().hook
-    python = python_executable()
     checks = (
-        Check([python, "-m", "tools.lint.quality"], hook.quality_timeout_s, hook.quality_hint),
-        Check([python, "-m", "tools.verify.testing"], hook.tests_timeout_s, hook.tests_hint),
+        Check(quality_command([]), hook.quality_timeout_s, hook.quality_hint),
+        Check(all_tests_command(), hook.tests_timeout_s, hook.tests_hint),
     )
     return failure_tails(checks, hook.report_chars)
 
