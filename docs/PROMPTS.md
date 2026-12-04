@@ -133,6 +133,14 @@ At the end, the prompts that mattered most are distilled into a reusable starter
 62. i addedd CLAUDE_CODE_OAUTH_TOKEN to repository secrets
 63. from history, make a list of all prompts that were run on this repository (not leaking anything it goes to
     repository, the intent is to use it for future when working on new project)
+64. there has to be some proper datetime validator on python that we can make work in the repo [answer: whenever
+    and time-machine]
+65. do we automatically apply review comments ? the loop between review and agent, with verifying everything that we
+    can do staticly and testing extensively through python before commit, [answer: a local loop and a CI fix loop]
+66. also naming of modules, directories, files, classes, methods, go through that and improve it, make it part of
+    occuring process
+67. go ahead finish it all without my consents
+68. is everything done ?
 
 ## Starter pack for the next project
 
@@ -156,3 +164,5 @@ What these prompts taught, in the order worth saying them on day one:
    public.** (prompts 27, 50, 56, 57)
 9. **Ask for a self-review and do it twice:** "go through the code, list what would make it more pythonic and
    readable, find tools that enforce it, verify every tool one by one, then do it again." (prompt 50)
+10. **Close the loop automatically:** "review, fix, re-verify statically and with tests before every commit, and make
+    naming and design audits a recurring job, not a one-off." (prompts 65, 66)
