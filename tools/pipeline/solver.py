@@ -1,7 +1,7 @@
 """Plan → implement → verify → submit rounds for one part of one day.
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
-(fresh session, PLAN.md is the hand-off) → `tools.check` + the real input → this module submits.
+(fresh session, PLAN.md is the hand-off) → `aoc-check` (tools.verify.check) + the real input → this module submits.
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -32,6 +32,11 @@ def package_request(text: str, pipeline: PipelineSettings) -> str:
     _, found, after = text.partition(marker)
     detail = (after if found else text).strip()[: pipeline.package_detail_chars]
     return f"{pipeline.package_request_prefix}{detail}  (approve: `uv add <name>` in the project, then rerun)"
+
+
+def plan_command(pipeline: PipelineSettings, day: int, part: Part) -> str:
+    """The planner's slash command for a part (`/day N` or `/part2 N` by default), also how a human resumes it."""
+    return pipeline.plan_commands[part - 1].format(day=day)
 
 
 class NoMissingModuleError(LookupError):
@@ -92,7 +97,7 @@ class PartSolver:
         self.mode = mode
         self._pipeline = pipeline
         self._tag = f"day{day:02d} {part.key}"
-        self._plan_prompt = pipeline.plan_commands[part - 1].format(day=day)
+        self._plan_prompt = plan_command(pipeline, day, part)
         self._plan_session: Session = NewSession()
         self._ledger = ledger.PartLedger()
 
@@ -137,11 +142,13 @@ class PartSolver:
             return self._ledger.stuck(round_number, package_request(reply.reply, self._pipeline))
         if reply.gave_up:
             self._ledger.history.append(f"round {round_number}: planner gave up: {excerpt}")
-            return self._ledger.stuck(round_number, f"Opus (planner) couldn't produce a plan: {excerpt}")
+            return self._ledger.stuck(
+                round_number, f"the planner ({self._pipeline.plan_model}) couldn't produce a plan: {excerpt}"
+            )
         return ledger.NextRound()
 
     def _verify(self) -> tuple[Completed, RunOutcome]:
-        """`tools.check` for the day plus the run on the real input; an answer's runtime goes to the ledger."""
+        """`aoc-check` (tools.verify.check) for the day plus the real-input run, whose runtime goes to the ledger."""
         check = run_in_root([python_executable(), "-m", "tools.verify.check", str(self.day)])
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
         if isinstance(real_run, Answered):

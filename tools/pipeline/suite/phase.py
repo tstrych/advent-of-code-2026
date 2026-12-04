@@ -49,7 +49,7 @@ class SuitePhase:
         """Plan and write the tests, then fix them while red and fix rounds remain."""
         planned = self._ask(self._pipeline.test_plan_command.format(day=self.day), 1, Role.TEST_PLAN)
         if planned.gave_up:
-            reason = f"Opus (test planner) couldn't plan the tests: {self._excerpt(planned)}"
+            reason = f"the test planner ({self._pipeline.plan_model}) couldn't plan the tests: {self._excerpt(planned)}"
             return self._finish(empty_summary(reason), 0, reason)
         written = self._ask(self._pipeline.test_command.format(day=self.day), 1, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)

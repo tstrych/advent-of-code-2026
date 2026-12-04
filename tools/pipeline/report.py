@@ -20,6 +20,7 @@ from tools.pipeline.review.outcome import (
     review_section_lines,
     review_subject_tag,
 )
+from tools.pipeline.solver import plan_command
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
 from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split_lines, total_cost
 from tools.publishing import github
@@ -109,7 +110,7 @@ class DayReport:
         stuck = self.stuck_parts
         if stuck:
             first_stuck = next(iter(stuck))
-            resume = f"/day {self.day}" if first_stuck == 1 else f"/part2 {self.day}"
+            resume = plan_command(self.pipeline, self.day, first_stuck)
             lines.append(f"Resume manually: cd {project_root()} && claude, then {resume}")
         lines.extend(suite_section_lines(self.suite))
         lines.extend(review_section_lines(self.review))
@@ -159,5 +160,6 @@ class DayReport:
             f"{spend.submissions} submission(s) · solution runs in {runtime_text(outcome)}"
         )
         plan_cost, impl_cost = spend.cost[Role.PLAN], spend.cost[Role.IMPLEMENT]
-        lines.append(f"  cost: plan (Opus) ${plan_cost:.2f} + implement (Sonnet) ${impl_cost:.2f}\n")
+        plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
+        lines.append(f"  cost: plan ({plan_model}) ${plan_cost:.2f} + implement ({impl_model}) ${impl_cost:.2f}\n")
         return lines

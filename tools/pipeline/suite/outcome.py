@@ -107,8 +107,10 @@ def suite_section_lines(suite: SuiteOutcome) -> list[str]:
         lines.append("  NOT published: a day goes to GitHub only with a green suite.")
     cost = suite.spend.cost
     plan_cost, impl_cost = cost[Role.TEST_PLAN], cost[Role.TEST_IMPLEMENT]
+    pipeline = settings().pipeline
     lines.append(
         f"  took {metrics.format_elapsed(suite.spend.seconds)} · {suite.spend.turns} Claude turns · "
-        f"cost: test plan (Opus) ${plan_cost:.2f} + test implement (Sonnet) ${impl_cost:.2f}\n"
+        f"cost: test plan ({pipeline.plan_model}) ${plan_cost:.2f} + "
+        f"test implement ({pipeline.impl_model}) ${impl_cost:.2f}\n"
     )
     return lines
