@@ -9,7 +9,7 @@ from config.settings import project_root, settings
 
 def log(message: str) -> None:
     """Print with a timestamp and append to logs/auto.log."""
-    line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {message}"
+    line = f"{dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M:%SZ} {message}"
     print(line, flush=True)
     log_dir = project_root() / settings().paths.logs
     log_dir.mkdir(exist_ok=True)

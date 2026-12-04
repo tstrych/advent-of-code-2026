@@ -134,7 +134,7 @@ def record(day: int, usage: Usage) -> None:
     log_path.parent.mkdir(exist_ok=True)
     entry = {
         "day": day,
-        "at": dt.datetime.now().isoformat(timespec="seconds"),
+        "at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "models": {model: asdict(model_usage) for model, model_usage in usage.items()},
     }
     with log_path.open("a") as log_file:

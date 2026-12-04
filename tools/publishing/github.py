@@ -54,7 +54,7 @@ def archive_email(day: int, subject: str, body: str) -> Path:
     """Save subject + body + verification (no sender/recipient) in output/emails; returns the file."""
     emails = output_dir(day) / settings().paths.emails_dir
     emails.mkdir(parents=True, exist_ok=True)
-    archived = emails / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
+    archived = emails / f"{dt.datetime.now(dt.UTC):%Y%m%d-%H%M%S}.md"
     archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
     return archived
 
@@ -87,7 +87,7 @@ def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -
     if committed.returncode:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
     try:
-        url = open_pull_request(branch_name(day, dt.datetime.now()), message, body_file)
+        url = open_pull_request(branch_name(day, dt.datetime.now(dt.UTC)), message, body_file)
     except PublishError as error:
         return f"committed locally, pull request not opened: {error}"
     return f"published: {url}"
