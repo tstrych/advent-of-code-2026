@@ -38,6 +38,9 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [typos](https://github.com/crate-ci/typos) | Misspelled names don't spread through the codebase by autocomplete. |
 | [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`common ← aoc ← ops ← publishing ← pipeline`, `common ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
 | [deptry](https://github.com/osprey-oss/deptry) | No code can import a package that isn't declared and locked. |
+| ruff `TID251` banned APIs | `sys` lives only in `tools/runtime.py` and `re` only in `lib/parsing.py` and the guard, so process plumbing and regexes can't spread. |
+| `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
+| `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
 
 **Tests (`aoc-test`)**
 | Tool | Impact over time |
@@ -46,37 +49,41 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [hypothesis](https://github.com/HypothesisWorks/hypothesis) | Shared helpers in `lib/` are checked against invariants, not just a few hand-picked cases. |
 | [beartype](https://github.com/beartype/beartype) | Type hints are verified at runtime during tests, so annotations can't silently lie. |
 | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | Random test order exposes hidden shared state before it becomes a flaky bug. |
-| [pytest-cov](https://github.com/pytest-dev/pytest-cov) | Shows what is untested, so coverage can only be lost visibly. |
+| [pytest-cov](https://github.com/pytest-dev/pytest-cov) | Coverage floors (repo ≥ 50 %, each day's solution ≥ 90 %) make untested code fail the run, not just show up in a report. |
+| `kind_report` plugin | Every test declares exactly one kind marker or the run stops; results are reported per kind. |
+| [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) | A hung test fails after 60 s instead of stalling the gate or the nightly run. |
 | [mutmut](https://github.com/boxed/mutmut) (manual) | Finds tests that pass no matter what the code does. |
 
 ## Testing strategy
 
 Every kind from the classic "pre-production" testing list was considered for two targets: each day's solution
 (`days/dayNN/tests/`) and the repository's own code (`tests/<kind>/`). Kinds that don't fit are marked n/a with
-the reason, rather than filled with empty tests. Target: each test file declares its kind with a pytest marker,
-so results are reported per kind (🔜: today repo tests are grouped by subject in `tests/lib`, `tests/tools`,
-`tests/pipeline`). Status: ✅ in place · 🔜 being built (test phase of the pipeline).
+the reason, rather than filled with empty tests. Every test declares exactly one kind with a pytest marker (the
+`kind_report` plugin refuses any other test), so results are reported per kind. Repo tests are grouped by subject
+(`tests/lib`, `tests/tools`, `tests/pipeline`, `tests/cli`); each day's are in `days/dayNN/tests/test_<kind>.py`.
+A policy test fails if a solved day lacks a green suite with the required kinds (smoke, unit, functional,
+acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
 
 | Kind | Per day | Repo | Why | Status |
 |---|---|---|---|---|
-| Unit | each helper function in `solution/` | each function in `lib/` and `tools/` | the cheapest place to pin down behaviour and catch a bug | ✅ repo · 🔜 days |
-| Component | one module as a whole (e.g. the parser on the example text) | one package (e.g. attempts + answers file round-trip) | catches mistakes in how functions fit together inside a module | 🔜 |
-| Functional | `part1`/`part2` on hand-made cases from the plan | each CLI command's behaviour (`aoc-check`, `aoc-scale`, …) | checks what the code does, not how, so refactors stay safe | 🔜 |
-| Acceptance | the puzzle's own examples with their expected answers | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days (via `aoc-check`) · 🔜 repo |
+| Unit | each helper function in `solution/` | each function in `lib/` and `tools/` | the cheapest place to pin down behaviour and catch a bug | ✅ |
+| Component | one module as a whole (e.g. the parser on the example text) | one package (e.g. attempts + answers file round-trip) | catches mistakes in how functions fit together inside a module | ✅ repo · days when the plan names one |
+| Functional | `part1`/`part2` on hand-made cases from the plan | each CLI command's behaviour (`aoc-check`, `aoc-scale`, …) | checks what the code does, not how, so refactors stay safe | ✅ |
+| Acceptance | the puzzle's own examples with their expected answers | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days · ✅ repo (toy days) |
 | Regression | the AoC-accepted answer, and never again an answer AoC rejected (`attempts.json`) | a test for every bug fixed so far | a fixed bug or a solved day can never silently break again | ✅ accepted answers (`tests/test_days.py`), 3 bug tests |
-| Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | 🔜 |
-| Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ repo · 🔜 days |
-| Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | 🔜 |
+| Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
+| Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ |
+| Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | ✅ |
 | Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions, checked at runtime in tests | contracts on `lib/` helpers | assumptions are written into the code and checked on every call in tests | 🔜 (needs `deal`) |
 | Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | same, for `lib/` | finds counterexamples to a contract by symbolic search, not sampling | 🔜 (needs `crosshair-tool`) |
 | Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · 🔜 repo |
 | Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers | speed changes become visible as numbers over time | 🔜 (needs `pytest-benchmark`) |
-| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ measured (`lib` 100 %, repo 54 %) · 🔜 thresholds |
+| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ floors enforced (repo 62 % now) |
 | Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`, on demand | finds tests that would pass no matter what the code does | 🔜 |
 | Static analysis / lint | `aoc-lint` | `aoc-lint` (whole repo) | see "How this repo resists decay" | ✅ |
 | Runtime type checks | [beartype](https://github.com/beartype/beartype) during every test run | same | annotations are verified at runtime, so they can't silently lie | ✅ |
 | Random test order | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | same | hidden shared state between tests surfaces before it becomes flaky | ✅ |
-| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths and puzzle files past `aoc-guard`, feeds malicious hook events | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · 🔜 hook attacks |
+| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths and puzzle files past `aoc-guard`, feeds malicious hook events | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ hook-event fuzz |
 | Threat modeling | n/a | `docs/THREAT_MODEL.md`: cookie, SMTP credentials, publishing, the unattended agent, supply chain, each mapped to its test | risks are written down and every one has a mitigation and a test | 🔜 |
 | Usability, UI/UX | n/a: no UI | partly: CLI help text and error messages get functional tests | there is no graphical UI to test | 🔜 |
 
@@ -101,6 +108,10 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
 | `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails and puzzle inputs can never be committed. |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
+| [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
+| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green. |
+| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` for problems no linter sees; read-only, never on fork PRs. |
 
 **Agent workflow**
 | Mechanism | Impact over time |
@@ -119,7 +130,10 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 
 ## Unattended use (`aoc-auto`)
 Every night at 05:30 CET (= 23:30 AoC time, after people had 23.5 hours), per part, up to 4 rounds of:
-Opus plans → Sonnet implements → `aoc-check` verifies (< 60s) → the script submits.
+Opus plans → Sonnet implements → `aoc-check` verifies (< 60s) → the script submits. Then the test phase: Opus
+writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds). Only a green day is published: as a
+`day/NN-<timestamp>` branch and pull request, which CI merges once the gate is green. Each run starts by
+fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
 the plan in the next round (max 3 wrong submissions per part).
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
@@ -140,6 +154,10 @@ per-round history** (what failed in each round, each submitted answer and its ve
    before the bot solves the day), `uv run aoc-schedule status`,
    `uv run aoc-schedule uninstall`. The Mac must be awake (on power, lid open or clamshell) and you logged in;
    a locked screen is fine. A run missed while asleep starts on wake.
+7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks and pip-audit on every push). Needs
+   `gitleaks` on the PATH (e.g. `brew install gitleaks`).
+8. AI review: install the [Claude GitHub App](https://github.com/apps/claude) on this repository only, run
+   `claude setup-token`, and store the token as the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
 
 Settings: one typed, validated pydantic-settings object (`config/settings.py`). Precedence: environment >
 `.env` > defaults. Models, budgets, rounds, timeouts, schedule and limits are all `AOC_<SECTION>__<FIELD>` keys,
