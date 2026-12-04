@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from whenever import Instant
 
 from tools.aoc import attempts
 from tools.clock import TimestampError
+from tools.day_files import OutputFiles
 from tools.pipeline import usage
 
 LOG_DAY = 3
@@ -41,6 +43,11 @@ model_usages = st.builds(
 usages = st.dictionaries(st.sampled_from((OPUS, SONNET)), model_usages)
 
 
+def output_files_in(folder: Path) -> OutputFiles:
+    """A day's output files, all directly inside `folder`."""
+    return OutputFiles(*(folder / field.name for field in fields(OutputFiles)))
+
+
 def stored_row(at: str) -> attempts.AttemptRow:
     """An attempts.json row for part 1 as a file on disk holds it, answered `at`."""
     return {"part": 1, "answer": UPPER, "result": TOO_HIGH, "at": at}
@@ -49,7 +56,7 @@ def stored_row(at: str) -> attempts.AttemptRow:
 @pytest.fixture(name="attempt_log")
 def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> attempts.AttemptLog:
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
-    monkeypatch.setattr(attempts, "output_dir", lambda _day: tmp_path)
+    monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(tmp_path))
     writer = attempts.AttemptLog(LOG_DAY)
     writer.record(1, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
     writer.record(1, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))

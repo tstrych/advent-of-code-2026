@@ -20,7 +20,7 @@ depends_on = ["config"]
 
 [[modules]]
 path = "tools.answers"
-depends_on = ["config", "tools.day_files"]
+depends_on = ["tools.day_files"]
 
 [[modules]]
 path = "tools.aoc"

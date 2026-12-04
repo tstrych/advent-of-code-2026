@@ -22,7 +22,7 @@ from enum import IntEnum
 from pathlib import Path
 
 from config.settings import project_root, settings
-from tools.day_files import day_dir, solution_dir
+from tools.day_files import day_tests_dir, solution_dir
 from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
 from tools.process import run_attached, run_in_root
 from tools.runtime import exit_with, python_executable
@@ -79,9 +79,9 @@ def pytest_command(extra: list[str]) -> list[str]:
 
 def day_test_paths(day: int) -> list[str]:
     """The day's test folder (when it exists) and the test modules next to its solution, repo-relative."""
-    tests_dir = day_dir(day) / settings().paths.day_tests
+    suite_dir = day_tests_dir(day)
     modules = sorted(solution_dir(day).glob(settings().testing.day_test_files))
-    found = (tests_dir, *modules) if tests_dir.is_dir() else tuple(modules)
+    found = (suite_dir, *modules) if suite_dir.is_dir() else tuple(modules)
     return [str(path.relative_to(project_root())) for path in found]
 
 

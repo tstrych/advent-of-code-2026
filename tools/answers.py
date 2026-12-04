@@ -11,8 +11,7 @@ import json
 from pathlib import Path
 from typing import TypeIs
 
-from config.settings import settings
-from tools.day_files import output_dir
+from tools.day_files import output_dir, output_files
 
 type Answer = str | int
 type PartAnswers = dict[str, Answer]
@@ -23,9 +22,9 @@ class AnswersFormatError(ValueError):
     """answers.json does not have the shape {file: {part: answer}}."""
 
 
-def load_answers(day: int | str) -> Answers:
+def load_answers(day: int) -> Answers:
     """Expected answers per file and part (empty when the day has none yet); checks the JSON shape."""
-    answers_path = output_dir(day) / settings().paths.answers_file
+    answers_path = output_files(day).answers
     if not answers_path.exists():
         return {}
     raw = json.loads(answers_path.read_text())
@@ -52,8 +51,8 @@ def _typed_parts(answers_path: Path, filename: str, parts: dict[str, object]) ->
     return typed_parts
 
 
-def save_answers(day: int | str, answers: Answers) -> None:
+def save_answers(day: int, answers: Answers) -> None:
     """Write answers.json (pretty, trailing newline)."""
     serialized = json.dumps(answers, indent=2)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    (output_dir(day) / settings().paths.answers_file).write_text(f"{serialized}\n")
+    output_files(day).answers.write_text(f"{serialized}\n")

@@ -18,7 +18,7 @@ from typing import ClassVar
 
 from config.settings import project_root, settings
 from tools.answers import Answer, PartAnswers, load_answers
-from tools.day_files import input_dir, solution_dir
+from tools.day_files import input_dir, solution_files
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
@@ -139,7 +139,7 @@ def _check_diff(day: int, report: DayCheck) -> None:
 def check_day(day: int, options: CheckOptions) -> bool:
     """Check one day, print its summary line and return whether it passed."""
     folder = input_dir(day)
-    if not (solution_dir(day) / "solve.py").exists():
+    if not solution_files(day).solve.exists():
         print(f"day{day:02d} missing")
         return False
     report = DayCheck()

@@ -44,8 +44,8 @@ def declared_kind(module: Path) -> str:
 
 def suite_kinds(day: int) -> set[str]:
     """The kinds declared by the modules in days/dayNN/tests/."""
-    tests_dir = day_dir(day) / settings().paths.day_tests
-    return {declared_kind(module) for module in tests_dir.glob(settings().testing.day_test_files)} - {""}
+    day_tests_dir = day_dir(day) / settings().paths.day_tests
+    return {declared_kind(module) for module in day_tests_dir.glob(settings().testing.day_test_files)} - {""}
 
 
 def day_param(day: int) -> pytest.ParameterSet:

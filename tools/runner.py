@@ -49,7 +49,7 @@ class RunOptions(TypedDict, total=False):
 
 
 def run_part(
-    day: int | str,
+    day: int,
     part: int,
     filename: str,
     timeout: float,

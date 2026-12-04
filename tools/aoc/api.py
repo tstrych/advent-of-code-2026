@@ -18,13 +18,13 @@ from collections.abc import Mapping
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from config.settings import settings
+from config.settings import project_root, settings
 from tools.answers import load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
-from tools.day_files import input_dir, output_dir
+from tools.day_files import input_dir, input_files, output_dir
 
 
 def _url(path: str) -> str:
@@ -54,9 +54,9 @@ def post_form(path: str, form: Mapping[str, str | int]) -> str:
 
 def fetch_input(day: int) -> None:
     """Fetch the personal input once into days/dayNN/input/input.txt."""
-    input_path = input_dir(day) / "input.txt"
+    input_path = input_files(day).real_input
     if input_path.exists() and input_path.read_text().strip():
-        print(f"cached {input_path.relative_to(input_dir(day).parents[2])}")
+        print(f"cached {input_path.relative_to(project_root())}")
         return
     input_path.write_text(get_page(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
@@ -67,11 +67,11 @@ def fetch_puzzle(day: int) -> None:
     converter = ArticleToMarkdown()
     converter.feed(get_page(f"day/{day}"))
     markdown = converter.markdown()
-    (input_dir(day) / "puzzle.md").write_text(markdown)
+    input_files(day).puzzle.write_text(markdown)
     parts = markdown.count("\n## ") + markdown.startswith("## ")
     plural = "s" if parts > 1 else ""
     tokens = len(markdown) // settings().aoc.chars_per_token
-    print(f"saved puzzle.md ({parts} part{plural}, ~{tokens} tokens)")
+    print(f"saved {settings().paths.puzzle_file} ({parts} part{plural}, ~{tokens} tokens)")
 
 
 def _judge(attempt_log: AttemptLog, day: int, part: int, answer: str, *, offline: bool) -> Outcome:
@@ -99,7 +99,7 @@ def submit(day: int, part: int, answer: str, *, offline: bool = False) -> Outcom
     attempt_log.record(part, answer, outcome)
     if outcome.verdict is Verdict.RIGHT:
         answers = load_answers(day)
-        answers.setdefault("input.txt", {})[f"p{part}"] = answer
+        answers.setdefault(settings().paths.input_file, {})[f"p{part}"] = answer
         save_answers(day, answers)
     return outcome
 

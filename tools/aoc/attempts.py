@@ -13,7 +13,7 @@ from enum import StrEnum
 from whenever import Instant
 
 from tools.clock import iso_seconds, parse_attempt_time
-from tools.day_files import output_dir
+from tools.day_files import output_files
 
 type AttemptRow = dict[str, str | int]
 
@@ -109,7 +109,7 @@ class AttemptLog:
 
     def __init__(self, day: int) -> None:
         """Load the day's attempts.json (no file: no attempts yet)."""
-        self.path = output_dir(day) / "attempts.json"
+        self.path = output_files(day).attempts
         stored = json.loads(self.path.read_text()) if self.path.exists() else []
         self.attempts = [Attempt.from_row(row) for row in stored]
 

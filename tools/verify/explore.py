@@ -12,7 +12,7 @@ import importlib
 import pprint
 
 from config.settings import settings
-from tools.day_files import input_dir, solution_dir, solution_module
+from tools.day_files import input_dir, solution_files, solution_module
 
 
 def capped_output(text: str) -> str:
@@ -33,7 +33,7 @@ def main() -> None:
     parser.add_argument("day", type=int)
     parser.add_argument("file", nargs="?", default=settings().paths.input_file)
     args = parser.parse_args()
-    if not (solution_dir(args.day) / "explore.py").exists():
+    if not solution_files(args.day).explore.exists():
         parser.error(f"day {args.day} has no solution/explore.py defining explore(text) -> object")
     module = importlib.import_module(solution_module(args.day, "explore"))
     summary = module.explore((input_dir(args.day) / args.file).read_text())

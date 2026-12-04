@@ -20,7 +20,7 @@ from whenever import Instant
 
 from config.settings import project_root, settings
 from tools.clock import file_stamp
-from tools.day_files import day_dir, output_dir
+from tools.day_files import day_dir, output_files
 from tools.process import Completed, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
@@ -50,7 +50,7 @@ def verification(day: int) -> str:
 
 def archive_email(day: int, subject: str, body: str) -> Path:
     """Save subject + body + verification (no sender/recipient) in output/emails; returns the file."""
-    emails = output_dir(day) / settings().paths.emails_dir
+    emails = output_files(day).emails
     emails.mkdir(parents=True, exist_ok=True)
     archived = emails / f"{file_stamp(Instant.now())}.md"
     archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
@@ -59,7 +59,7 @@ def archive_email(day: int, subject: str, body: str) -> Path:
 
 def has_archived_email(day: int) -> bool:
     """True once an unattended run of the day finished: every such run archives an e-mail in output/emails."""
-    return any((output_dir(day) / settings().paths.emails_dir).glob("*.md"))
+    return any(output_files(day).emails.glob("*.md"))
 
 
 def _is_name(text: str) -> bool:
@@ -107,7 +107,7 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     message = f"day {day:02d}: {subject}"
     if not solved:
         return commit_and_open_pull_request(day, [_relative(archived)], message, archived)
-    (output_dir(day) / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
+    output_files(day).agent_log.write_text(agent_log.render(day, runs))
     return commit_and_open_pull_request(day, [_relative(day_dir(day))], message, archived)
 
 
@@ -116,7 +116,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
-    plan = output_dir(day) / "PLAN.md"
+    plan = output_files(day).plan
     print(commit_and_open_pull_request(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
 
 

@@ -16,10 +16,9 @@ import json
 import shutil
 
 from config.settings import project_root, settings
-from tools.day_files import day_dir
+from tools.day_files import day_dir, day_tests_dir
 from tools.ops.hook_checks import Check, failure_tails, failures, run_check
 from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit
-from tools.ops.new_day import day_tests_dir
 from tools.runtime import exit_with, python_executable, read_stdin, warn
 
 

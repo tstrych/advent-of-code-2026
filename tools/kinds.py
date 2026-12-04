@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from config.settings import settings
-from tools.day_files import output_dir
+from tools.day_files import output_files
 
 
 class TestKind(StrEnum):
@@ -105,14 +105,14 @@ def summary_line(day: int, summary: SuiteSummary, reasons: list[str]) -> str:
 
 def save_summary(day: int, summary: SuiteSummary) -> None:
     """Write days/dayNN/output/tests.json."""
-    target = output_dir(day) / settings().paths.tests_summary
+    target = output_files(day).tests_summary
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(f"{json.dumps(summary, indent=2)}\n")
 
 
 def load_summary(day: int) -> SuiteSummary:
     """Read days/dayNN/output/tests.json; FileNotFoundError when the day's tests never ran."""
-    raw: SuiteSummary = json.loads((output_dir(day) / settings().paths.tests_summary).read_text())
+    raw: SuiteSummary = json.loads(output_files(day).tests_summary.read_text())
     return raw
 
 
