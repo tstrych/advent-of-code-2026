@@ -7,7 +7,6 @@ logs/usage.jsonl so the email can show the season total as well.
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -15,7 +14,10 @@ from itertools import starmap
 from pathlib import Path
 from typing import NamedTuple
 
+from whenever import Instant
+
 from config.settings import project_root, settings
+from tools.clock import iso_seconds
 
 type Usage = dict[str, ModelUsage]
 
@@ -134,7 +136,7 @@ def record(day: int, usage: Usage) -> None:
     log_path.parent.mkdir(exist_ok=True)
     entry = {
         "day": day,
-        "at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "at": iso_seconds(Instant.now()),
         "models": {model: asdict(model_usage) for model, model_usage in usage.items()},
     }
     with log_path.open("a") as log_file:

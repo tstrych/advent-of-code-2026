@@ -83,3 +83,11 @@ class ParallelSettings(Section):
 
     workers_when_cpu_count_unknown: PositiveInt = 4
     chunks_per_worker: PositiveInt = 4
+
+
+class ClockSettings(Section):
+    """How tools/clock.py writes and reads moments (whenever patterns, always UTC when written)."""
+
+    log_pattern: str = "YYYY-MM-DD HH:mm:ssXXX"
+    file_pattern: str = "YYYYMMDD-HHmmss"
+    legacy_attempt_pattern: str = "YYYY-MM-DD HH:mm:ss"

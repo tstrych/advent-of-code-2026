@@ -10,7 +10,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from config.sections.automation import MailSettings, PipelineSettings, ScheduleSettings
 from config.sections.publishing import AgentLogSettings, GuardSettings, PublishingSettings
 from config.sections.quality import HookSettings, LintSettings, TestingSettings
-from config.sections.runtime import AocSettings, LimitSettings, ParallelSettings, PathSettings, VerifySettings
+from config.sections.runtime import (
+    AocSettings,
+    ClockSettings,
+    LimitSettings,
+    ParallelSettings,
+    PathSettings,
+    VerifySettings,
+)
 
 
 def project_root() -> Path:
@@ -31,6 +38,7 @@ class Settings(BaseSettings):
 
     paths: PathSettings = PathSettings()
     aoc: AocSettings = AocSettings()
+    clock: ClockSettings = ClockSettings()
     limits: LimitSettings = LimitSettings()
     verify: VerifySettings = VerifySettings()
     parallel: ParallelSettings = ParallelSettings()

@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import datetime as dt
+from whenever import Instant
 
 from config.settings import project_root, settings
+from tools.clock import log_stamp
 
 
 def log(message: str) -> None:
     """Print with a timestamp and append to logs/auto.log."""
-    line = f"{dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M:%SZ} {message}"
+    line = f"{log_stamp(Instant.now())} {message}"
     print(line, flush=True)
     log_dir = project_root() / settings().paths.logs
     log_dir.mkdir(exist_ok=True)
