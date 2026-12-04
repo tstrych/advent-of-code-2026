@@ -55,7 +55,13 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | `kind_report` plugin | Every test declares exactly one kind marker or the run stops; results are reported per kind. |
 | [time-machine](https://github.com/adamchainz/time-machine) | Tests freeze the wall clock (`Instant.now()`) instead of monkeypatching modules, and code that depends on "now" takes it as a parameter, so time-dependent logic is tested at exact moments. |
 | [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) | A hung test fails after 60 s instead of stalling the gate or the nightly run. |
-| [mutmut](https://github.com/boxed/mutmut) (manual) | Finds tests that pass no matter what the code does. |
+| `required_plugins` (pyproject.toml) | A missing pytest plugin (coverage, timeout, benchmark, hypothesis, time-machine) stops the run instead of silently dropping its checks. |
+| [deal](https://github.com/life4/deal) contracts | `bfs`, `dijkstra`, `find_cycle` and `merge_intervals` check their postconditions on every call, so a broken invariant fails where it happens. |
+| [CrossHair](https://github.com/pschanely/CrossHair) (`tests/lib/test_formal.py`) | Symbolic search for inputs that break a contract, about 5 s per run (bounded, not a proof). |
+| [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) | `lib/` helpers have timings (`uv run aoc-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov`); off in the normal run. |
+| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 206 mutants of `lib/`, 93 % caught (14 survivors), about 40 s. |
+| gate canaries (`tests/lint/test_gate_canaries.py`) | Every `aoc-lint` stage and every TID251 ban must report a planted violation, so a tool that silently stops working fails the tests instead of looking clean. |
+| wiring checks (`tests/lint/test_dev_dependencies.py`, `test_gate_paths.py`) | Every dev dependency is run by something or is a documented manual tool, and every tracked Python file is inside the gate's paths. |
 
 ## Naming
 
@@ -93,18 +99,18 @@ acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
 | Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
 | Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ |
 | Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | ✅ |
-| Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions, checked at runtime in tests | contracts on `lib/` helpers | assumptions are written into the code and checked on every call in tests | 🔜 (needs `deal`) |
-| Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | same, for `lib/` | finds counterexamples to a contract by symbolic search, not sampling | 🔜 (needs `crosshair-tool`) |
-| Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · 🔜 repo |
-| Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers | speed changes become visible as numbers over time | 🔜 (needs `pytest-benchmark`) |
-| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ floors enforced (repo 62 % now) |
-| Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`, on demand | finds tests that would pass no matter what the code does | 🔜 |
+| Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions where an invariant is crisp (optional kind in `/testplan`) | postconditions on `bfs`, `dijkstra`, `find_cycle`, `merge_intervals` (`tests/lib/test_contracts.py`) | assumptions are written into the code and checked on every call in tests | ✅ repo · days when the plan names one |
+| Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | `crosshair check` on the `lib/` contracts in `tests/lib/test_formal.py` (~5 s) | finds counterexamples to a contract by symbolic search, not sampling | ✅ repo: `bfs`, `find_cycle`; `dijkstra`, `merge_intervals` are a strict xfail (CrossHair crashes on PEP 695 type aliases) · 🔜 days |
+| Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · ✅ repo (`tests/cli/test_repo_speed.py`: `aoc-check 1` and `aoc-lint lib` within budgets from settings) |
+| Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers (`tests/lib/test_benchmarks.py`, off unless `--benchmark-enable --benchmark-only`) | speed changes become visible as numbers over time | ✅ repo · 🔜 days |
+| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ floors enforced (repo 71 % now) |
+| Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`: `uv run mutmut run` / `mutmut results`, nightly `mutation` workflow (93 % caught) | finds tests that would pass no matter what the code does | ✅ repo · 🔜 days |
 | Static analysis / lint | `aoc-lint` | `aoc-lint` (whole repo) | see "How this repo resists decay" | ✅ |
 | Runtime type checks | [beartype](https://github.com/beartype/beartype) during every test run | same | annotations are verified at runtime, so they can't silently lie | ✅ |
 | Random test order | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | same | hidden shared state between tests surfaces before it becomes flaky | ✅ |
-| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths and puzzle files past `aoc-guard`, feeds malicious hook events | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ hook-event fuzz |
+| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths, puzzle files and re-wrapped puzzle quotes past `aoc-guard`, feeds malicious hook events, checks the agents' fences | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ puzzle quotes · ✅ agent limits · ✅ hook-event fuzz |
 | Threat modeling | n/a | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): cookie, SMTP credentials, OAuth token, puzzle text, prompt injection, supply chain, cost, AoC traffic, each mapped to its test | risks are written down and every one has a mitigation and a test (known gaps listed there) | ✅ |
-| Usability, UI/UX | n/a: no UI | partly: CLI help text and error messages get functional tests | there is no graphical UI to test | 🔜 |
+| Usability, UI/UX | n/a: no UI | every `aoc-*` command: `--help` (smoke) and bad arguments print usage naming the problem and exit non-zero (`tests/cli/test_cli_usage.py`) | there is no graphical UI to test | ✅ CLI |
 
 ### How tests are applied to each day
 
@@ -126,7 +132,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 |---|---|
 | [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
-| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails and puzzle inputs can never be committed. |
+| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
 | GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
@@ -147,6 +153,10 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. |
 | [wily](https://github.com/tonybaloney/wily) | Maintainability and complexity are tracked per commit, so slow decay is visible as a trend. |
 | pyreverse (from [pylint](https://github.com/pylint-dev/pylint)) | Package and class diagrams (Mermaid) show tangles that file-level metrics miss. |
+| [pip-licenses](https://github.com/raimon49/pip-licenses) | `uv run pip-licenses --order=license` audits the licences of every locked dependency. |
+
+Manual tools are listed with a one-line purpose in `settings().lint.manual_tools`; a dev dependency that is neither
+run by the gate, the tests, the hooks or CI nor listed there fails `tests/lint/test_dev_dependencies.py`.
 
 ## Unattended use (`aoc-auto`)
 Every night at 05:30 CET (= 23:30 AoC time, after people had 23.5 hours), per part, up to 4 rounds of:
