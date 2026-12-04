@@ -86,9 +86,7 @@ def are_sorted_and_disjoint(intervals: list[Interval]) -> bool:
     return all(gap > 1 for gap in gaps)
 
 
-@deal.post(are_sorted_and_disjoint)
-def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
-    """Merge inclusive intervals [low, high]; touching ones (high + 1 == next low) merge too."""
+def _merged(intervals: Iterable[Interval]) -> list[Interval]:
     merged: list[Interval] = []
     for low, high in sorted(intervals):
         if merged and low <= merged[-1][1] + 1:
@@ -97,3 +95,9 @@ def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
         else:
             merged.append((low, high))
     return merged
+
+
+@deal.post(are_sorted_and_disjoint)
+def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
+    """Merge inclusive intervals [low, high]; touching ones (high + 1 == next low) merge too."""
+    return _merged(intervals)

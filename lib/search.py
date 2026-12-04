@@ -39,13 +39,11 @@ def starts_at_zero(start: Hashable, *_search: object, **call: object) -> bool:
     return distances[start] == 0 and all(length >= 0 for length in lengths)
 
 
-@deal.ensure(starts_at_zero)
-def bfs[State: Hashable](
+def _breadth_first[State](
     start: State,
     neighbors: Callable[[State], Iterable[State]],
-    goal: Callable[[State], bool] = never,
+    goal: Callable[[State], bool],
 ) -> dict[State, int]:
-    """Unweighted shortest distances from `start`."""
     distances = {start: 0}
     queue = deque([start])
     while queue:
@@ -56,6 +54,16 @@ def bfs[State: Hashable](
             distances[following] = distances[current] + 1
             queue.append(following)
     return distances
+
+
+@deal.ensure(starts_at_zero)
+def bfs[State: Hashable](
+    start: State,
+    neighbors: Callable[[State], Iterable[State]],
+    goal: Callable[[State], bool] = never,
+) -> dict[State, int]:
+    """Unweighted shortest distances from `start`."""
+    return _breadth_first(start, neighbors, goal)
 
 
 def _fresh_pops[State](
@@ -69,17 +77,11 @@ def _fresh_pops[State](
             yield cost, current
 
 
-@deal.ensure(starts_at_zero)
-def dijkstra[State: Hashable](
+def _cheapest_first[State](
     start: State,
     neighbors: Callable[[State], WeightedEdges[State]],
-    goal: Callable[[State], bool] = never,
+    goal: Callable[[State], bool],
 ) -> dict[State, int]:
-    """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable.
-
-    Every state pushed on the frontier has its cost in `distances`. The middle element of a frontier entry is an
-    insertion counter, so equal costs never compare states.
-    """
     distances = {start: 0}
     order = itertools.count(1)
     frontier = [(0, 0, start)]
@@ -92,3 +94,17 @@ def dijkstra[State: Hashable](
                 distances[following] = new_cost
                 heapq.heappush(frontier, (new_cost, next(order), following))
     return distances
+
+
+@deal.ensure(starts_at_zero)
+def dijkstra[State: Hashable](
+    start: State,
+    neighbors: Callable[[State], WeightedEdges[State]],
+    goal: Callable[[State], bool] = never,
+) -> dict[State, int]:
+    """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable.
+
+    Every state pushed on the frontier has its cost in `distances`. The middle element of a frontier entry is an
+    insertion counter, so equal costs never compare states.
+    """
+    return _cheapest_first(start, neighbors, goal)
