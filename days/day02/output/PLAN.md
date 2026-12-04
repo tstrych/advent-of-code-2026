@@ -65,3 +65,109 @@
   for missing keys, fine); start is RED even if the program has no `r`; don't confuse "farthest" with min distance.
 - Verification: `uv run aoc-check 2 --examples` (ex5–8), then `uv run aoc-check 2`. `--diff` vs brute2: **no** —
   n is tiny and the rule is a direct definition, nothing to cross-check. Scale command: none (no size/steps parameter).
+
+## Test plan
+All files go in `days/day02/tests/` (package already exists). Import from `days.day02.solution.solve`
+(`parse`, `part1`, `part2`), `days.day02.solution.colors` (`Color`, `color_of`, `distance`, `farthest_available`,
+`greedy_order`, `total_distance`) and `days.day02.solution.constants` (`COLOR_LETTERS`, `CYCLE_LENGTH`).
+Mark each module with `pytestmark = pytest.mark.<kind>` as `solution/test_colors.py` does. Literal strings and
+numbers used more than once become `Final` module names (no repeated literals, no magic numbers beyond test data).
+Answers compare as `str(partN(puzzle)) == str(expected)` (answers.json stores ints for examples, strings for input).
+Helper for tests: `program_of(letters: str) -> tuple[Color, ...] = tuple(color_of(ch) for ch in letters)`.
+
+### smoke — `tests/test_smoke.py`
+1. `import days.day02.solution.solve as solve_module`; `callable(solve_module.parse)`, `part1`, `part2` are callable.
+2. `parse("obbvb\n")` (the content of the smallest example, as a literal) is a `tuple`, length 5, every element
+   `isinstance(_, Color)`, and equals `(ORANGE, BLUE, BLUE, VIOLET, BLUE)`.
+
+### unit — `tests/test_unit.py`
+`color_of`:
+1. Parametrised over `zip("roygbv", Color)`: `color_of(letter) is color`.
+2. `color_of("x")` raises `ValueError` matching `'x'` and `roygbv` (**only literal case hitting the error branch**
+   of `color_of` besides fuzz).
+3. `color_of("R")` raises `ValueError` (case-sensitive).
+`distance` (parametrised table):
+4. `(RED, ORANGE) → 1`, `(RED, BLUE) → 4`, `(RED, RED) → 6`, `(ORANGE, RED) → 5`, `(VIOLET, RED) → 1`,
+   `(VIOLET, BLUE) → 5`, `(BLUE, ORANGE) → 3`, `(YELLOW, ORANGE) → 5`.
+`total_distance`:
+5. `total_distance(())` → `0`.
+6. `total_distance((RED,))` → `6`; `total_distance((ORANGE,))` → `1`.
+7. `total_distance(program_of("obbvb"))` → `16` (worked check 1+3+6+1+5).
+8. `total_distance((ORANGE,), start=VIOLET)` → `2` (non-default start).
+`farthest_available`:
+9. `farthest_available(RED, Counter({YELLOW: 1, BLUE: 1}))` → `BLUE`.
+10. `farthest_available(ORANGE, Counter({ORANGE: 1, RED: 3}))` → `ORANGE` (same colour = 6 beats 5).
+11. `farthest_available(GREEN, Counter({RED: 0, YELLOW: 2}))` → `YELLOW` (zero count skipped).
+12. `farthest_available(RED, Counter())` raises `ValueError` matching `RED`. **Only case covering the
+    empty-`remaining` branch**: `greedy_order` never reaches it.
+13. Argument not mutated: `remaining = Counter({BLUE: 2})`; after the call `remaining == Counter({BLUE: 2})`.
+`greedy_order`:
+14. `greedy_order(())` → `()`.
+15. `greedy_order(program_of("rybryb"))` → `program_of("rrbbyy")`.
+16. `greedy_order(program_of("vrvbvg"))` → `program_of("rvvvbg")`.
+17. `greedy_order(program_of("ob"))` → `program_of("bo")`.
+18. `greedy_order(program_of("ob"), start=ORANGE)` → `program_of("ob")` (from orange: o=6 beats b=3).
+19. Input not mutated: a `list` `[ORANGE, BLUE]` passed in stays `[ORANGE, BLUE]`.
+
+### functional — `tests/test_functional.py`
+Parametrised `(text, p1, p2)`, all through `parse` → `part1` / `part2`, values computed by hand:
+1. `"r\n"` → p1 `6`, p2 `6`.
+2. `"o"` → p1 `1`, p2 `1`.
+3. `"rv"` → p1 `11` (6+5), p2 `11` (r6, v5).
+4. `"vr"` → p1 `6` (5+1), p2 `11`.
+5. `"ob"` → p1 `4` (1+3), p2 `7` (b4, b→o 3).
+6. `"yo"` → p1 `7` (2+5), p2 `7` (y2, o5).
+7. `"gg"` → p1 `9` (3+6), p2 `9`.
+8. `"\n"` (empty program) → p1 `0`, p2 `0`.
+9. `"  ob \n"` → same as case 5 (`strip` removes surrounding whitespace).
+
+### acceptance — `tests/test_acceptance.py`
+1. Parametrised over `example1.txt` … `example8.txt`: `text = day_files.text(name)`,
+   `expected = day_files.answers()[name]`; for each `part, answer` in `expected.items()` (`"p1"` → `part1`,
+   `"p2"` → `part2`, via a dict of the two functions keyed by part name), assert
+   `str(solver(parse(text))) == str(answer)`. Nulls are already dropped by the fixture, so ex1–4 check only p1,
+   ex5–8 only p2. Never copy the numbers into the test.
+
+### property — `tests/test_property.py`
+Strategies: `colors = st.sampled_from(Color)`; `programs = st.lists(colors, max_size=12).map(tuple)`;
+`letters = st.text(alphabet=COLOR_LETTERS, max_size=12)`. Every test `@settings(max_examples=50)`.
+1. Round trip: for `s` in `letters`, `"".join(COLOR_LETTERS[c] for c in parse(s)) == s`.
+2. `distance` range and landing: for `a, b` in `colors`, `1 <= distance(a, b) <= CYCLE_LENGTH` and
+   `(a + distance(a, b)) % CYCLE_LENGTH == b`.
+3. Brute-force agreement (part 1): for `s` in `letters`, simulate on the explicit strip
+   `strip = COLOR_LETTERS * (CYCLE_LENGTH * (len(s) + 1))`, `position = 0`; for each letter
+   `position = strip.index(letter, position + 1)`; `part1(parse(s)) == position`.
+4. Bounds: for `p` in `programs`, `len(p) <= total_distance(p) <= CYCLE_LENGTH * len(p)`, same for `part2(p)`.
+5. Additivity: for `p, q` in `programs` with `p` non-empty (`st.lists(colors, min_size=1, max_size=12)`),
+   `total_distance(p + q) == total_distance(p) + total_distance(q, start=p[-1])`.
+6. `greedy_order` is a permutation: `Counter(greedy_order(p)) == Counter(p)` and `len` equal.
+7. Order independence of part 2: for `p` in `programs` and `st.permutations(p)` (use `st.data()` to draw the
+   permutation), `part2(permuted) == part2(p)`.
+8. `farthest_available` is maximal: for `current` in `colors` and `counts` =
+   `st.dictionaries(colors, st.integers(1, 3), min_size=1).map(Counter)`, the result `best` has
+   `counts[best] > 0` and `distance(current, best) >= distance(current, c)` for every `c` with `counts[c] > 0`.
+9. Greedy step rule: for `p` in `programs` non-empty, with `order = greedy_order(p)` and the running
+   `remaining = Counter(p)`, each `order[i]` equals `farthest_available(previous, remaining)` before decrementing
+   (`previous` starts at `RED`) — i.e. the brute re-run of the rule agrees.
+
+### fuzz — `tests/test_fuzz.py`
+Documented exception: `ValueError` (from `color_of`). Both `@settings(max_examples=50)`.
+1. `st.text(max_size=30)`: `parse(text)` either raises `ValueError` or returns a `tuple` whose elements are all
+   `Color`; nothing else (any other exception fails the test).
+2. `st.text(alphabet="roygbvx \n\t", max_size=30)`: if `text.strip()` contains only `roygbv` letters,
+   `parse` returns a tuple of length `len(text.strip())`; otherwise it raises `ValueError`.
+
+### regression — `tests/test_regression.py`
+No rejected answers in `attempts.json` (all `right`), so only accepted-answer cases:
+1. `day_files.text("input.txt")` parsed once; `str(part1(puzzle)) == str(day_files.answers()["input.txt"]["p1"])`.
+2. Same for `part2` / `"p2"`.
+
+### performance / contract
+Not applicable: n ≈ 1e3, both parts run in ~0.00s; no deal contracts declared.
+
+### Coverage map
+- `solve.py`: every line via functional + acceptance.
+- `colors.py` `color_of` error branch: unit 2–3 and fuzz 1–2.
+- `colors.py` `farthest_available` empty-`remaining` raise: **unit 12 only**.
+- `greedy_order` / `total_distance` empty input paths: unit 5, 14 and functional 8.
+- `constants.py`: by import.

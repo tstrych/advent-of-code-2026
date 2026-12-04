@@ -1,0 +1,42 @@
+{
+  "green": true,
+  "kinds": {
+    "unit": {
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0
+    },
+    "functional": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "acceptance": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "regression": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "smoke": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "property": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "fuzz": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "coverage": 100.0,
+  "failures": []
+}
