@@ -11,7 +11,9 @@
 
 Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus
 plans the tests, Sonnet writes them until `aoc-test N` is green; not on --no-submit or with a stuck part),
-reported, recorded in usage, published (only with a green suite) and e-mailed. Submissions are made by the
+reviewed (tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to
+pipeline.review_rounds fix rounds; not on --no-submit), reported, recorded in usage, published (only with a green
+suite and a clean review) and e-mailed. Submissions are made by the
 runner, not by Claude, so the LLM can never spam AoC. The email reports the round each part was solved in, or
 the reason plus history. Exit 1 when any processed day has a stuck part.
 Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().aoc` (event days and timezone),
@@ -21,120 +23,131 @@ overridable with AOC_PIPELINE__* / AOC_AOC__* in the environment or .env.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
+
+from whenever import Instant, hours
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
-from tools.common import load_answers, output_dir
+from tools.answers import Part, load_answers
+from tools.clock import aoc_time
 from tools.ops import new_day, notify
-from tools.pipeline import usage
-from tools.pipeline.journal import log
-from tools.pipeline.report import DayReport, PartResult, solved_earlier
+from tools.pipeline import journal, ledger, usage
+from tools.pipeline.report import DayReport
+from tools.pipeline.review.phase import ReviewAgents, review_for
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
-from tools.publishing import pull_request
-from tools.runtime import fail
+from tools.publishing import github, pull_request
+from tools.runtime import exit_with
 
 
 class OutsideEventError(LookupError):
     """No AoC day has finished its human head start right now (before or after the event)."""
 
 
-def aoc_timezone() -> dt.timezone:
-    """AoC's clock: puzzles unlock at midnight in this fixed UTC offset."""
-    return dt.timezone(dt.timedelta(hours=settings().aoc.utc_offset_hours))
-
-
-def target_day(pipeline: PipelineSettings) -> int:
-    """Latest AoC day whose human head start (grace_hours) is over; OutsideEventError outside the event."""
+def target_day(pipeline: PipelineSettings, now: Instant) -> int:
+    """Latest AoC day whose human head start (grace_hours) is over at `now`; OutsideEventError outside the event."""
     event = settings().aoc
-    head_start_over = dt.datetime.now(aoc_timezone()) - dt.timedelta(hours=pipeline.grace_hours)
+    head_start_over = aoc_time(now - hours(pipeline.grace_hours))
     in_month = head_start_over.month == event.month
     if not (in_month and event.first_day <= head_start_over.day <= event.last_day):
-        moment = f"{head_start_over:%Y-%m-%d %H:%M}"
-        raise OutsideEventError(f"{moment} AoC time is outside days {event.first_day}-{event.last_day}")
+        raise OutsideEventError(f"{head_start_over} AoC time is outside days {event.first_day}-{event.last_day}")
     return head_start_over.day
 
 
-def was_attempted(day: int) -> bool:
-    """True once an unattended run of the day finished: every such run archives an e-mail in output/emails."""
-    return any((output_dir(day) / settings().paths.emails_dir).glob("*.md"))
-
-
-def scheduled_days(pipeline: PipelineSettings, *, catch_up: bool) -> list[int]:
-    """Days to run without an explicit day: never-run days up to target_day (catch-up), else target_day."""
+def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) -> list[int]:
+    """Days to run at `now` without an explicit day: never-run days up to target_day (catch-up), else target_day."""
     try:
-        latest = target_day(pipeline)
+        latest = target_day(pipeline, now)
     except OutsideEventError:
-        log("outside the event, nothing to do")
+        journal.log("outside the event, nothing to do")
         return []
     if not catch_up:
         return [latest]
     first = settings().aoc.first_day
-    pending = [day for day in range(first, latest + 1) if not was_attempted(day)]
+    pending = [day for day in range(first, latest + 1) if not github.has_archived_email(day)]
     if not pending:
-        log(f"days {first}-{latest} were all run already, nothing to do")
+        journal.log(f"days {first}-{latest} were all run already, nothing to do")
     return pending
 
 
-def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int, PartResult]:
-    """Solve part 1 then part 2; stop at the first unsolved part.
+def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[Part, ledger.PartOutcome]:
+    """Solve the mode's parts in order; stop at the first unsolved part.
 
-    Parts AoC already accepted are skipped, except on a re-run, whose whole point is to solve them again.
+    On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
-    solved = {} if pipeline.rerun else load_answers(day).get(settings().paths.input_file, {})
-    outcomes: dict[int, PartResult] = {}
-    for part in (1, 2) if submit else (1,):
-        earlier = solved.get(f"p{part}")
-        if earlier and submit:
-            outcomes[part] = solved_earlier(str(earlier))
+    submitting = mode is ledger.RunMode.SUBMIT
+    solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
+    outcomes: dict[Part, ledger.PartOutcome] = {}
+    for part in mode.parts:
+        earlier = solved.get(part.key)
+        if earlier:
+            outcomes[part] = ledger.SolvedEarlier(str(earlier))
             continue
-        outcome = PartSolver(day, part, pipeline, submit=submit).solve()
+        outcome = PartSolver(day, part, pipeline, mode).solve()
         outcomes[part] = outcome
-        if not outcome["ok"]:
-            log(f"day{day:02d} p{part} STUCK: {outcome['reason']}")
+        if isinstance(outcome, ledger.Stuck):
+            journal.log(f"day{day:02d} {part.key} STUCK: {outcome.reason}")
             break
-        log(f"day{day:02d} p{part} OK round {outcome['round']}")
+        journal.log(f"day{day:02d} {part.key} OK round {outcome.round_number}")
     return outcomes
 
 
-def run_day(day: int, pipeline: PipelineSettings, *, dry: bool) -> bool:
-    """Scaffold, solve, test, report, record usage, publish and e-mail one day; True when a part is stuck."""
+def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayReport:
+    """Scaffold, solve, test, review, report, record usage, publish and e-mail one day; returns the day's report."""
     new_day.scaffold(day)
-    outcomes = solve_day(day, pipeline, submit=not dry)
-    suite = suite_for(day, pipeline, outcomes, dry=dry, agents=SuiteAgents())
-    part_tokens = [outcome["tokens"] for outcome in outcomes.values()]
+    outcomes = solve_day(day, pipeline, mode)
+    suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
+    review = review_for(day, pipeline, suite, mode, ReviewAgents())
+    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
     report = DayReport(
         day,
         outcomes,
         pipeline,
-        dry=dry,
+        mode,
         suite=suite,
-        tokens=usage.combine([*part_tokens, suite["tokens"]]),
+        review=review,
+        tokens=usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens]),
     )
     usage.record(day, report.tokens)
     published = report.publish()
-    if pipeline.rerun:
-        log(f"{report.subject()} | {published}")
+    if mode is ledger.RunMode.RERUN:
+        journal.log(f"{report.subject()} | {published}")
     else:
         notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
-    return bool(report.unsolved_parts)
+    return report
+
+
+def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
+    """The RunMode the CLI flags select (they are mutually exclusive)."""
+    if no_submit:
+        return ledger.RunMode.DRY
+    return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
+
+
+def requested_days(given: dict[str, int], pipeline: PipelineSettings, mode: ledger.RunMode) -> list[int]:
+    """The day named on the command line, else the scheduled days (catching up only when submitting)."""
+    match given:
+        case {"day": int() as day}:
+            return [day]
+        case _:
+            return scheduled_days(pipeline, Instant.now(), catch_up=mode is ledger.RunMode.SUBMIT)
 
 
 def main() -> None:
     """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
-    parser.add_argument("day", nargs="?", type=int, default=0, help="one day only; default: catch up")
-    parser.add_argument("--no-submit", action="store_true")
-    parser.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
+    parser.add_argument("day", nargs="?", type=int, default=argparse.SUPPRESS, help="one day only; default: catch up")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--no-submit", action="store_true")
+    modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
     args = parser.parse_args()
-    pipeline = settings().pipeline.model_copy(update={"rerun": args.rerun})
-    catch_up = not (args.no_submit or args.rerun)
-    log(pull_request.sync_base())
-    days = [args.day] if args.day else scheduled_days(pipeline, catch_up=catch_up)
-    stuck = [run_day(day, pipeline, dry=args.no_submit) for day in days]
-    if any(stuck):
-        fail(1)
+    mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
+    pipeline = settings().pipeline
+    journal.log(pull_request.sync_base())
+    days = requested_days(vars(args), pipeline, mode)
+    reports = [run_day(day, pipeline, mode) for day in days]
+    if any(report.stuck_parts for report in reports):
+        exit_with(1)
 
 
 if __name__ == "__main__":

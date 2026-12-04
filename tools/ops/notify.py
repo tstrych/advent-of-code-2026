@@ -17,27 +17,27 @@ from email.message import EmailMessage
 
 from pydantic import SecretStr
 
-from config.sections.automation import MailSettings, SmtpFile
+from config.sections.automation import MailSettings, SmtpFile, SmtpSecurity
 from config.settings import settings
 from tools.runtime import warn
 
 
-def _filled(setting: object) -> bool:
-    """A setting that carries a value: non-empty text, a non-empty secret, a non-zero number."""
+def _blank(setting: object) -> bool:
+    """Text or a secret written but left empty (`SMTP_USER=`): it counts as not set."""
     if isinstance(setting, SecretStr):
-        return bool(setting.get_secret_value())
-    return bool(setting)
+        return not setting.get_secret_value()
+    return setting == ""
 
 
 def mail_settings() -> MailSettings:
     """The SMTP settings: explicit non-empty AOC_MAIL__* values, else the external env file, else the defaults."""
     configured = settings().mail
     smtp_file = SmtpFile(configured.env_file.expanduser())
-    explicit = {name for name in configured.model_fields_set if _filled(getattr(configured, name))}
+    explicit = {name for name in configured.model_fields_set if not _blank(getattr(configured, name))}
     from_file = {
         name: getattr(smtp_file, name)
         for name in smtp_file.model_fields_set
-        if name not in explicit and _filled(getattr(smtp_file, name))
+        if name not in explicit and not _blank(getattr(smtp_file, name))
     }
     return MailSettings.model_validate({**configured.model_dump(), **from_file})
 
@@ -47,10 +47,10 @@ def is_configured(mail: MailSettings) -> bool:
     return all((mail.smtp_user, mail.smtp_password.get_secret_value(), mail.mail_to))
 
 
-def _deliver(mail: MailSettings, message: EmailMessage) -> None:
-    """Log in and send: implicit SSL on the SSL port, STARTTLS otherwise."""
+def deliver(mail: MailSettings, message: EmailMessage) -> None:
+    """Log in and send over implicit TLS or STARTTLS, as `mail.security` says."""
     context = ssl.create_default_context()
-    implicit_ssl = mail.smtp_port == mail.ssl_port
+    implicit_ssl = mail.security is SmtpSecurity.SSL
     if implicit_ssl:
         smtp: smtplib.SMTP = smtplib.SMTP_SSL(mail.smtp_host, mail.smtp_port, context=context, timeout=mail.timeout_s)
     else:
@@ -74,7 +74,7 @@ def send(subject: str, body: str) -> bool:
     message["Subject"] = subject
     message.set_content(body)
     try:
-        _deliver(mail, message)
+        deliver(mail, message)
     except (smtplib.SMTPException, OSError) as error:
         warn(f"[email failed: {error}] {subject}\n{body}")
         return False

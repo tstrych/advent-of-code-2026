@@ -8,7 +8,7 @@ days/*/input/
 *.env
 *.pem
 *.key
-.claude/state.json
+.claude/hook-state.json
 .claude/settings.local.json
 logs/
 
@@ -23,8 +23,12 @@ __pycache__/
 coverage.xml
 htmlcov/
 mutants/
+.benchmarks/
 .tach/
 .DS_Store
 
 # wily metric history
 .wily/
+
+# pytest temporary folders (tmp_path) stay inside the project
+.pytest-tmp/

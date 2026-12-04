@@ -10,6 +10,10 @@ Blocks:
     the global git e-mail
   - secret-shaped text: long hex tokens, private keys, `password=`/`token=`-style assignments
   - absolute home paths and e-mail addresses other than noreply/example ones
+  - a day's plan, log, e-mails, tests or solution quoting its private puzzle.md verbatim (tools/publishing/quotes.py;
+    only while that puzzle.md is present on this machine)
+The guard's own test fixtures (settings().guard.fixture_paths) must hold secret-shaped text to test it, so only
+the real secret values are looked for in them; their paths are checked like any other.
 Findings name the file, line and rule, never the matched text.
 """
 
@@ -18,17 +22,19 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import re
-import subprocess
+from contextlib import suppress
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
-from tools.aoc import api
+from tools.aoc import cookie
 from tools.ops import notify
-from tools.runtime import fail
+from tools.process import run_in_root
+from tools.publishing import quotes
+from tools.runtime import exit_with
 
 
 @dataclass(frozen=True)
-class Finding:
+class LineFinding:
     """One blocked line: where and which rule, never the matched text."""
 
     path: str
@@ -40,10 +46,23 @@ class Finding:
         return f"{self.path}:{self.line} {self.rule}"
 
 
+@dataclass(frozen=True)
+class FileFinding:
+    """A whole file that may never be committed, whatever it holds."""
+
+    path: str
+    rule: str
+
+    def __str__(self) -> str:
+        """`path rule`."""
+        return f"{self.path} {self.rule}"
+
+
+type Finding = LineFinding | FileFinding
+
+
 def _git(*arguments: str) -> str:
-    command = ["git", *arguments]
-    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
-    return completed.stdout
+    return run_in_root([settings().publishing.git, *arguments]).stdout
 
 
 def known_secrets() -> list[str]:
@@ -51,13 +70,14 @@ def known_secrets() -> list[str]:
     mail = notify.mail_settings()
     recipients = [address.strip() for address in mail.mail_to.split(",")]
     candidates = [
-        api.find_session(),
         _git("config", "--global", "user.email").strip(),
         mail.smtp_user,
         mail.smtp_password.get_secret_value(),
         mail.mail_from,
         *recipients,
     ]
+    with suppress(cookie.NoSessionError):
+        candidates.append(cookie.find_session())
     return [secret for secret in dict.fromkeys(candidates) if len(secret) >= settings().guard.min_secret_length]
 
 
@@ -83,12 +103,14 @@ def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
     return _git("show", f":{path}")
 
 
-def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[Finding]:
-    found = [Finding(path, number, "known secret value") for secret in secrets if secret in text]
-    found.extend(Finding(path, number, rule) for rule in _pattern_hits(path, text))
+def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[LineFinding]:
+    found = [LineFinding(path, number, "known secret value") for secret in secrets if secret in text]
     guard = settings().guard
+    if any(fnmatch.fnmatch(path, pattern) for pattern in guard.fixture_paths):
+        return found
+    found.extend(LineFinding(path, number, rule) for rule in _pattern_hits(path, text))
     found.extend(
-        Finding(path, number, "e-mail address")
+        LineFinding(path, number, "e-mail address")
         for match in re.finditer(guard.email_pattern, text)
         if not match.group(1).lower().endswith(guard.allowed_mail_domains)
     )
@@ -103,9 +125,9 @@ def _pattern_hits(path: str, text: str) -> list[str]:
     return [rule for rule, pattern in checked if re.search(pattern, text)]
 
 
-def _file_findings(path: str, secrets: list[str], *, check_all: bool) -> list[Finding]:
+def _file_findings(path: str, secrets: list[str], *, check_all: bool) -> list[LineFinding]:
     lines = _read_staged_or_tracked(path, check_all=check_all).splitlines()
-    found: list[Finding] = []
+    found: list[LineFinding] = []
     for number, text in enumerate(lines, start=1):
         found.extend(_line_findings(path, number, text, secrets))
     return found
@@ -115,7 +137,13 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
     """Findings for the staged (or all) files, and how many files were checked."""
     secrets = known_secrets()
     paths = _files(check_all=check_all)
-    findings = [Finding(path, 0, "forbidden file") for path in paths if is_forbidden(path)]
+    findings: list[Finding] = [FileFinding(path, "forbidden file") for path in paths if is_forbidden(path)]
+    day_files = [path for path in paths if quotes.is_checked(path)]
+    findings.extend(
+        FileFinding(path, "puzzle text quoted")
+        for path in day_files
+        if quotes.copies_puzzle(path, _read_staged_or_tracked(path, check_all=check_all))
+    )
     for path in paths:
         findings.extend(_file_findings(path, secrets, check_all=check_all))
     return findings, len(paths)
@@ -131,7 +159,7 @@ def main() -> None:
         return
     print(f"aoc-guard: BLOCKED, {len(findings)} finding(s)")
     print("\n".join(map(str, findings)))
-    fail(1)
+    exit_with(1)
 
 
 if __name__ == "__main__":

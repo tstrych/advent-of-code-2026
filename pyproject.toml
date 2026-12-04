@@ -21,6 +21,7 @@ dependencies = [
     "numba>=0.68.1",
     "deal>=4.24.6",
     "pydantic-settings>=2.16.4",
+    "whenever>=0.11.0",
 ]
 
 [dependency-groups]
@@ -48,6 +49,7 @@ dev = [
     "pip-licenses>=6.0.1",
     "prek>=0.6.0",
     "pytest-timeout>=2.4.0",
+    "time-machine>=3.6.0",
 ]
 
 [project.scripts]
@@ -87,19 +89,30 @@ select = [
     "UP",         # modern syntax for py3.14+
     "B",          # bugbear: likely bugs (mutable defaults, loop-variable capture, …)
     "C4", "SIM", "RET", "PIE", "PERF", "FURB",  # simpler / faster idioms
-    "PLE", "PLW", # pylint errors + warnings
     "C90",        # mccabe cyclomatic complexity
     "ANN",        # type annotations everywhere (mypy needs them)
     "S",          # security patterns (bandit's rules inside ruff)
     "A",          # names shadowing builtins (list, id, input...) or stdlib modules
-    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / arguments / statements
     "RUF",
-    "TID251",     # banned APIs: sys and re outside their single home (see banned-api below)
+    "TID251",     # banned APIs: sys, re and subprocess outside their single home, stdlib wall-clock time anywhere (see banned-api below)
+    "PT",         # pytest style
+    "ARG",        # unused arguments
+    "PTH",        # pathlib instead of os.path
+    "DTZ",        # timezone-aware datetimes
+    "FLY",        # f-strings instead of str.join on literals
+    "INP",        # no implicit namespace packages
+    "FBT",        # no boolean positional flags
+    "TRY",        # exception handling patterns
+    "D",          # docstrings (pep257)
+    "PL",         # all of pylint; returns / branches / arguments / statements capped below
 ]
 # PLW2901: reassigning loop variables is idiomatic in parsers.
-# PLW1510: subprocess.run(check=...) is explicit where it matters.
+# TRY003: long exception messages are the house style (value + expectation in the message).
+# PLR2004: magic values are already caught by wemake WPS432.
+# D401/D404: docstrings describe ("The day's tests ..."), they are not imperative.
+# PLR6301: preview-only and noisy.
 # S603/S607: these tools exist to run fixed commands without a shell; S602 (shell=True) stays on.
-ignore = ["PLW2901", "PLW1510", "S603", "S607"]
+ignore = ["PLW2901", "S603", "S607", "TRY003", "PLR2004", "D401", "D404", "PLR6301"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -110,15 +123,27 @@ max-branches = 8
 max-args = 5
 max-returns = 5
 
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "sys".msg = "Process plumbing lives in tools/runtime.py: use argparse for argv and tools.runtime.fail() to exit."
 "re".msg = "Use str methods or the `parse` package; regex only in lib/parsing.py and tools/publishing/guard.py."
+"subprocess".msg = "Run commands through tools/process.py (run_in_root, run_in_root_within, run_attached)."
+"datetime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.time".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.strftime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.localtime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.gmtime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
 
 [tool.ruff.lint.per-file-ignores]
 "tools/runtime.py" = ["TID251"]
+"tools/process.py" = ["TID251"]
 "lib/parsing.py" = ["TID251"]
 "tools/publishing/guard.py" = ["TID251"]
-"tools/template/*" = ["ANN401"]
+# INP001: a hook script run by path and a text template copied by aoc-new; neither is ever imported.
+".claude/hooks/*" = ["INP001"]
+"tools/template/*" = ["ANN401", "INP001"]
 # S311: random is used for reproducible test-input generation, never for secrets.
 "tools/verify/run.py" = ["S311"]
 "days/*" = ["S311"]
@@ -144,12 +169,13 @@ extend_exclude = ["tests", "days/.*/tests", "days/.*/solution/test_.*\\.py", "da
 DEP004 = ["pytest"]
 # Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.
 DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pandas", "scipy",
-          "more-itertools", "sortedcontainers", "parse", "joblib", "numba", "deal"]
+          "more-itertools", "sortedcontainers", "parse", "joblib", "numba"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "days"]
 python_files = ["test_*.py"]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers --benchmark-disable --basetemp=.pytest-tmp"
+required_plugins = ["pytest-cov", "pytest-timeout", "pytest-benchmark", "hypothesis", "time-machine"]
 timeout = 60
 markers = [
     "unit: one function in isolation",
@@ -177,3 +203,14 @@ exclude = ["^tools/template/"]
 [[tool.mypy.overrides]]
 module = ["z3.*", "networkx.*", "sympy.*", "parse.*", "joblib.*", "numba.*", "sortedcontainers.*", "scipy.*"]
 ignore_missing_imports = true
+
+# ---------------------------------------------------------------- mutation testing of lib/
+# uv run mutmut run, then uv run mutmut results (survivors) / mutmut show NAME; nightly: .github/workflows/mutation.yml.
+# The "mutation" hypothesis profile (tests/conftest.py) is derandomised, because mutmut reruns the same tests in one
+# process; test_formal.py is left out (each run starts CrossHair). spawn: forked workers hang on macOS.
+[tool.mutmut]
+source_paths = ["lib/"]
+also_copy = ["config/", "tools/"]
+pytest_add_cli_args = ["-p", "no:randomly", "--hypothesis-profile=mutation", "--ignore=tests/lib/test_formal.py"]
+pytest_add_cli_args_test_selection = ["tests/lib/"]
+process_isolation = "spawn"

@@ -16,16 +16,16 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
 
 from config.settings import project_root, settings
-from tools.common import day_dir, solution_dir
+from tools.day_files import day_tests_dir, solution_dir
 from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
-from tools.runtime import python_executable
+from tools.process import run_attached, run_in_root
+from tools.runtime import exit_with, python_executable
 
 type CoverageReport = dict[str, dict[str, dict[str, dict[str, float]]]]
 
@@ -40,6 +40,11 @@ class PytestExit(IntEnum):
     USAGE_ERROR = 4
     NO_TESTS_COLLECTED = 5
 
+    @classmethod
+    def is_broken(cls, exit_code: int) -> bool:
+        """Pytest neither passed nor only had failing tests (those are listed by id): it could not run them."""
+        return exit_code not in {cls.OK, cls.TESTS_FAILED}
+
 
 @dataclass(frozen=True)
 class DayRun:
@@ -52,7 +57,10 @@ class DayRun:
 
 
 def checked_pytest() -> list[str]:
-    """pytest with the beartype and kind plugins loaded."""
+    """The pytest command line with the beartype, kind and random-order plugins loaded.
+
+    A later `-p no:randomly` still turns random order off.
+    """
     testing = settings().testing
     return [
         python_executable(),
@@ -63,6 +71,8 @@ def checked_pytest() -> list[str]:
         f"--beartype-packages={testing.type_checked_packages}",
         "-p",
         testing.report_plugin,
+        "-p",
+        testing.random_order_plugin,
     ]
 
 
@@ -74,9 +84,9 @@ def pytest_command(extra: list[str]) -> list[str]:
 
 def day_test_paths(day: int) -> list[str]:
     """The day's test folder (when it exists) and the test modules next to its solution, repo-relative."""
-    tests_dir = day_dir(day) / settings().paths.day_tests
+    suite_dir = day_tests_dir(day)
     modules = sorted(solution_dir(day).glob(settings().testing.day_test_files))
-    found = (tests_dir, *modules) if tests_dir.is_dir() else tuple(modules)
+    found = (suite_dir, *modules) if suite_dir.is_dir() else tuple(modules)
     return [str(path.relative_to(project_root())) for path in found]
 
 
@@ -111,9 +121,7 @@ def day_coverage(report_path: Path) -> float:
 
 
 def pytest_problem(exit_code: int) -> str:
-    """Empty when pytest passed or only tests failed (those are listed by id), else its exit status by name."""
-    if exit_code in {PytestExit.OK, PytestExit.TESTS_FAILED}:
-        return ""
+    """Pytest's exit status by name."""
     names = {status.value: status.name.lower().replace("_", " ") for status in PytestExit}
     return f"pytest {names.get(exit_code, f'exit {exit_code}')}"
 
@@ -126,19 +134,20 @@ def run_pytest(day: int, extra: list[str]) -> DayRun:
     with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=project_root()) as scratch_dir:
         scratch = Path(scratch_dir)
         command = day_command(day, scratch, extra)
-        completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
-        report = (completed.stdout + completed.stderr).strip()
+        completed = run_in_root(command)
+        report = completed.output.strip()
         kinds = read_kind_run(scratch / testing.kind_summary_file)
-        return DayRun(completed.returncode, report, kinds, day_coverage(scratch / testing.coverage_file))
+        return DayRun(completed.status, report, kinds, day_coverage(scratch / testing.coverage_file))
 
 
-def run_day(day: int, extra: list[str]) -> bool:
+def run_day_tests(day: int, extra: list[str]) -> bool:
     """Run one day's tests, save output/tests.json, print pytest's report on failure and the one-line verdict."""
     day_run = run_pytest(day, extra)
     tallies, failures = day_run.kinds["kinds"], day_run.kinds["failures"]
     summary = SuiteSummary(green=False, kinds=tallies, coverage=day_run.coverage, failures=failures)
-    problem = pytest_problem(day_run.exit_code)
-    reasons = [problem, *red_reasons(summary)] if problem else red_reasons(summary)
+    reasons = red_reasons(summary)
+    if PytestExit.is_broken(day_run.exit_code):
+        reasons = [pytest_problem(day_run.exit_code), *reasons]
     summary["green"] = not reasons
     save_summary(day, summary)
     if day_run.exit_code and day_run.report:
@@ -153,10 +162,9 @@ def main() -> None:
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     _, pytest_args = parser.parse_known_args()
     if pytest_args and pytest_args[0].isdecimal():
-        green = run_day(int(pytest_args[0]), pytest_args[1:])
-        parser.exit(0 if green else 1)
-    completed = subprocess.run(pytest_command(pytest_args), cwd=project_root(), check=False)
-    parser.exit(completed.returncode)
+        green = run_day_tests(int(pytest_args[0]), pytest_args[1:])
+        exit_with(0 if green else 1)
+    exit_with(run_attached(pytest_command(pytest_args)))
 
 
 if __name__ == "__main__":

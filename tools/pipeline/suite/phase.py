@@ -13,16 +13,16 @@ from dataclasses import dataclass
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
+from tools.answers import Part
 from tools.kinds import SuiteSummary, missing_kinds
-from tools.pipeline.headless import ClaudeResult, claude
+from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import PartLedger, RunStart
-from tools.pipeline.report import PartResult
+from tools.pipeline.ledger import PartLedger, PartOutcome, RunMode, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
-from tools.pipeline.suite.roles import Role
-from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, empty_summary, passes, skipped
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary, passes, skipped_suite
+from tools.pipeline.suite.roles import Phase, Role
 
-type Ask = Callable[[str, str, str, PipelineSettings], ClaudeResult]
+type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunSuite = Callable[[int], SuiteSummary]
 
 
@@ -38,17 +38,18 @@ class SuitePhase:
     """Test plan → tests → aoc-test → fix rounds for one solved day."""
 
     def __init__(self, day: int, pipeline: PipelineSettings, agents: SuiteAgents) -> None:
+        """Set up a fresh ledger for the day's test phase, run by `agents`."""
         self.day = day
         self._pipeline = pipeline
         self._agents = agents
-        self._session = ""
+        self._session: Session = NewSession()
         self._ledger = PartLedger()
 
-    def run(self) -> SuiteResult:
+    def run(self) -> SuiteOutcome:
         """Plan and write the tests, then fix them while red and fix rounds remain."""
         planned = self._ask(self._pipeline.test_plan_command.format(day=self.day), 1, Role.TEST_PLAN)
         if planned.gave_up:
-            reason = f"Opus (test planner) couldn't plan the tests: {self._excerpt(planned)}"
+            reason = f"the test planner ({self._pipeline.plan_model}) couldn't plan the tests: {self._excerpt(planned)}"
             return self._finish(empty_summary(reason), 0, reason)
         written = self._ask(self._pipeline.test_command.format(day=self.day), 1, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)
@@ -60,7 +61,7 @@ class SuitePhase:
         reason = f"the test writer gave up: {self._excerpt(written)}" if written.gave_up else ""
         return self._finish(summary, fix_round, reason)
 
-    def _excerpt(self, reply: ClaudeResult) -> str:
+    def _excerpt(self, reply: ClaudeRun) -> str:
         return reply.reply[: self._pipeline.excerpt_chars]
 
     def _fix_prompt(self, summary: SuiteSummary) -> str:
@@ -72,43 +73,31 @@ class SuitePhase:
             failures="\n".join(f"- {failure}" for failure in summary["failures"]) or "- none",
         )
 
-    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeResult:
+    def _ask(self, instruction: str, round_number: int, role: Role) -> ClaudeRun:
         """One headless run, logged and recorded; the test writer keeps one session across its fix rounds."""
         writer = role is Role.TEST_IMPLEMENT
         model = self._pipeline.impl_model if writer else self._pipeline.plan_model
-        log(f"day{self.day:02d} tests round {round_no}: {role} ({model})")
-        start = RunStart.now(0, round_no, role, model)
-        reply = self._agents.ask(instruction, self._session if writer else "", model, self._pipeline)
+        log(f"day{self.day:02d} tests round {round_number}: {role} ({model})")
+        start = RunStart.now(Phase.TESTS, round_number, role, model)
+        reply = self._agents.ask(instruction, self._session if writer else NewSession(), model, self._pipeline)
         if writer:
-            self._session = reply.session_id or self._session
+            self._session = continued(self._session, reply.session)
         self._ledger.add_run(reply, start)
         return reply
 
-    def _finish(self, summary: SuiteSummary, fix_rounds: int, reason: str) -> SuiteResult:
+    def _finish(self, summary: SuiteSummary, fix_rounds: int, reason: str) -> SuiteOutcome:
         status = SuiteStatus.GREEN if passes(summary) else SuiteStatus.RED
-        spent = self._ledger.outcome(fix_rounds + 1, reason=reason)
         log(f"day{self.day:02d} tests {status} {reason}".rstrip())
-        return {
-            "status": status,
-            "reason": reason,
-            "summary": summary,
-            "fix_rounds": fix_rounds,
-            "cost": spent["cost"],
-            "role_tokens": spent["role_tokens"],
-            "tokens": spent["tokens"],
-            "seconds": spent["seconds"],
-            "turns": spent["turns"],
-            "runs": spent["runs"],
-        }
+        return SuiteOutcome(status, reason, summary, fix_rounds, self._ledger.spend())
 
 
 def suite_for(
-    day: int, pipeline: PipelineSettings, outcomes: dict[int, PartResult], *, dry: bool, agents: SuiteAgents
-) -> SuiteResult:
+    day: int, pipeline: PipelineSettings, outcomes: dict[Part, PartOutcome], mode: RunMode, agents: SuiteAgents
+) -> SuiteOutcome:
     """Run the test phase after a submit or re-run whose parts are all solved; skip it on dry runs and stuck parts."""
-    if dry:
-        return skipped("dry run")
-    stuck = [part for part, outcome in outcomes.items() if not outcome["ok"]]
+    if mode is RunMode.DRY:
+        return skipped_suite("dry run")
+    stuck = [part for part, outcome in outcomes.items() if isinstance(outcome, Stuck)]
     if stuck:
-        return skipped(f"part {stuck[0]} is stuck")
+        return skipped_suite(f"part {stuck[0]} is stuck")
     return SuitePhase(day, pipeline, agents).run()

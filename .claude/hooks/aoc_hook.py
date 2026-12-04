@@ -14,69 +14,46 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 
 from config.settings import project_root, settings
-from tools.common import day_dir
-from tools.ops.hook_state import EditedFile, HookState
-from tools.ops.new_day import day_tests_dir
-from tools.runtime import python_executable, read_stdin, warn
-
-type Check = tuple[list[str], float, str]
+from tools.day_files import day_dir, day_tests_dir
+from tools.ops.hook_checks import Check, failure_tails, failures, run_check
+from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit
+from tools.runtime import exit_with, python_executable, read_stdin, warn
 
 
-def run(command: list[str], timeout: float) -> tuple[int, str]:
-    """Run in the project root; return (exit code, combined output)."""
-    try:
-        completed = subprocess.run(
-            command, cwd=project_root(), capture_output=True, text=True, timeout=timeout, check=False
-        )
-    except subprocess.TimeoutExpired:
-        return 1, " ".join([*command[1:3], "hook timeout"])
-    return completed.returncode, (completed.stdout + completed.stderr).strip()
-
-
-def ruff_report(edited: EditedFile) -> str:
-    """Format + auto-fix the file silently; return what ruff still reports ("" if clean or no ruff)."""
+def ruff_problems(path: str) -> list[str]:
+    """Format + auto-fix the file silently; what ruff still reports (nothing when clean or ruff is missing)."""
     ruff = shutil.which("ruff")
-    if not ruff:
-        return ""
+    if not (ruff and path.endswith(".py")):
+        return []
     timeout = settings().hook.ruff_timeout_s
-    run([ruff, "format", "-q", edited.path], timeout)
-    run([ruff, "check", "-q", "--fix", edited.path], timeout)
-    exit_code, output = run([ruff, "check", "-q", "--output-format", "concise", edited.path], timeout)
-    relative_output = output.replace(f"{project_root()}/", "")
-    return relative_output[: settings().hook.ruff_report_chars] if exit_code else ""
+    run_check([ruff, "format", "-q", path], timeout)
+    run_check([ruff, "check", "-q", "--fix", path], timeout)
+    exit_code, output = run_check([ruff, "check", "-q", "--output-format", "concise", path], timeout)
+    relative_output = output.replace(f"{project_root()}/", "")[: settings().hook.ruff_report_chars]
+    return [relative_output] if exit_code else []
 
 
-def failures(checks: tuple[Check, ...], keep_chars: int) -> list[str]:
-    """Run each (command, timeout, hint); for each failure its output tail (`keep_chars`, 0 = all) and its hint."""
-    problems: list[str] = []
-    for command, timeout, hint in checks:
-        exit_code, output = run(command, timeout)
-        if exit_code:
-            problems.extend((output[-keep_chars:] if keep_chars else output, hint))
-    return problems
+def examples_check(day: int) -> Check:
+    """The day's examples (aoc-check DAY --examples)."""
+    command = [python_executable(), "-m", "tools.verify.check", str(day), "--examples"]
+    return Check(command, settings().hook.examples_timeout_s, "")
 
 
-def post(event: dict[str, object]) -> int:
+def after_edit(event: dict[str, object]) -> int:
     """PostToolUse: lint the edited file; for a day file also run that day's examples."""
-    edited = EditedFile.of(event)
-    days = edited.day_numbers()
-    if not (days or edited.is_repo_code()):
+    edit = EditedFile.of(event).classified()
+    if isinstance(edit, OtherEdit):
         return 0
-    HookState.load().track(edited)
-    hook = settings().hook
-    examples = tuple(
-        ([python_executable(), "-m", "tools.verify.check", str(day), "--examples"], hook.examples_timeout_s, "")
-        for day in days
-    )
-    ruff_problem = ruff_report(edited) if edited.path.endswith(".py") else ""
-    report = "\n".join(problem for problem in (ruff_problem, *failures(examples, 0)) if problem)
+    HookState.load().track(edit)
+    examples = (examples_check(edit.day),) if isinstance(edit, DayEdit) else ()
+    problems = [*ruff_problems(edit.path), *failures(examples)]
+    report = "\n".join(problem for problem in problems if problem)
     if not report:
         return 0
     warn(report)
-    return hook.block_exit_code
+    return settings().hook.block_exit_code
 
 
 def has_day_tests(day: int) -> bool:
@@ -90,42 +67,49 @@ def day_problems(days: list[int]) -> list[str]:
     python = python_executable()
     day_paths = [str(day_dir(day)) for day in days]
     checks = (
-        ([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
-        ([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
+        Check([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
+        Check([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
     )
     suites = tuple(
-        ([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
+        Check([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
         for day in days
         if has_day_tests(day)
     )
-    return failures(checks, 0) + failures(suites, hook.report_chars)
+    return failures(checks) + failure_tails(suites, hook.report_chars)
+
+
+def quality_gate(files: list[str]) -> Check:
+    """The quality gate on the edited repo files that still exist; the whole-repo gate when all were deleted."""
+    hook = settings().hook
+    existing = [path for path in files if (project_root() / path).exists()]
+    command = [python_executable(), "-m", "tools.lint.quality", *existing]
+    return Check(command, hook.quality_timeout_s, hook.quality_hint)
 
 
 def repo_problems(files: list[str]) -> list[str]:
     """Quality gate on edited repo files, the declared architecture (tach.toml), and the test suite."""
     hook = settings().hook
     python = python_executable()
-    existing = [path for path in files if (project_root() / path).exists()] or ["tools"]
     checks = (
-        ([python, "-m", "tools.lint.quality", *existing], hook.quality_timeout_s, hook.quality_hint),
-        ([python, "-m", "tach", "check"], hook.ruff_timeout_s, hook.architecture_hint),
-        (
+        quality_gate(files),
+        Check([python, "-m", "tach", "check"], hook.tach_timeout_s, hook.architecture_hint),
+        Check(
             [python, "-m", "pytest", "-p", settings().testing.report_plugin, "-q", "-x", "tests"],
             hook.tests_timeout_s,
             hook.tests_hint,
         ),
     )
-    return failures(checks, hook.report_chars)
+    return failure_tails(checks, hook.report_chars)
 
 
-def stop() -> int:
+def before_stop() -> int:
     """Stop: block "done" while dirty days or repo files fail their checks (at most settings().hook.max_blocks)."""
     state = HookState.load()
-    if not (state.dirty or state.files):
+    if not (state.dirty_days or state.dirty_files):
         return 0
-    problems = day_problems(state.dirty) if state.dirty else []
-    if state.files:
-        problems.extend(repo_problems(state.files))
+    problems = day_problems(state.dirty_days) if state.dirty_days else []
+    if state.dirty_files:
+        problems.extend(repo_problems(state.dirty_files))
     state.blocks += 1
     max_blocks = settings().hook.max_blocks
     if not problems or state.blocks > max_blocks:
@@ -142,7 +126,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=("post", "stop"))
     event: dict[str, object] = json.loads(read_stdin() or "{}")
-    parser.exit(post(event) if parser.parse_args().stage == "post" else stop())
+    exit_with(after_edit(event) if parser.parse_args().stage == "post" else before_stop())
 
 
 if __name__ == "__main__":

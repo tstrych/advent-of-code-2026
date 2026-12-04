@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, TestKind, red_reasons, summary_line
+from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
 from tools.verify import testing
-from tools.verify.kind_report import KindReport, Outcome, next_outcome, registered_kinds
+from tools.verify.kind_report import KindReport, TestOutcome, next_outcome, registered_kinds
 
 type Phase = Literal["setup", "call", "teardown"]
 type PhaseOutcome = Literal["passed", "failed", "skipped"]
@@ -61,18 +61,18 @@ def phase(when: Phase, outcome: PhaseOutcome) -> pytest.TestReport:
     return pytest.TestReport("x.py::t", ("x.py", 0, "t"), {}, outcome, "", when)
 
 
-def green_summary() -> SuiteSummary:
-    """A day whose every required kind passed, fully covered."""
+def all_kinds_passing() -> SuiteSummary:
+    """A day whose every required kind passed (three tests each), fully covered."""
     tallies = dict.fromkeys(settings().testing.required_day_kinds, PASSING)
     return SuiteSummary(green=True, kinds=tallies, coverage=100, failures=[])
 
 
-def run_plugin(folder: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    """pytest with the kind plugin on one folder, in file order."""
+def run_plugin(folder: Path, *extra: str) -> Completed:
+    """Run pytest with the kind plugin on one folder, in file order."""
     plugin = settings().testing.report_plugin
     command = [python_executable(), "-m", "pytest", "-p", plugin, "-q", "-p", "no:randomly"]
     command.extend((*extra, str(folder)))
-    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True)
+    return run_in_root(command)
 
 
 @pytest.mark.unit
@@ -82,12 +82,12 @@ class TestOutcomes:
     @pytest.mark.parametrize(
         ("current", "when", "outcome", "folded"),
         [
-            ("", "setup", Outcome.PASSED, ""),
-            ("", "call", Outcome.PASSED, Outcome.PASSED),
-            ("", "setup", Outcome.SKIPPED, Outcome.SKIPPED),
-            (Outcome.PASSED, "teardown", Outcome.FAILED, Outcome.FAILED),
-            (Outcome.FAILED, "teardown", Outcome.PASSED, Outcome.FAILED),
-            (Outcome.SKIPPED, "teardown", Outcome.PASSED, Outcome.SKIPPED),
+            ("", "setup", TestOutcome.PASSED, ""),
+            ("", "call", TestOutcome.PASSED, TestOutcome.PASSED),
+            ("", "setup", TestOutcome.SKIPPED, TestOutcome.SKIPPED),
+            (TestOutcome.PASSED, "teardown", TestOutcome.FAILED, TestOutcome.FAILED),
+            (TestOutcome.FAILED, "teardown", TestOutcome.PASSED, TestOutcome.FAILED),
+            (TestOutcome.SKIPPED, "teardown", TestOutcome.PASSED, TestOutcome.SKIPPED),
         ],
     )
     def test_next_outcome(self, current: str, when: Phase, outcome: PhaseOutcome, folded: str) -> None:
@@ -102,7 +102,12 @@ class TestOutcomes:
         """Counts per kind in TestKind order, kinds that never ran left out, failures in run order."""
         report = KindReport(summary_path="", known=tuple(TestKind))
         report.kind_by_test = {"a": TestKind.SMOKE, "b": UNIT, "c": UNIT, "d": UNIT}
-        report.outcome_by_test = {"b": Outcome.FAILED, "a": Outcome.PASSED, "c": Outcome.PASSED, "d": Outcome.SKIPPED}
+        report.outcome_by_test = {
+            "b": TestOutcome.FAILED,
+            "a": TestOutcome.PASSED,
+            "c": TestOutcome.PASSED,
+            "d": TestOutcome.SKIPPED,
+        }
         assert report.tallies() == {
             UNIT: KindTally(passed=1, failed=1, skipped=1),
             TestKind.SMOKE: KindTally(passed=1, failed=0, skipped=0),
@@ -116,7 +121,7 @@ class TestDayVerdict:
 
     def test_green_day_has_no_reasons(self) -> None:
         """All kinds, full coverage, no failures: green."""
-        summary = green_summary()
+        summary = all_kinds_passing()
         assert not red_reasons(summary)
         line = summary_line(2, summary, [])
         assert line.startswith("day02 tests GREEN | smoke 3 · unit 3")
@@ -135,8 +140,9 @@ class TestDayVerdict:
         assert line.startswith("day02 tests RED | unit 2/4 | coverage 71% | missing smoke")
 
     def test_pytest_problem(self) -> None:
-        """Passing and failing runs say nothing (failures are listed by id); other exits are named."""
-        assert not testing.pytest_problem(pytest.ExitCode.TESTS_FAILED)
+        """Passing and failing runs are not broken (failures are listed by id); other exits are named."""
+        assert not testing.PytestExit.is_broken(pytest.ExitCode.TESTS_FAILED)
+        assert testing.PytestExit.is_broken(pytest.ExitCode.USAGE_ERROR)
         assert testing.pytest_problem(pytest.ExitCode.USAGE_ERROR) == "pytest usage error"
         assert testing.pytest_problem(-1) == "pytest exit -1"
 
@@ -157,9 +163,9 @@ class TestPluginRun:
         (project_scratch / "test_marked.py").write_text(MARKED_TESTS)
         summary_path = project_scratch / settings().testing.kind_summary_file
         completed = run_plugin(project_scratch, f"--kind-summary={summary_path}")
-        assert completed.returncode == pytest.ExitCode.TESTS_FAILED
+        assert completed.status == pytest.ExitCode.TESTS_FAILED
         rows = [line.split() for line in completed.stdout.splitlines()]
-        assert ["kind", *Outcome] in rows
+        assert ["kind", *TestOutcome] in rows
         assert [UNIT, "1", "1", "0"] in rows
         written = json.loads(summary_path.read_text())
         assert written["kinds"] == {UNIT: KindTally(passed=1, failed=1, skipped=0)}
@@ -176,5 +182,5 @@ class TestPluginRun:
         """Zero or several kinds is a usage error naming the test and what it has."""
         (project_scratch / "test_offender.py").write_text(source)
         completed = run_plugin(project_scratch)
-        assert completed.returncode == pytest.ExitCode.USAGE_ERROR
+        assert completed.status == pytest.ExitCode.USAGE_ERROR
         assert f"test_offender.py::{offender}" in completed.stderr

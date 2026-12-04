@@ -18,13 +18,13 @@ from collections.abc import Mapping
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from config.settings import settings
+from config.settings import project_root, settings
+from tools.answers import Part, load_answers, save_answers
 from tools.aoc import reply
-from tools.aoc.article import Article2Md
-from tools.aoc.attempts import AttemptLog, Verdict
-from tools.aoc.cookie import find_session as find_session
+from tools.aoc.article import ArticleToMarkdown
+from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
-from tools.common import input_dir, load_answers, output_dir, save_answers
+from tools.day_files import input_dir, input_files, output_dir
 
 
 def _url(path: str) -> str:
@@ -41,63 +41,67 @@ def _fetch(http_request: Request) -> str:
     return page.decode()
 
 
-def request(path: str) -> str:
+def get_page(path: str) -> str:
     """GET https://adventofcode.com/YEAR/path with the session cookie."""
     return _fetch(Request(_url(path), headers=_headers()))
 
 
-def post(path: str, form: Mapping[str, str | int]) -> str:
+def post_form(path: str, form: Mapping[str, str | int]) -> str:
     """POST `form` to https://adventofcode.com/YEAR/path with the session cookie."""
     encoded_form = urlencode(form).encode()
     return _fetch(Request(_url(path), data=encoded_form, headers=_headers()))
 
 
-def cmd_input(day: int) -> None:
+def fetch_input(day: int) -> None:
     """Fetch the personal input once into days/dayNN/input/input.txt."""
-    input_path = input_dir(day) / "input.txt"
+    input_path = input_files(day).real_input
     if input_path.exists() and input_path.read_text().strip():
-        print(f"cached {input_path.relative_to(input_dir(day).parents[2])}")
+        print(f"cached {input_path.relative_to(project_root())}")
         return
-    input_path.write_text(request(f"day/{day}/input"))
+    input_path.write_text(get_page(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
 
 
-def cmd_puzzle(day: int) -> None:
+def fetch_puzzle(day: int) -> None:
     """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/input/puzzle.md."""
-    converter = Article2Md()
-    converter.feed(request(f"day/{day}"))
+    converter = ArticleToMarkdown()
+    converter.feed(get_page(f"day/{day}"))
     markdown = converter.markdown()
-    (input_dir(day) / "puzzle.md").write_text(markdown)
+    input_files(day).puzzle.write_text(markdown)
     parts = markdown.count("\n## ") + markdown.startswith("## ")
     plural = "s" if parts > 1 else ""
     tokens = len(markdown) // settings().aoc.chars_per_token
-    print(f"saved puzzle.md ({parts} part{plural}, ~{tokens} tokens)")
+    print(f"saved {settings().paths.puzzle_file} ({parts} part{plural}, ~{tokens} tokens)")
 
 
-def _online_verdict(day: int, part: int, answer: str) -> str:
-    return reply.verdict(post(f"day/{day}/answer", {"level": part, "answer": answer}))
+def _judge(attempt_log: AttemptLog, day: int, part: Part, answer: str, *, offline: bool) -> Outcome:
+    """Offline: compared with the accepted answer. Else AoC's verdict, unless attempts.json refuses the answer."""
+    if offline:
+        return attempt_log.offline_verdict(part, answer)
+    match attempt_log.refusal(part, answer):
+        case Refused() as refused:
+            return refused.outcome()
+        case Allowed():
+            return reply.verdict(post_form(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
-def submit(day: int, part: int, answer: str, *, offline: bool = False) -> str:
+def submit(day: int, part: Part, answer: str, *, offline: bool = False) -> Outcome:
     """Submit an answer unless attempts.json proves it wrong (saves a lockout minute).
 
     offline=True (re-runs) never contacts AoC: the answer is compared with the one AoC already accepted.
-    Returns: right | too high | too low | wrong | already solved | rejected: ... | rate limited: ...
-    A right answer is saved to answers.json (input.txt pN), so it becomes a regression test.
+    Returns an Outcome: right | too high | too low | wrong | already solved | rejected (reason) | rate limited (wait).
+    A right answer is saved to answers.json (input.txt p1 / p2), so it becomes a regression test.
     """
     attempt_log = AttemptLog(day)
-    if offline:
-        verdict = attempt_log.offline_verdict(part, answer)
-    else:
-        verdict = attempt_log.refusal(part, answer) or _online_verdict(day, part, answer)
-    if verdict.startswith((Verdict.RATE_LIMITED, Verdict.REJECTED)):
-        return verdict
-    attempt_log.record(part, answer, verdict)
-    if verdict == Verdict.RIGHT:
+    outcome = _judge(attempt_log, day, part, answer, offline=offline)
+    if not outcome.verdict.judged:
+        return outcome
+    attempt_log.record(part, answer, outcome)
+    if outcome.verdict is Verdict.RIGHT:
         answers = load_answers(day)
-        answers.setdefault("input.txt", {})[f"p{part}"] = answer
+        answers.setdefault(settings().paths.input_file, {})[part.key] = answer
         save_answers(day, answers)
-    return verdict
+    return outcome
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -107,15 +111,15 @@ def _parser() -> argparse.ArgumentParser:
         commands.add_parser(fetch_command).add_argument("day", type=int)
     submit_command = commands.add_parser("submit")
     submit_command.add_argument("day", type=int)
-    submit_command.add_argument("part", type=int)
+    submit_command.add_argument("part", type=Part.from_text)
     submit_command.add_argument("answer")
     return parser
 
 
-def _cmd_submit(day: int, part: int, answer: str) -> None:
+def _submit_and_report(day: int, part: Part, answer: str) -> None:
     previous = len(AttemptLog(day).for_part(part))
-    verdict = submit(day, part, answer)
-    print(f"day{day:02d} p{part} {answer}: {verdict} (previous attempts: {previous})")
+    outcome = submit(day, part, answer)
+    print(f"day{day:02d} {part.key} {answer}: {outcome} (previous attempts: {previous})")
 
 
 def main() -> None:
@@ -125,11 +129,11 @@ def main() -> None:
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
     if arguments.command == "input":
-        cmd_input(day)
+        fetch_input(day)
     elif arguments.command == "puzzle":
-        cmd_puzzle(day)
+        fetch_puzzle(day)
     else:
-        _cmd_submit(day, arguments.part, arguments.answer)
+        _submit_and_report(day, arguments.part, arguments.answer)
 
 
 if __name__ == "__main__":

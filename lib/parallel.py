@@ -11,20 +11,27 @@ from config.settings import settings
 type Task[Arg, Out] = Callable[[Arg], Out]
 
 
-def pmap[Arg, Out](
-    func: Task[Arg, Out],
-    inputs: Iterable[Arg],
-    chunksize: int = 0,
-) -> list[Out]:
+def pmap[Arg, Out](func: Task[Arg, Out], inputs: Iterable[Arg]) -> list[Out]:
     """Parallel map over processes (true parallelism for CPU-bound work); a last resort.
 
     `func` must be a top-level function in a solution module (lambdas/closures can't be pickled).
-    The default chunk size (0 = automatic) gives each worker several chunks, which balances uneven task costs;
-    the sizing comes from `settings().parallel`.
+    Each worker gets several chunks, which balances uneven task costs; the sizing comes from `settings().parallel`.
     """
     tasks = list(inputs)
-    sizing = settings().parallel
-    workers = os.cpu_count() or sizing.workers_when_cpu_count_unknown
-    chunk = chunksize or max(1, len(tasks) // (workers * sizing.chunks_per_worker))
-    with ProcessPoolExecutor(workers) as executor:
-        return list(executor.map(func, tasks, chunksize=chunk))
+    chunks = _workers() * settings().parallel.chunks_per_worker
+    chunksize = max(1, len(tasks) // chunks)
+    return pmap_chunked(func, tasks, chunksize)
+
+
+def pmap_chunked[Arg, Out](
+    func: Task[Arg, Out],
+    inputs: Iterable[Arg],
+    chunksize: int,
+) -> list[Out]:
+    """Like pmap, with an explicit number of tasks per chunk."""
+    with ProcessPoolExecutor(_workers()) as executor:
+        return list(executor.map(func, inputs, chunksize=chunksize))
+
+
+def _workers() -> int:
+    return os.cpu_count() or settings().parallel.workers_when_cpu_count_unknown

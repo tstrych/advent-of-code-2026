@@ -16,11 +16,11 @@ import argparse
 import os
 import plistlib
 import shutil
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 from config.settings import project_root, settings
+from tools.process import Completed, run_in_root
 from tools.runtime import fail
 
 
@@ -34,8 +34,8 @@ def _domain() -> str:
     return f"gui/{os.getuid()}"
 
 
-def _launchctl(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["launchctl", *arguments], capture_output=True, text=True, check=False)
+def _launchctl(*arguments: str) -> Completed:
+    return run_in_root(["launchctl", *arguments])
 
 
 def _logs() -> Path:
@@ -70,7 +70,7 @@ def install() -> None:
         plistlib.dump(job_definition(), plist_file)
     _launchctl("bootout", _domain(), str(target))
     loaded = _launchctl("bootstrap", _domain(), str(target))
-    if loaded.returncode:
+    if not loaded.succeeded:
         fail(f"launchctl bootstrap failed: {loaded.stderr.strip()}")
     print(f"installed {target.name}: daily at {schedule.hour:02d}:{schedule.minute:02d}")
 
@@ -86,7 +86,7 @@ def uninstall() -> None:
 def status() -> None:
     """Whether the job is loaded."""
     listed = _launchctl("print", f"{_domain()}/{settings().schedule.label}")
-    print("loaded" if listed.returncode == 0 else "not loaded")
+    print("loaded" if listed.succeeded else "not loaded")
 
 
 def actions() -> dict[str, Callable[[], None]]:

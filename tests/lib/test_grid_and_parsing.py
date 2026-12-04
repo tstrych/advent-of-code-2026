@@ -1,4 +1,4 @@
-"""Unit and property tests for lib/: parsing, grids, intervals, process map (search lives in test_lib_search)."""
+"""Unit and property tests for lib/: parsing, grids, intervals, process map (search lives in test_search.py)."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ interval_lists = st.lists(
 
 @pytest.mark.unit
 class TestParsing:
-    """ints, lines, blocks."""
+    """ints, lines, blocks, strip_tags, strip_elements."""
 
     def test_ints_finds_signed_numbers(self) -> None:
         """Negative signs belong to the number, other text is ignored."""
@@ -76,10 +76,23 @@ class TestParsing:
         """Each block keeps its own newlines."""
         assert parsing.blocks("a\nb\n\nc\n") == ["a\nb", "c"]
 
+    def test_strip_tags_keeps_text_and_stray_brackets(self) -> None:
+        """Every tag goes; a lone `<` or `>` and an empty `<>` are text."""
+        assert parsing.strip_tags('<p>a <em class="x">b</em> 1 < 2 <> 3</p>') == "a b 1 < 2 <> 3"
+
+    def test_strip_tags_by_name_prefix(self) -> None:
+        """Only tags whose name starts with the prefix go, each replaced by the replacement."""
+        stripped = parsing.strip_tags("<command-name>/day</command-name><b>", name_prefix="command-", replacement=" ")
+        assert stripped == " /day <b>"
+
+    def test_strip_elements_drops_content(self) -> None:
+        """The named element goes with everything inside it, across lines."""
+        assert parsing.strip_elements("a<x>b\nc</x>d<x>e</x>", "x", replacement=" ") == "a d "
+
 
 @pytest.mark.unit
 class TestGrid:
-    """grid, grid_find, Direction, nbrs4, nbrs8."""
+    """grid, grid_find, Direction, neighbors4, neighbors8."""
 
     def test_grid_size_and_cells(self) -> None:
         """Every character lands at (row, col)."""
@@ -94,11 +107,11 @@ class TestGrid:
         assert grid.grid_find(cells, "#") == [(0, 0), (1, 2)]
         assert not grid.grid_find(cells, "?")
 
-    def test_nbrs4_clockwise_from_north(self) -> None:
+    def test_neighbors4_clockwise_from_north(self) -> None:
         """N E S W, no bounds check."""
         origin = (0, 0)
         offsets = [direction.offset for direction in grid.Direction.orthogonal()]
-        assert grid.nbrs4(origin) == offsets
+        assert grid.neighbors4(origin) == offsets
         direction = grid.Direction
         assert direction.orthogonal() == (direction.NORTH, direction.EAST, direction.SOUTH, direction.WEST)
         assert direction.NORTH.offset == (-1, 0)
@@ -108,10 +121,10 @@ class TestGrid:
         assert grid.Direction.SOUTH_WEST.step(RING_CENTRE, 2) == (4, 3)
         assert grid.Direction.with_diagonals()[:4] == grid.Direction.orthogonal()
 
-    def test_nbrs8_is_the_ring_around_the_point(self) -> None:
+    def test_neighbors8_ring_around_the_point(self) -> None:
         """The 4 orthogonal neighbours first, then the diagonals."""
-        neighbours = grid.nbrs8(RING_CENTRE)
-        orthogonal = grid.nbrs4(RING_CENTRE)
+        neighbours = grid.neighbors8(RING_CENTRE)
+        orthogonal = grid.neighbors4(RING_CENTRE)
         assert len(neighbours) == len(ring(RING_CENTRE))
         assert set(neighbours) == ring(RING_CENTRE)
         assert neighbours[: len(orthogonal)] == orthogonal
@@ -161,4 +174,4 @@ class TestPmap:
     def test_explicit_chunksize(self) -> None:
         """A chunk size changes the batching, not the answers."""
         numbers = range(PMAP_INPUTS)
-        assert parallel.pmap(square, numbers, chunksize=PMAP_CHUNK) == list(map(square, numbers))
+        assert parallel.pmap_chunked(square, numbers, PMAP_CHUNK) == list(map(square, numbers))

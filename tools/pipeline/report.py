@@ -1,78 +1,72 @@
-"""The daily status report: per-part outcome types and the e-mail (subject + body) built from them.
+"""The daily status report: the e-mail (subject + body) built from the parts' outcomes, tests and review.
 
-A day is pushed to GitHub only when its parts are solved and its test suite is green; a red suite keeps the
-e-mail in output/emails locally and pushes nothing.
+A day is pushed to GitHub only when its parts are solved, its test suite is green and its review is not open; a red
+suite or an open review keeps the e-mail in output/emails locally and pushes nothing.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
-from typing import TypedDict
 
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
+from tools.answers import Part
 from tools.pipeline import metrics, usage
-from tools.pipeline.suite.roles import Cost, Role, RoleUsage, combine, no_cost, split_lines, total_cost
-from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, red_digest, section_lines, subject_tag
-from tools.publishing import agent_log, github
+from tools.pipeline.ledger import PartOutcome, RunMode, Seconds, Solved, SolvedEarlier, Stuck
+from tools.pipeline.review.outcome import (
+    ReviewOutcome,
+    ReviewStatus,
+    review_open_digest,
+    review_section_lines,
+    review_subject_tag,
+)
+from tools.pipeline.solver import plan_command
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
+from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split_lines, total_cost
+from tools.publishing import github
 
 
-class PartResult(TypedDict):
-    """Outcome of one part: solved or not, in which round, why not, per-round history and cost.
-
-    `answer` is "" when unsolved, `round` 0 when solved in an earlier run, `runtime` NaN when never measured.
-    """
-
-    ok: bool
-    answer: str
-    round: int
-    reason: str
-    history: list[str]
-    cost: Cost
-    tokens: usage.Usage
-    role_tokens: RoleUsage
-    seconds: float
-    runtime: float
-    turns: int
-    submissions: int
-    runs: list[agent_log.RunRecord]
+def day_role_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
+    """The day's tokens per role and model: every part, the test phase and the review loop."""
+    part_tokens = [outcome.spend.role_tokens for outcome in outcomes.values()]
+    return merge_role_usages([*part_tokens, suite.spend.role_tokens, review.spend.role_tokens])
 
 
-def solved_earlier(answer: str) -> PartResult:
-    """Result for a part whose answer an earlier run already got accepted."""
-    return {
-        "ok": True,
-        "answer": answer,
-        "round": 0,
-        "reason": "",
-        "history": ["solved in an earlier run"],
-        "cost": no_cost(),
-        "tokens": {},
-        "role_tokens": {},
-        "seconds": 0,
-        "runtime": math.nan,
-        "turns": 0,
-        "submissions": 0,
-        "runs": [],
-    }
+def day_cost(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> float:
+    """The day's dollars over all six roles."""
+    part_costs = [outcome.spend.cost for outcome in outcomes.values()]
+    return sum(total_cost([*part_costs, suite.spend.cost, review.spend.cost]).values())
 
 
-def day_role_tokens(outcomes: dict[int, PartResult], suite: SuiteResult) -> RoleUsage:
-    """The day's tokens per role and model: every part plus the test phase."""
-    return combine([*(outcome["role_tokens"] for outcome in outcomes.values()), suite["role_tokens"]])
-
-
-def day_cost(outcomes: dict[int, PartResult], suite: SuiteResult) -> float:
-    """The day's dollars over all four roles."""
-    part_costs = [outcome["cost"] for outcome in outcomes.values()]
-    return sum(total_cost([*part_costs, suite["cost"]]).values())
-
-
-def solved_rounds(outcomes: dict[int, PartResult]) -> str:
+def solved_rounds(outcomes: dict[Part, PartOutcome]) -> str:
     """Which round solved each part, like "p1 round 1, p2 round 3" (parts solved earlier are left out)."""
-    rounds = [(part, outcome["round"]) for part, outcome in outcomes.items()]
-    return ", ".join(f"p{part} round {round_no}" for part, round_no in rounds if round_no)
+    solved = {part: outcome for part, outcome in outcomes.items() if isinstance(outcome, Solved)}
+    labels = [f"{part.key} round {outcome.round_number}" for part, outcome in solved.items()]
+    return ", ".join(labels)
+
+
+def runtime_text(outcome: PartOutcome) -> str:
+    """The solution's real-input runtime, or "n/a" when it was not measured in this run."""
+    if isinstance(outcome, SolvedEarlier) or not isinstance(outcome.runtime, Seconds):
+        return "n/a"
+    return f"{outcome.runtime.elapsed:.3f}s"
+
+
+def part_heading(part: Part, outcome: PartOutcome, max_rounds: int) -> str:
+    """`Part N: SOLVED in round R of M: answer X`, `... in earlier run ...`, or STUCK with the reason."""
+    match outcome:
+        case Solved(answer=answer, round_number=round_number):
+            return f"Part {part}: SOLVED in round {round_number} of {max_rounds}: answer {answer}"
+        case SolvedEarlier(answer=answer):
+            return f"Part {part}: SOLVED in earlier run: answer {answer}"
+        case Stuck(reason=reason, round_number=round_number):
+            return f"Part {part}: STUCK in round {round_number} of {max_rounds}\n  Reason: {reason}"
+
+
+def keep_locally(day: int, subject: str, body: str, digest: str) -> str:
+    """Archive the e-mail without pushing anything; the status line says why (`digest`)."""
+    archived = github.archive_email(day, subject, body)
+    return f"NOT published ({digest}); e-mail kept locally in {archived}"
 
 
 @dataclass(frozen=True)
@@ -80,28 +74,32 @@ class DayReport:
     """The status email for one day's run."""
 
     day: int
-    outcomes: dict[int, PartResult]
+    outcomes: dict[Part, PartOutcome]
     pipeline: PipelineSettings
-    dry: bool
-    suite: SuiteResult
+    mode: RunMode
+    suite: SuiteOutcome
+    review: ReviewOutcome
     tokens: usage.Usage = field(default_factory=dict)
 
     @property
-    def unsolved_parts(self) -> tuple[int, ...]:
+    def stuck_parts(self) -> dict[Part, Stuck]:
         """The parts that were not solved, in order (the first one is the part that failed)."""
-        return tuple(part for part, outcome in self.outcomes.items() if not outcome["ok"])
+        return {part: outcome for part, outcome in self.outcomes.items() if isinstance(outcome, Stuck)}
 
     def subject(self) -> str:
         """Status (solved with rounds, dry run, STUCK, package request), the tests verdict and the list-price cost."""
         cost_tag = f"${usage.total(self.tokens).cost_usd:.2f}"
-        unsolved = self.unsolved_parts
-        if unsolved:
-            return f"{self._failure_subject(unsolved[0])} · {cost_tag}"
+        stuck = self.stuck_parts
+        if stuck:
+            failed = next(iter(stuck))
+            return f"{self._failure_subject(failed, stuck[failed])} · {cost_tag}"
         rounds = solved_rounds(self.outcomes)
-        if self.dry:
+        if self.mode is RunMode.DRY:
             return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
-        verb = "re-solved (verified against accepted answers, not submitted)" if self.pipeline.rerun else "solved"
-        tags = " · ".join(filter(None, (subject_tag(self.suite), cost_tag)))
+        rerun = self.mode is RunMode.RERUN
+        verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
+        review_tag = review_subject_tag(self.review)
+        tags = " · ".join(filter(None, (suite_subject_tag(self.suite), review_tag, cost_tag)))
         return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
     def body(self) -> str:
@@ -109,31 +107,35 @@ class DayReport:
         lines: list[str] = []
         for part, outcome in self.outcomes.items():
             lines.extend(self._part_lines(part, outcome))
-        unsolved = self.unsolved_parts
-        if unsolved:
-            resume = f"/day {self.day}" if unsolved[0] == 1 else f"/part2 {self.day}"
+        stuck = self.stuck_parts
+        if stuck:
+            first_stuck = next(iter(stuck))
+            resume = plan_command(self.pipeline, self.day, first_stuck)
             lines.append(f"Resume manually: cd {project_root()} && claude, then {resume}")
-        lines.extend(section_lines(self.suite))
+        lines.extend(suite_section_lines(self.suite))
+        lines.extend(review_section_lines(self.review))
         lines.append(self._footer())
         lines.extend(metrics.code_stats(self.day).describe())
         lines.extend(usage.report_lines(self.tokens))
-        lines.extend(split_lines(day_role_tokens(self.outcomes, self.suite)))
+        lines.extend(split_lines(day_role_tokens(self.outcomes, self.suite, self.review)))
         return "\n".join(lines)
 
     def publish(self) -> str:
-        """Push the day (when solved and green) and this e-mail to GitHub; dry runs and red suites push nothing."""
-        if self.dry:
+        """Push the day (solved, green, reviewed) and this e-mail; dry, red or open-review days push nothing."""
+        if self.mode is RunMode.DRY:
             return "dry run, not published"
-        if self.suite["status"] is SuiteStatus.RED:
-            archived = github.archive_email(self.day, self.subject(), self.body())
-            return f"NOT published ({red_digest(self.suite)}); e-mail kept locally in {archived}"
-        runs = [run for outcome in self.outcomes.values() for run in outcome["runs"]]
-        runs.extend(self.suite["runs"])
-        solved = not self.unsolved_parts
+        if self.suite.status is SuiteStatus.RED:
+            return keep_locally(self.day, self.subject(), self.body(), red_digest(self.suite))
+        if self.review.status is ReviewStatus.OPEN:
+            return keep_locally(self.day, self.subject(), self.body(), review_open_digest(self.review))
+        runs = [run for outcome in self.outcomes.values() for run in outcome.spend.runs]
+        runs.extend(self.suite.spend.runs)
+        runs.extend(self.review.spend.runs)
+        solved = not self.stuck_parts
         return github.publish_day(self.day, self.subject(), self.body(), runs, solved=solved)
 
-    def _failure_subject(self, failed: int) -> str:
-        reason = self.outcomes[failed]["reason"]
+    def _failure_subject(self, failed: int, stuck: Stuck) -> str:
+        reason = stuck.reason
         prefix = f"AoC {settings().aoc.year} day {self.day} part {failed}"
         if reason.startswith(self.pipeline.package_request_prefix):
             package = reason.removeprefix(self.pipeline.package_request_prefix)
@@ -142,25 +144,22 @@ class DayReport:
 
     def _footer(self) -> str:
         """Total cost and the models used."""
-        part_seconds = sum(outcome["seconds"] for outcome in self.outcomes.values())
-        elapsed = metrics.format_duration(part_seconds + self.suite["seconds"])
-        dollars = day_cost(self.outcomes, self.suite)
+        part_seconds = sum(outcome.spend.seconds for outcome in self.outcomes.values())
+        phase_seconds = self.suite.spend.seconds + self.review.spend.seconds
+        elapsed = metrics.format_elapsed(part_seconds + phase_seconds)
+        dollars = day_cost(self.outcomes, self.suite, self.review)
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         return f"Day total: {elapsed} · ${dollars:.2f} · models: {plan_model} (plan) → {impl_model} (implement)\n"
 
-    def _part_lines(self, part: int, outcome: PartResult) -> list[str]:
-        when = f"round {outcome['round']} of {self.pipeline.max_rounds}" if outcome["round"] else "earlier run"
-        if outcome["ok"]:
-            lines = [f"Part {part}: SOLVED in {when}: answer {outcome['answer']}"]
-        else:
-            lines = [f"Part {part}: STUCK in {when}\n  Reason: {outcome['reason']}"]
-        lines.extend(f"  - {event}" for event in outcome["history"])
-        runtime = "n/a" if math.isnan(outcome["runtime"]) else f"{outcome['runtime']:.3f}s"
+    def _part_lines(self, part: Part, outcome: PartOutcome) -> list[str]:
+        spend = outcome.spend
+        lines = [part_heading(part, outcome, self.pipeline.max_rounds)]
+        lines.extend(f"  - {event}" for event in spend.history)
         lines.append(
-            f"  took {metrics.format_duration(outcome['seconds'])} · {outcome['turns']} Claude turns · "
-            f"{outcome['submissions']} submission(s) · solution runs in {runtime}"
+            f"  took {metrics.format_elapsed(spend.seconds)} · {spend.turns} Claude turns · "
+            f"{spend.submissions} submission(s) · solution runs in {runtime_text(outcome)}"
         )
-        cost = outcome["cost"]
-        plan_cost, impl_cost = cost[Role.PLAN], cost[Role.IMPLEMENT]
-        lines.append(f"  cost: plan (Opus) ${plan_cost:.2f} + implement (Sonnet) ${impl_cost:.2f}\n")
+        plan_cost, impl_cost = spend.cost[Role.PLAN], spend.cost[Role.IMPLEMENT]
+        plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
+        lines.append(f"  cost: plan ({plan_model}) ${plan_cost:.2f} + implement ({impl_model}) ${impl_cost:.2f}\n")
         return lines

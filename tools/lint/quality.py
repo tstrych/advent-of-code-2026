@@ -12,6 +12,9 @@ Path stages (every run):
   comments                         no `#` comments, so no noqa / type-ignore hacks either
   const                            no module-level UPPER_CASE constants outside config/ and constants.py
   none                             no None as a value: optional annotations and None defaults
+  exit                             the process stops only through tools.runtime (fail / exit_with)
+  falsy                            no 0 / "" standing in for "not given" or "nothing" (FALSY001)
+  name                             no module or package called utils, helpers, common, core, ... (NAME001)
   vulture + pyscn deadcode         unused and unreachable code
   pyscn clones                     duplicated code
   typos                            misspelled names
@@ -19,6 +22,7 @@ Path stages (every run):
 Repo stages (whole-repository runs only):
   tach + pyscn deps                declared architecture layers, import cycles
   package size                     packages over 8 modules (split into subpackages)
+  same name                        one public function / class name defined in two modules (NAME002)
   deptry                           imports of undeclared packages
 Prints `quality: clean` or one line per issue (capped, so it stays short enough to act on).
 """
@@ -29,8 +33,10 @@ import argparse
 from collections.abc import Callable, Mapping
 
 from config.settings import project_root, settings
-from tools.lint import rules, size, stages
+from tools.lint import size, stages
 from tools.lint.comments import comment_issues
+from tools.lint.rules import constants, exits, falsy, names, optionals
+from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
 type RepoStage = Callable[[], list[str]]
@@ -43,8 +49,11 @@ def path_stages() -> Mapping[str, PathStage]:
         "mypy": stages.mypy_issues,
         "wps ": stages.wemake_issues,
         "cmt ": comment_issues,
-        "const": rules.const_issues,
-        "none": rules.none_issues,
+        "const": constants.const_issues,
+        "none": optionals.none_issues,
+        "exit": exits.exit_issues,
+        "falsy": falsy.falsy_issues,
+        "name": names.module_name_issues,
         "dead": stages.dead_code_issues,
         "dup ": stages.clone_issues,
         "typo": stages.spelling_issues,
@@ -57,6 +66,7 @@ def repo_stages() -> Mapping[str, RepoStage]:
     return {
         "arch": stages.architecture_issues,
         "pkg ": size.package_size_issues,
+        "same": names.duplicate_name_issues,
         "deps": stages.dependency_issues,
     }
 
@@ -87,7 +97,7 @@ def main() -> None:
     try:
         issues = collect_issues(paths, fix=not args.no_fix, repo_wide=not args.paths)
     except FileNotFoundError as missing_tool:
-        parser.exit(1, f"{missing_tool}\n")
+        fail(str(missing_tool))
     if not issues:
         print("quality: clean")
         return
@@ -95,7 +105,7 @@ def main() -> None:
     print("\n".join(issues[: args.max]))
     if len(issues) > args.max:
         print(f"... {len(issues) - args.max} more (aoc-lint --max {len(issues)})")
-    parser.exit(1)
+    exit_with(1)
 
 
 if __name__ == "__main__":

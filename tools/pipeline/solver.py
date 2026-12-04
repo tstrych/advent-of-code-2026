@@ -1,7 +1,7 @@
 """Plan → implement → verify → submit rounds for one part of one day.
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
-(fresh session, PLAN.md is the hand-off) → `tools.check` + the real input → this module submits.
+(fresh session, PLAN.md is the hand-off) → `aoc-check` (tools.verify.check) + the real input → this module submits.
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -9,20 +9,20 @@ Budgets, models and commands come from the PipelineSettings passed in; revision 
 
 from __future__ import annotations
 
-import subprocess
 import time
 from typing import ClassVar
 
 from config.sections.automation import PipelineSettings
-from config.settings import project_root, prompt, settings
+from config.settings import prompt, settings
+from tools.answers import Part
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
-from tools.pipeline.headless import ClaudeResult, claude
+from tools.pipeline import ledger
+from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Step
-from tools.pipeline.report import PartResult
 from tools.pipeline.suite.roles import Role
-from tools.runner import run_part
+from tools.process import Completed, run_in_root
+from tools.runner import Answered, RunOutcome, run_part
 from tools.runtime import python_executable
 
 
@@ -34,141 +34,165 @@ def package_request(text: str, pipeline: PipelineSettings) -> str:
     return f"{pipeline.package_request_prefix}{detail}  (approve: `uv add <name>` in the project, then rerun)"
 
 
+def plan_command(pipeline: PipelineSettings, day: int, part: Part) -> str:
+    """The planner's slash command for a part (`/day N` or `/part2 N` by default), also how a human resumes it."""
+    return pipeline.plan_commands[part - 1].format(day=day)
+
+
+class NoMissingModuleError(LookupError):
+    """The text holds no "No module named '...'" error naming a valid dotted module."""
+
+
 def missing_module(text: str) -> str:
-    """The dotted module name of the first "No module named '...'" error in `text`, or ""."""
+    """The dotted module name of the first "No module named '...'" error in `text`; NoMissingModuleError if none."""
     opening = "No module named '"
     _, found, rest = text.partition(opening)
-    name = rest.partition("'")[0] if found else ""
-    pieces = name.split(".")
-    valid = bool(name) and all(map(str.isidentifier, pieces))
-    return name if valid else ""
+    name = rest.partition("'")[0]
+    if not (found and name and all(map(str.isidentifier, name.split(".")))):
+        raise NoMissingModuleError(
+            f"expected {opening}<dotted.name>' in {text[-settings().pipeline.excerpt_chars :]!r}"
+        )
+    return name
 
 
 def _requested_package(reply: str, check_output: str, marker: str) -> str:
-    """The implementer's NEED PACKAGE text, or one built from a "No module named" error, else ""."""
+    """The implementer's NEED PACKAGE text, or one built from a "No module named" error.
+
+    NoMissingModuleError when the implementer asked for nothing and nothing is missing.
+    """
     if marker in reply:
         return reply
-    module = missing_module(check_output + reply)
-    return f"{marker} {module}: solution imports it, not installed" if module else ""
+    return f"{marker} {missing_module(check_output + reply)}: solution imports it, not installed"
 
 
-def _implementation_problem(reply: ClaudeResult, check: subprocess.CompletedProcess[str], answer: str) -> str:
-    """Why the implementation round failed, or "" when the check passes with an answer."""
+def _implementation_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome) -> ledger.RoundOutcome:
+    """The real-input answer when the check passes and the part answered, else why the round failed."""
     excerpt_chars = settings().pipeline.excerpt_chars
     if reply.gave_up:
-        return f"The implementer gave up: {reply.reply[:excerpt_chars]}"
-    if check.returncode != 0 or not answer:
-        return f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}"
-    return ""
+        return ledger.Problem(f"The implementer gave up: {reply.reply[:excerpt_chars]}")
+    match real_run:
+        case Answered(answer=answer) if check.succeeded and answer:
+            return ledger.Verified(answer)
+        case _:
+            return ledger.Problem(f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}")
+
+
+def _round_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome, marker: str) -> ledger.RoundOutcome:
+    """A package request first (the round cannot succeed without it), else the implementation's outcome."""
+    try:
+        return ledger.PackageNeeded(_requested_package(reply.reply, check.stdout, marker))
+    except NoMissingModuleError:
+        return _implementation_outcome(reply, check, real_run)
 
 
 class PartSolver:
     """Plan → implement → verify → submit rounds for one part of one day."""
 
-    accepted_verdicts: ClassVar[frozenset[str]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
+    accepted_verdicts: ClassVar[frozenset[Verdict]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
-    def __init__(self, day: int, part: int, pipeline: PipelineSettings, *, submit: bool) -> None:
+    def __init__(self, day: int, part: Part, pipeline: PipelineSettings, mode: ledger.RunMode) -> None:
+        """Set up a fresh ledger for the part; `mode` decides whether answers go to AoC, are checked offline, or not."""
         self.day = day
         self.part = part
-        self.submit = submit
+        self.mode = mode
         self._pipeline = pipeline
-        self._tag = f"day{day:02d} p{part}"
-        self._plan_prompt = pipeline.plan_commands[part - 1].format(day=day)
-        self._plan_session = ""
-        self._ledger = PartLedger()
+        self._tag = f"day{day:02d} {part.key}"
+        self._plan_prompt = plan_command(pipeline, day, part)
+        self._plan_session: Session = NewSession()
+        self._ledger = ledger.PartLedger()
 
-    def solve(self) -> PartResult:
+    def solve(self) -> ledger.Solved | ledger.Stuck:
         """Run rounds until solved, stopped, out of submissions or out of rounds."""
-        if self.part == 2:
-            api.cmd_puzzle(self.day)
+        if self.part is Part.TWO:
+            api.fetch_puzzle(self.day)
         max_rounds = self._pipeline.max_rounds
-        for round_no in range(1, max_rounds + 1):
-            step = self._plan(round_no)
-            if isinstance(step, NextRound):
-                step = self._implement(round_no)
-            if not isinstance(step, NextRound):
+        for round_number in range(1, max_rounds + 1):
+            step = self._plan(round_number)
+            if isinstance(step, ledger.NextRound):
+                step = self._implement(round_number)
+            if not isinstance(step, ledger.NextRound):
                 return step
             if self._ledger.wrong_answers >= self._pipeline.max_submits:
-                return self._ledger.outcome(
-                    round_no,
-                    reason=f"{self._ledger.wrong_answers} wrong answers were submitted; "
+                return self._ledger.stuck(
+                    round_number,
+                    f"{self._ledger.wrong_answers} wrong answers were submitted; "
                     "no round found the wrong assumption about the real input",
                 )
         last_problem = self._ledger.history[-1] if self._ledger.history else "?"
         reason = f"all {max_rounds} plan→implement rounds failed; last problem: {last_problem}"
-        return self._ledger.outcome(max_rounds, reason=reason)
+        return self._ledger.stuck(max_rounds, reason)
 
-    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeResult:
+    def _ask(self, instruction: str, round_number: int, role: Role) -> ClaudeRun:
         """One headless Claude run, logged and recorded in the ledger."""
         planner = role is Role.PLAN
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
-        log(f"{self._tag} round {round_no}: {role} ({model})")
-        start = RunStart.now(self.part, round_no, role, model)
-        reply = claude(instruction, self._plan_session if planner else "", model, self._pipeline)
+        log(f"{self._tag} round {round_number}: {role} ({model})")
+        start = ledger.RunStart.now(self.part, round_number, role, model)
+        reply = claude(instruction, self._plan_session if planner else NewSession(), model, self._pipeline)
         self._ledger.add_run(reply, start)
         return reply
 
-    def _plan(self, round_no: int) -> Step:
+    def _plan(self, round_number: int) -> ledger.Step:
         """Planner step (resumed session, so revisions build on what it already read); a result stops the part."""
-        reply = self._ask(self._plan_prompt, round_no, Role.PLAN)
-        self._plan_session = reply.session_id or self._plan_session
+        reply = self._ask(self._plan_prompt, round_number, Role.PLAN)
+        self._plan_session = continued(self._plan_session, reply.session)
         excerpt = reply.reply[: self._pipeline.excerpt_chars]
         if self._pipeline.need_package_marker in reply.reply:
-            self._ledger.history.append(f"round {round_no}: planner requests a package: {excerpt}")
-            return self._ledger.outcome(round_no, reason=package_request(reply.reply, self._pipeline))
+            self._ledger.history.append(f"round {round_number}: planner requests a package: {excerpt}")
+            return self._ledger.stuck(round_number, package_request(reply.reply, self._pipeline))
         if reply.gave_up:
-            self._ledger.history.append(f"round {round_no}: planner gave up: {excerpt}")
-            return self._ledger.outcome(round_no, reason=f"Opus (planner) couldn't produce a plan: {excerpt}")
-        return NextRound()
+            self._ledger.history.append(f"round {round_number}: planner gave up: {excerpt}")
+            return self._ledger.stuck(
+                round_number, f"the planner ({self._pipeline.plan_model}) couldn't produce a plan: {excerpt}"
+            )
+        return ledger.NextRound()
 
-    def _verify(self) -> tuple[subprocess.CompletedProcess[str], str]:
-        """`tools.check` for the day plus the part on the real input (its runtime goes to the ledger)."""
-        check = subprocess.run(
-            [python_executable(), "-m", "tools.verify.check", str(self.day)],
-            cwd=project_root(),
-            capture_output=True,
-            text=True,
-        )
+    def _verify(self) -> tuple[Completed, RunOutcome]:
+        """`aoc-check` (tools.verify.check) for the day plus the real-input run, whose runtime goes to the ledger."""
+        check = run_in_root([python_executable(), "-m", "tools.verify.check", str(self.day)])
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
-        self._ledger.runtime = real_run.get("seconds", self._ledger.runtime)
-        return check, real_run.get("ans", "")
+        if isinstance(real_run, Answered):
+            self._ledger.runtime = ledger.Seconds(real_run.seconds)
+        return check, real_run
 
-    def _implement(self, round_no: int) -> Step:
-        """Implementer step (fresh session) + check + real input; NextRound means the planner revises next."""
+    def _implement(self, round_number: int) -> ledger.Step:
+        """Implementer step (fresh session) + check + real input; ledger.NextRound means the planner revises next."""
         implement_prompt = self._pipeline.impl_command.format(day=self.day, part=self.part)
-        reply = self._ask(implement_prompt, round_no, Role.IMPLEMENT)
-        check, answer = self._verify()
-        package = _requested_package(reply.reply, check.stdout, self._pipeline.need_package_marker)
-        if package:
-            excerpt = package[: self._pipeline.excerpt_chars]
-            self._ledger.history.append(f"round {round_no}: implementer requests a package: {excerpt}")
-            return self._ledger.outcome(round_no, reason=package_request(package, self._pipeline))
-        problem = _implementation_problem(reply, check, answer)
-        if problem:
-            log(f"{self._tag} {problem}")
-            self._ledger.history.append(f"round {round_no}: {problem}")
-            self._plan_prompt = prompt("revise_after_problem").format(problem=problem, part=self.part, day=self.day)
-            return NextRound()
-        if not self.submit:
-            self._ledger.history.append(f"round {round_no}: answer {answer} (dry run, not submitted)")
-            return self._ledger.outcome(round_no, answer=answer)
-        return self._submit_answer(round_no, answer)
+        reply = self._ask(implement_prompt, round_number, Role.IMPLEMENT)
+        check, real_run = self._verify()
+        match _round_outcome(reply, check, real_run, self._pipeline.need_package_marker):
+            case ledger.PackageNeeded(request=package):
+                excerpt = package[: self._pipeline.excerpt_chars]
+                self._ledger.history.append(f"round {round_number}: implementer requests a package: {excerpt}")
+                return self._ledger.stuck(round_number, package_request(package, self._pipeline))
+            case ledger.Problem(reason=problem):
+                log(f"{self._tag} {problem}")
+                self._ledger.history.append(f"round {round_number}: {problem}")
+                revise = prompt("revise_after_problem")
+                self._plan_prompt = revise.format(problem=problem, part=self.part, day=self.day)
+                return ledger.NextRound()
+            case ledger.Verified(answer=answer) if self.mode is ledger.RunMode.DRY:
+                self._ledger.history.append(f"round {round_number}: answer {answer} (dry run, not submitted)")
+                return self._ledger.solved(round_number, answer)
+            case ledger.Verified(answer=answer):
+                return self._submit_answer(round_number, answer)
 
-    def _submit_answer(self, round_no: int, answer: str) -> Step:
+    def _submit_answer(self, round_number: int, answer: str) -> ledger.Step:
         """Submit step (waits out rate limits); a wrong answer sends the verdict back to the planner."""
-        rerun = self._pipeline.rerun
-        verdict = api.submit(self.day, self.part, answer, offline=rerun)
+        rerun = self.mode is ledger.RunMode.RERUN
+        outcome = api.submit(self.day, self.part, answer, offline=rerun)
         self._ledger.submissions += 1
-        while verdict.startswith(Verdict.RATE_LIMITED):
-            log(f"{self._tag} {verdict}; sleeping {self._pipeline.rate_limit_sleep_s}s")
+        while outcome.verdict is Verdict.RATE_LIMITED:
+            log(f"{self._tag} {outcome}; sleeping {self._pipeline.rate_limit_sleep_s}s")
             time.sleep(self._pipeline.rate_limit_sleep_s)
-            verdict = api.submit(self.day, self.part, answer)
+            outcome = api.submit(self.day, self.part, answer)
         action = "checked against the accepted answer" if rerun else "submitted"
-        log(f"{self._tag} {action} {answer}: {verdict}")
-        self._ledger.history.append(f"round {round_no}: {action} {answer} → {verdict}")
-        if verdict in self.accepted_verdicts:
-            return self._ledger.outcome(round_no, answer=answer)
-        if not verdict.startswith(Verdict.REJECTED):
+        log(f"{self._tag} {action} {answer}: {outcome}")
+        self._ledger.history.append(f"round {round_number}: {action} {answer} → {outcome}")
+        if outcome.verdict in self.accepted_verdicts:
+            return self._ledger.solved(round_number, answer)
+        if outcome.verdict is not Verdict.REJECTED:
             self._ledger.wrong_answers += 1
-        self._plan_prompt = prompt("revise_after_wrong").format(answer=answer, part=self.part, verdict=verdict)
-        return NextRound()
+        revise = prompt("revise_after_wrong")
+        self._plan_prompt = revise.format(answer=answer, part=self.part, verdict=str(outcome))
+        return ledger.NextRound()

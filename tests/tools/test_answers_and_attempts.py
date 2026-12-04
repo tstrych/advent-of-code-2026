@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import pytest
+from whenever import Instant
 
 from config.settings import settings
 from tests.conftest import DayReservations
-from tools.aoc.attempts import Attempt, AttemptLog, Verdict
-from tools.common import Answers, AnswersFormatError, load_answers, output_dir, save_answers
+from tools.answers import Answers, AnswersFormatError, Part, PartKeyError, load_answers, save_answers
+from tools.aoc.attempts import Attempt, AttemptLog, Outcome, Verdict
+from tools.day_files import output_dir
 
 pytestmark = pytest.mark.component
 
@@ -20,7 +22,7 @@ def sample_answers() -> Answers:
 
 
 class TestAnswersFile:
-    """tools.common.save_answers / load_answers."""
+    """tools.answers.save_answers / load_answers."""
 
     def test_round_trip(self, throwaway_day: DayReservations) -> None:
         """What is saved is what is loaded, ints stay ints and strings stay strings."""
@@ -53,8 +55,8 @@ class TestAttemptsFile:
         """Recorded attempts come back in order from a fresh log of the same day."""
         day = throwaway_day(FILES_DAY)
         writer = AttemptLog(day)
-        writer.record(1, "100", Verdict.TOO_HIGH)
-        writer.record(1, "42", Verdict.RIGHT)
+        writer.record(Part.ONE, "100", Outcome(Verdict.TOO_HIGH))
+        writer.record(Part.ONE, "42", Outcome(Verdict.RIGHT))
         reread = AttemptLog(day).attempts
         assert reread == writer.attempts
         verdicts = [(attempt.answer, attempt.verdict) for attempt in reread]
@@ -62,6 +64,32 @@ class TestAttemptsFile:
 
     def test_row_keeps_the_result_key(self) -> None:
         """The stored row uses "result" for the verdict, as the existing files do."""
-        attempt = Attempt(part=2, answer="7", verdict=Verdict.WRONG, at="2026-12-01 06:00:00")
+        attempt = Attempt(
+            part=Part.TWO, answer="7", verdict=Verdict.WRONG, at=Instant.parse_iso("2026-12-01T06:00:00Z")
+        )
         assert attempt.to_row()["result"] == Verdict.WRONG
         assert Attempt.from_row(attempt.to_row()) == attempt
+
+
+class TestPart:
+    """Part: the answers.json key and the text the CLIs accept."""
+
+    @pytest.mark.parametrize(
+        ("text", "part"),
+        [
+            ("1", Part.ONE),
+            ("2", Part.TWO),
+            ("p1", Part.ONE),
+            ("p2", Part.TWO),
+        ],
+    )
+    def test_from_text(self, text: str, part: Part) -> None:
+        """Both spellings name the part; its key is the answers.json one."""
+        assert Part.from_text(text) is part
+        assert part.key == f"p{part.value}"
+
+    @pytest.mark.parametrize("text", ["3", "0", "p", "two", "-1"])
+    def test_other_text_raises(self, text: str) -> None:
+        """Anything else is a PartKeyError naming the text."""
+        with pytest.raises(PartKeyError, match=repr(text)):
+            Part.from_text(text)

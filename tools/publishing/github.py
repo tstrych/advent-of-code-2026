@@ -14,26 +14,24 @@ blocked is unstaged and reported, and nothing is pushed.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
-import subprocess
 from pathlib import Path
 
+from whenever import Instant
+
 from config.settings import project_root, settings
-from tools.common import day_dir, output_dir
+from tools.clock import file_stamp
+from tools.day_files import day_dir, output_files
+from tools.process import Completed, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
 from tools.runtime import python_executable
 
 
-def _run(*command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(list(command), cwd=project_root(), capture_output=True, text=True, check=False)
+def _git(*arguments: str) -> Completed:
+    return run_in_root([settings().publishing.git, *arguments])
 
 
-def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return _run(settings().publishing.git, *arguments)
-
-
-def _first_line(completed: subprocess.CompletedProcess[str]) -> str:
+def _first_line(completed: Completed) -> str:
     lines = completed.stdout.strip().splitlines()
     return lines[0] if lines else "(no output)"
 
@@ -44,19 +42,24 @@ def _relative(path_text: object) -> str:
 
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
-    check = _first_line(_run(python_executable(), "-m", "tools.verify.check", str(day)))
+    check = _first_line(run_in_root([python_executable(), "-m", "tools.verify.check", str(day)]))
     solution_folder = _relative(day_dir(day) / "solution")
-    lint = _first_line(_run(python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder))
+    lint = _first_line(run_in_root([python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder]))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 
 def archive_email(day: int, subject: str, body: str) -> Path:
     """Save subject + body + verification (no sender/recipient) in output/emails; returns the file."""
-    emails = output_dir(day) / settings().paths.emails_dir
+    emails = output_files(day).emails
     emails.mkdir(parents=True, exist_ok=True)
-    archived = emails / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
+    archived = emails / f"{file_stamp(Instant.now())}.md"
     archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
     return archived
+
+
+def has_archived_email(day: int) -> bool:
+    """True once an unattended run of the day finished: every such run archives an e-mail in output/emails."""
+    return any(output_files(day).emails.glob("*.md"))
 
 
 def _is_name(text: str) -> bool:
@@ -64,17 +67,22 @@ def _is_name(text: str) -> bool:
     return bool(text) and (not letters or letters.isalnum())
 
 
+class NotGitHubRemoteError(ValueError):
+    """A remote URL that does not name a GitHub `owner/name` repository."""
+
+
 def github_repo(remote_url: str) -> str:
-    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git), or "" for any other remote."""
+    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git); NotGitHubRemoteError otherwise."""
     _, host, after_host = remote_url.partition("github.com")
-    if not host or after_host[:1] not in {":", "/"}:
-        return ""
     owner, slash, name_with_suffix = after_host[1:].partition("/")
     name = name_with_suffix.removesuffix(".git") or name_with_suffix
-    return f"{owner}/{name}" if slash and _is_name(owner) and _is_name(name) else ""
+    on_github = bool(host) and after_host[:1] in {":", "/"}
+    if not (on_github and slash and _is_name(owner) and _is_name(name)):
+        raise NotGitHubRemoteError(f"expected a github.com/<owner>/<name> remote, got {remote_url!r}")
+    return f"{owner}/{name}"
 
 
-def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -> str:
+def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
     """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
     _git("add", "--", *paths)
@@ -84,10 +92,10 @@ def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -
         shown = "; ".join(map(str, findings[: publishing.shown_findings]))
         return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
     committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
-    if committed.returncode:
+    if not committed.succeeded:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
     try:
-        url = open_pull_request(branch_name(day, dt.datetime.now()), message, body_file)
+        url = open_pull_request(branch_name(day, Instant.now()), message, body_file)
     except PublishError as error:
         return f"committed locally, pull request not opened: {error}"
     return f"published: {url}"
@@ -98,9 +106,9 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     archived = archive_email(day, subject, body)
     message = f"day {day:02d}: {subject}"
     if not solved:
-        return commit_and_push(day, [_relative(archived)], message, archived)
-    (output_dir(day) / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
-    return commit_and_push(day, [_relative(day_dir(day))], message, archived)
+        return commit_and_open_pull_request(day, [_relative(archived)], message, archived)
+    output_files(day).agent_log.write_text(agent_log.render(day, runs))
+    return commit_and_open_pull_request(day, [_relative(day_dir(day))], message, archived)
 
 
 def main() -> None:
@@ -108,8 +116,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
-    plan = output_dir(day) / "PLAN.md"
-    print(commit_and_push(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
+    plan = output_files(day).plan
+    print(commit_and_open_pull_request(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
 
 
 if __name__ == "__main__":

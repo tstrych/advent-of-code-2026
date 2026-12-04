@@ -1,11 +1,16 @@
-"""Long sequences without simulating them: cycle detection (the classic "10^9 iterations" escape)
-and interval merging (work on ranges, never on individual values).
+"""Long sequences without simulating them.
+
+Cycle detection (the classic "10^9 iterations" escape) and interval merging (work on ranges, never on
+individual values).
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Callable, Hashable, Iterable
+
+import deal
 
 type Low = int
 type High = int
@@ -39,6 +44,13 @@ def _walk[State](
     return history, first_seen.get(fingerprint, len(history) - 1)
 
 
+def is_cycle_span(span: tuple[int, int]) -> bool:
+    """The postcondition of find_cycle: the cycle starts at step 0 or later and is at least one step long."""
+    cycle_start, cycle_length = span
+    return cycle_start >= 0 and cycle_length >= 1
+
+
+@deal.post(is_cycle_span)
 def find_cycle[State](
     state: State,
     step: Callable[[State], State],
@@ -63,8 +75,18 @@ def state_after[State](
     return history[cycle_start + (total - cycle_start) % cycle_length]
 
 
-def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
-    """Merge inclusive intervals [low, high]; touching ones (high + 1 == next low) merge too."""
+def _gap(earlier: Interval, later: Interval) -> int:
+    """How far the later interval starts above the end of the earlier one."""
+    return later[0] - earlier[1]
+
+
+def are_sorted_and_disjoint(intervals: list[Interval]) -> bool:
+    """The postcondition of merge_intervals: each interval ends more than one below the next one's start."""
+    gaps = itertools.starmap(_gap, itertools.pairwise(intervals))
+    return all(gap > 1 for gap in gaps)
+
+
+def _merged(intervals: Iterable[Interval]) -> list[Interval]:
     merged: list[Interval] = []
     for low, high in sorted(intervals):
         if merged and low <= merged[-1][1] + 1:
@@ -73,3 +95,9 @@ def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
         else:
             merged.append((low, high))
     return merged
+
+
+@deal.post(are_sorted_and_disjoint)
+def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
+    """Merge inclusive intervals [low, high]; touching ones (high + 1 == next low) merge too."""
+    return _merged(intervals)

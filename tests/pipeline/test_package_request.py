@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import settings
-from tools.pipeline.solver import package_request
+from tools.pipeline.solver import NoMissingModuleError, missing_module, package_request
 
 pytestmark = pytest.mark.unit
 
@@ -23,3 +23,18 @@ def test_marker_and_prefix_text_are_dropped() -> None:
     pipeline = settings().pipeline
     reply = f"Tried hard. {pipeline.need_package_marker} sympy: exact algebra"
     assert package_request(reply, pipeline).startswith(f"{pipeline.package_request_prefix}sympy: exact algebra")
+
+
+def test_missing_module_is_the_first_named() -> None:
+    """The dotted name inside the first "No module named" error."""
+    assert (
+        missing_module("Traceback ... ModuleNotFoundError: No module named 'networkx.algorithms'")
+        == "networkx.algorithms"
+    )
+
+
+@pytest.mark.parametrize("text", ["all good", "No module named 'not a name'"])
+def test_no_missing_module_raises(text: str) -> None:
+    """Text without a valid "No module named" error raises NoMissingModuleError."""
+    with pytest.raises(NoMissingModuleError):
+        missing_module(text)

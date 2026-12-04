@@ -8,24 +8,31 @@ Absolute paths are rewritten to `.` (project) and `~` (home).
 
 from __future__ import annotations
 
-import datetime as dt
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+
+from whenever import Instant
 
 from config.settings import project_root
+from tools.clock import parse_instant
 from tools.publishing import transcripts
 
 
-class RunRecord(TypedDict):
-    """One headless Claude run made by the daily runner; `part` 0 is the day's test phase."""
+@dataclass(frozen=True)
+class RunRecord:
+    """One headless Claude run made by the daily runner, as the agent log heads it.
 
-    part: int
-    round: int
-    role: str
+    `stage` is what the run worked on ("Part 1", "Tests", "Review") and `role_name` who it worked as (the
+    pipeline's Role values); both are plain text here because publishing sits below the pipeline.
+    """
+
+    stage: str
+    round_number: int
+    role_name: str
     model: str
     session_id: str
-    started_at: str
+    started_at: Instant
     cost_usd: float
     turns: int
 
@@ -36,32 +43,31 @@ def scrub(text: str) -> str:
     return without_project.replace(str(Path.home()), "~")
 
 
-def _within(entry: dict[str, object], started: dt.datetime, until: dt.datetime) -> bool:
+def _within(entry: dict[str, object], started: Instant, until: Instant) -> bool:
     stamp = entry.get("timestamp")
     if not isinstance(stamp, str):
         return False
-    return started <= dt.datetime.fromisoformat(stamp) < until
+    return started <= parse_instant(stamp) < until
 
 
-def _open_end() -> dt.datetime:
+def _open_end() -> Instant:
     """A moment after every transcript entry: the bound of a run that no later run of its session follows."""
-    return dt.datetime.max.replace(tzinfo=dt.UTC)
+    return Instant.MAX
 
 
 def _heading(run: RunRecord) -> str:
-    stage = f"Part {run['part']}" if run["part"] else "Tests"
-    where = f"{stage} · round {run['round']}"
-    who = f"{run['role']} ({run['model']})"
-    return f"## {where} · {who} · {run['turns']} turns · ${run['cost_usd']:.2f}"
+    where = f"{run.stage} · round {run.round_number}"
+    who = f"{run.role_name} ({run.model})"
+    return f"## {where} · {who} · {run.turns} turns · ${run.cost_usd:.2f}"
 
 
-def run_lines(run: RunRecord, until: dt.datetime) -> list[str]:
+def run_lines(run: RunRecord, until: Instant) -> list[str]:
     """Markdown for one run (entries from its start until `until`): prompt, messages, tool calls."""
     heading = _heading(run)
-    transcript = transcripts.transcripts_dir() / f"{run['session_id']}.jsonl"
-    if not run["session_id"] or not transcript.exists():
+    transcript = transcripts.transcripts_dir() / f"{run.session_id}.jsonl"
+    if not run.session_id or not transcript.exists():
         return [heading, "", "_transcript not available_", ""]
-    started = dt.datetime.fromisoformat(run["started_at"])
+    started = run.started_at
     lines = [heading, ""]
     for raw_line in transcript.read_text().splitlines():
         entry = json.loads(raw_line)
@@ -71,11 +77,11 @@ def run_lines(run: RunRecord, until: dt.datetime) -> list[str]:
     return lines
 
 
-def _next_start(runs: list[RunRecord], index: int) -> dt.datetime:
-    session = runs[index]["session_id"]
+def _next_start(runs: list[RunRecord], index: int) -> Instant:
+    session = runs[index].session_id
     following = runs[index + 1 :]
-    later = [run["started_at"] for run in following if run["session_id"] == session]
-    return dt.datetime.fromisoformat(later[0]) if later else _open_end()
+    later = [run.started_at for run in following if run.session_id == session]
+    return later[0] if later else _open_end()
 
 
 def render(day: int, runs: list[RunRecord]) -> str:

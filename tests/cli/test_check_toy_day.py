@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import subprocess
-
 import pytest
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tests.conftest import DayReservations
-from tools.common import input_dir, save_answers, solution_dir
+from tools.answers import save_answers
+from tools.day_files import input_dir, solution_dir
 from tools.ops.new_day import create_files
+from tools.process import Completed, run_in_root_within
 from tools.runtime import python_executable
 
 pytestmark = pytest.mark.functional
@@ -44,7 +44,8 @@ def check_examples(day: int) -> str:
     """The one-line verdict of `aoc-check DAY --examples -v`."""
     command = [python_executable(), "-m", "tools.verify.check", str(day), "--examples", "-v"]
     timeout = settings().limits.example_hang_timeout_s * 2
-    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, timeout=timeout)
+    completed = run_in_root_within(command, timeout)
+    assert isinstance(completed, Completed), f"aoc-check {day} --examples still running after {timeout}s"
     return completed.stdout.strip()
 
 

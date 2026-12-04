@@ -24,8 +24,10 @@ import pytest
 type Tallies = dict[str, dict[str, int]]
 
 
-class Outcome(StrEnum):
+class TestOutcome(StrEnum):
     """A test's final outcome, named like the tools.kinds.KindTally keys."""
+
+    __test__ = False
 
     PASSED = "passed"
     FAILED = "failed"
@@ -48,18 +50,15 @@ def kinds_of(test: pytest.Item, known: tuple[str, ...]) -> list[str]:
     return sorted({marker.name for marker in test.iter_markers() if marker.name in known})
 
 
-def kind_problem(test: pytest.Item, known: tuple[str, ...]) -> str:
-    """Why a test's kind markers are wrong ("" when it has exactly one)."""
-    kinds = kinds_of(test, known)
-    if len(kinds) == 1:
-        return ""
+def kind_problem(nodeid: str, kinds: list[str]) -> str:
+    """Why a test's kind markers are wrong: the ones it has (none, or more than one)."""
     found = ", ".join(kinds) or "none"
-    return f"{test.nodeid}: found {found}"
+    return f"{nodeid}: found {found}"
 
 
 def tally_row(kind: str, counts: tuple[int, ...]) -> str:
     """One row of the terminal table, each count under its outcome's header."""
-    columns = zip(counts, Outcome, strict=True)
+    columns = zip(counts, TestOutcome, strict=True)
     cells = (str(count).rjust(len(outcome)) for count, outcome in columns)
     return " ".join((kind, *cells))
 
@@ -67,12 +66,12 @@ def tally_row(kind: str, counts: tuple[int, ...]) -> str:
 def next_outcome(current: str, report: pytest.TestReport) -> str:
     """Fold one phase report into the test's outcome: any failure wins, a skip or a passing call comes first."""
     if report.failed:
-        return Outcome.FAILED
+        return TestOutcome.FAILED
     if current:
         return current
     if report.skipped:
-        return Outcome.SKIPPED
-    return Outcome.PASSED if report.when == "call" else ""
+        return TestOutcome.SKIPPED
+    return TestOutcome.PASSED if report.when == "call" else ""
 
 
 @dataclass(eq=False)
@@ -86,11 +85,13 @@ class KindReport:
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
         """Refuse tests without exactly one kind; remember each test's kind."""
-        problems = [kind_problem(test, self.known) for test in session.items]
-        if any(problems):
+        kinds = {test.nodeid: kinds_of(test, self.known) for test in session.items}
+        wrong = {nodeid: found for nodeid, found in kinds.items() if len(found) != 1}
+        problems = [kind_problem(nodeid, found) for nodeid, found in wrong.items()]
+        if problems:
             heading = f"each test needs exactly one kind marker ({', '.join(self.known)}):"
-            raise pytest.UsageError("\n".join([heading, *filter(None, problems)]))
-        self.kind_by_test = {test.nodeid: kinds_of(test, self.known)[0] for test in session.items}
+            raise pytest.UsageError("\n".join([heading, *problems]))
+        self.kind_by_test = {nodeid: found[0] for nodeid, found in kinds.items()}
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         """Fold each setup / call / teardown report into the test's outcome."""
@@ -106,23 +107,23 @@ class KindReport:
         """Outcome counts per kind ({"passed", "failed", "skipped"}), in declared order, for the kinds that ran."""
         counted = Counter(self.kind_outcomes())
         return {
-            kind: {outcome.value: counted[kind, outcome] for outcome in Outcome}
+            kind: {outcome.value: counted[kind, outcome] for outcome in TestOutcome}
             for kind in self.known
-            if any(counted[kind, outcome] for outcome in Outcome)
+            if any(counted[kind, outcome] for outcome in TestOutcome)
         }
 
     def failures(self) -> list[str]:
         """Node ids of the failed tests, in run order."""
-        return [test for test, outcome in self.outcome_by_test.items() if outcome == Outcome.FAILED]
+        return [test for test, outcome in self.outcome_by_test.items() if outcome == TestOutcome.FAILED]
 
     def pytest_terminal_summary(self, terminalreporter: pytest.TerminalReporter) -> None:
         """A compact table: one row per kind that ran."""
         tallies = self.tallies()
         width = max(map(len, tallies), default=0)
         if tallies:
-            terminalreporter.write_line(" ".join(("kind".ljust(width), *Outcome)))
+            terminalreporter.write_line(" ".join(("kind".ljust(width), *TestOutcome)))
         for kind, tally in tallies.items():
-            counts = tuple(tally[outcome] for outcome in Outcome)
+            counts = tuple(tally[outcome] for outcome in TestOutcome)
             terminalreporter.write_line(tally_row(kind.ljust(width), counts))
 
     def pytest_sessionfinish(self) -> None:

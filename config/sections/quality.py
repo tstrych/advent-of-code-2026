@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from pydantic import PositiveFloat, PositiveInt
+from pydantic import Field, PositiveFloat, PositiveInt
 
-from config.sections.runtime import Section
+from config.sections.solving import Section
+
+
+def manual_tool_purposes() -> dict[str, str]:
+    """Dev tools run by hand, not by the gate, the tests, the hooks or CI: name -> one-line purpose."""
+    return {
+        "rope": "refactoring: move and rename modules with every import rewritten (IDE or python -m rope)",
+        "wily": "trends: maintainability and complexity per commit (uv run wily build lib tools; wily report)",
+        "pip-licenses": "licence audit of every locked dependency (uv run pip-licenses --order=license)",
+    }
 
 
 class LintSettings(Section):
@@ -26,7 +35,33 @@ class LintSettings(Section):
         "days/*/tests/**",
     )
     none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
-    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::Article2Md.handle_starttag",)
+    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::ArticleToMarkdown.handle_starttag",)
+    exit_homes: tuple[str, ...] = ("tools/runtime.py",)
+    falsy_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
+    falsy_allowed: tuple[str, ...] = (
+        ".claude/hooks/aoc_hook.py::after_edit",
+        ".claude/hooks/aoc_hook.py::before_stop",
+    )
+    forbidden_module_names: tuple[str, ...] = ("utils", "helpers", "misc", "common", "stuff", "base", "core", "shared")
+    module_name_allowed: tuple[str, ...] = ()
+    shared_names: tuple[str, ...] = (
+        "main",
+        "parse",
+        "part1",
+        "part2",
+        "explore",
+        "gen",
+        "brute[0-9]",
+        "test_*",
+        "pytest_*",
+    )
+    name_namespaces: tuple[str, ...] = ("days/*",)
+    manual_tools: dict[str, str] = Field(default_factory=manual_tool_purposes)
+    check_command: str = "check"
+    mypy_no_files: str = "There are no .py[i] files"
+    python_location: str = ".py:"
+    deptry_code_prefix: str = "DEP"
+    deptry_code_digits: PositiveInt = 3
 
 
 class HookSettings(Section):
@@ -35,6 +70,7 @@ class HookSettings(Section):
     max_blocks: PositiveInt = 3
     block_exit_code: PositiveInt = 2
     ruff_timeout_s: PositiveFloat = 20
+    tach_timeout_s: PositiveFloat = 30
     examples_timeout_s: PositiveFloat = 60
     check_timeout_s: PositiveFloat = 200
     quality_timeout_s: PositiveFloat = 100
@@ -59,12 +95,18 @@ class TestingSettings(Section):
     repo_coverage_floor: PositiveFloat = 50
     fix_rounds: PositiveInt = 2
     report_plugin: str = "tools.verify.kind_report"
+    random_order_plugin: str = "randomly"
     day_test_files: str = "test_*.py"
     day_coverage_omit: tuple[str, ...] = ("explore.py", "test_*.py")
     max_listed_failures: PositiveInt = 5
     scratch_prefix: str = ".aoc-test-"
     kind_summary_file: str = "kinds.json"
     coverage_file: str = "coverage.json"
+    crosshair_condition_timeout_s: PositiveFloat = 2
+    crosshair_run_timeout_s: PositiveFloat = 50
+    check_budget_s: PositiveFloat = 20
+    lint_budget_s: PositiveFloat = 45
+    lint_budget_path: str = "lib"
 
     beartype_plugin: str = "tests.beartype_plugin"
     type_checked_packages: str = "config,lib,tools,days"

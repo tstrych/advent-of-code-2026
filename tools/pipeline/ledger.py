@@ -1,20 +1,94 @@
-"""Bookkeeping of one part's rounds: cost, tokens, turns, runs, submissions, history and timing.
+"""Bookkeeping of one part's rounds, and the part's outcome types built from it.
 
-`runtime` stays NaN until the solution has run on the real input.
+A part ends Solved (answer and round), Stuck (reason and round), or SolvedEarlier (accepted in an earlier run,
+nothing spent now). The solution's real-input runtime is Seconds once measured, NotMeasured until then.
 """
 
 from __future__ import annotations
 
-import datetime as dt
-import math
 import time
 from dataclasses import dataclass, field
+from enum import Enum
 
+from whenever import Instant
+
+from tools.answers import Part
 from tools.pipeline import usage
-from tools.pipeline.headless import ClaudeResult
-from tools.pipeline.report import PartResult
-from tools.pipeline.suite.roles import Cost, Role, RoleUsage, combine, no_cost
+from tools.pipeline.headless import ClaudeRun
+from tools.pipeline.suite.roles import (
+    Cost,
+    Role,
+    RoleUsage,
+    Spend,
+    Stage,
+    merge_role_usages,
+    no_cost,
+    stage_label,
+)
 from tools.publishing import agent_log
+
+
+class RunMode(Enum):
+    """How aoc-auto runs a day: submit to AoC, dry (part 1 only, nothing sent), or re-run (checked offline)."""
+
+    SUBMIT = "submit"
+    DRY = "dry"
+    RERUN = "rerun"
+
+    @property
+    def parts(self) -> tuple[Part, ...]:
+        """The parts to solve: a dry run stops after part 1, whose answer it cannot submit to unlock part 2."""
+        return (Part.ONE,) if self is RunMode.DRY else tuple(Part)
+
+
+@dataclass(frozen=True)
+class Seconds:
+    """A measured runtime."""
+
+    elapsed: float
+
+
+@dataclass(frozen=True)
+class NotMeasured:
+    """The solution never ran on the real input."""
+
+
+type Runtime = Seconds | NotMeasured
+
+
+@dataclass(frozen=True)
+class Solved:
+    """The part's answer was found (and accepted, unless dry) in round `round_number`."""
+
+    answer: str
+    round_number: int
+    runtime: Runtime
+    spend: Spend
+
+
+@dataclass(frozen=True)
+class Stuck:
+    """The part stopped unsolved in round `round_number`, for `reason`."""
+
+    reason: str
+    round_number: int
+    runtime: Runtime
+    spend: Spend
+
+
+@dataclass(frozen=True)
+class SolvedEarlier:
+    """AoC accepted `answer` in an earlier run, so this run spent nothing on the part."""
+
+    answer: str
+
+    @property
+    def spend(self) -> Spend:
+        """Nothing spent; the history says why."""
+        return Spend(history=["solved in an earlier run"])
+
+
+type PartOutcome = Solved | Stuck | SolvedEarlier
 
 
 @dataclass(frozen=True)
@@ -22,28 +96,52 @@ class NextRound:
     """A round step's verdict that the part goes on: to the implementer, or back to the planner next round."""
 
 
-type Step = PartResult | NextRound
+type Step = Solved | Stuck | NextRound
+
+
+@dataclass(frozen=True)
+class Verified:
+    """The implementation passes its check and answered the real input."""
+
+    answer: str
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Why an implementation round failed; the planner revises next."""
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class PackageNeeded:
+    """The implementer asked for a package, or the solution imports one that is not installed."""
+
+    request: str
+
+
+type RoundOutcome = Verified | Problem | PackageNeeded
 
 
 @dataclass(frozen=True)
 class RunStart:
-    """Who a headless run works as, for which part (0: the test phase) and round, and when it started."""
+    """Who a headless run works as, at which stage and round, and when it started."""
 
-    part: int
-    round_no: int
+    stage: Stage
+    round_number: int
     role: Role
     model: str
-    started_at: str
+    started_at: Instant
 
     @classmethod
-    def now(cls, part: int, round_no: int, role: Role, model: str) -> RunStart:
-        """A run starting at this moment (UTC)."""
-        return cls(part, round_no, role, model, dt.datetime.now(dt.UTC).isoformat())
+    def now(cls, stage: Stage, round_number: int, role: Role, model: str) -> RunStart:
+        """A run starting at this moment."""
+        return cls(stage, round_number, role, model, Instant.now())
 
 
 @dataclass
 class PartLedger:
-    """What a part's rounds spent and tried; `outcome` turns it into the part's PartResult."""
+    """What a part's rounds spent and tried; `solved` / `stuck` turn it into the part's outcome."""
 
     cost: Cost = field(default_factory=no_cost)
     tokens: usage.Usage = field(default_factory=dict)
@@ -53,42 +151,44 @@ class PartLedger:
     turns: int = 0
     submissions: int = 0
     wrong_answers: int = 0
-    runtime: float = math.nan
+    runtime: Runtime = field(default_factory=NotMeasured)
     started: float = field(default_factory=time.monotonic)
 
-    def add_run(self, reply: ClaudeResult, start: RunStart) -> None:
+    def add_run(self, reply: ClaudeRun, start: RunStart) -> None:
         """Count one headless Claude run: cost and tokens under its role, turns and its agent-log record."""
         self.cost[start.role] += reply.cost_usd
         self.tokens = usage.merge(self.tokens, reply.tokens)
-        self.role_tokens = combine([self.role_tokens, {start.role: reply.tokens}])
+        self.role_tokens = merge_role_usages([self.role_tokens, {start.role: reply.tokens}])
         self.turns += reply.turns
-        self.runs.append(
-            {
-                "part": start.part,
-                "round": start.round_no,
-                "role": start.role,
-                "model": start.model,
-                "session_id": reply.session_id,
-                "started_at": start.started_at,
-                "cost_usd": reply.cost_usd,
-                "turns": reply.turns,
-            }
+        record = agent_log.RunRecord(
+            stage=stage_label(start.stage),
+            round_number=start.round_number,
+            role_name=start.role,
+            model=start.model,
+            session_id=reply.session_id,
+            started_at=start.started_at,
+            cost_usd=reply.cost_usd,
+            turns=reply.turns,
+        )
+        self.runs.append(record)
+
+    def spend(self) -> Spend:
+        """What was spent so far, timed up to now."""
+        return Spend(
+            cost=self.cost,
+            tokens=self.tokens,
+            role_tokens=self.role_tokens,
+            seconds=time.monotonic() - self.started,
+            turns=self.turns,
+            submissions=self.submissions,
+            runs=self.runs,
+            history=self.history,
         )
 
-    def outcome(self, round_no: int, *, reason: str = "", answer: str = "") -> PartResult:
-        """Final result; solved exactly when there is no failure reason."""
-        return {
-            "ok": not reason,
-            "answer": answer,
-            "round": round_no,
-            "reason": reason,
-            "history": self.history,
-            "cost": self.cost,
-            "tokens": self.tokens,
-            "role_tokens": self.role_tokens,
-            "seconds": time.monotonic() - self.started,
-            "runtime": self.runtime,
-            "turns": self.turns,
-            "submissions": self.submissions,
-            "runs": self.runs,
-        }
+    def solved(self, round_number: int, answer: str) -> Solved:
+        """The part solved with `answer` in `round_number`."""
+        return Solved(answer, round_number, self.runtime, self.spend())
+
+    def stuck(self, round_number: int, reason: str) -> Stuck:
+        """The part given up in `round_number` for `reason`."""
+        return Stuck(reason, round_number, self.runtime, self.spend())

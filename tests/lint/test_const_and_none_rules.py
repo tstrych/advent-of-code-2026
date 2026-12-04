@@ -7,7 +7,8 @@ import textwrap
 import pytest
 
 from config.settings import project_root, settings
-from tools.lint import optionals, rules
+from tools.lint import sources
+from tools.lint.rules import constants, optionals, scoped
 
 pytestmark = pytest.mark.unit
 
@@ -71,17 +72,17 @@ class TestConstants:
 
     def test_finds_module_level_upper_case_names(self) -> None:
         """Plain, annotated, private and tuple-unpacked constants; not dunders, classes or locals."""
-        found = rules.constant_findings(CONSTANTS_SOURCE)
+        found = constants.constant_findings(CONSTANTS_SOURCE)
         assert [name for _, name in found] == ["LIMIT", "_PRIVATE_LIMIT", "FIRST"]
         assert found[0] == (4, "LIMIT")
 
     def test_homes_are_exempt(self) -> None:
         """config/ is the home of constants, so the stage reports nothing there."""
-        assert not rules.const_issues(["config"])
+        assert not constants.const_issues(["config"])
 
     def test_issue_line_format(self) -> None:
         """The issue names the code, the constant and where it belongs."""
-        issue = rules.const_issue("lib/x.py", 4, "LIMIT")
+        issue = constants.const_issue("lib/x.py", 4, "LIMIT")
         assert (
             issue == "lib/x.py:4 CONST001 module constant LIMIT belongs in config/ (or days/NN/solution/constants.py)"
         )
@@ -117,13 +118,12 @@ class TestNone:
     def test_homes_are_exempt(self) -> None:
         """Files inside the None homes are skipped, files outside them are checked."""
         homes = settings().lint.none_homes
-        this_test, checked_module = "tests/tools/test_lint_rules.py", "tools/lint/rules.py"
+        this_test, checked_module = "tests/lint/test_const_and_none_rules.py", "tools/lint/rules/constants.py"
         assert (project_root() / this_test).is_file()
-        assert not rules.checked_files([this_test], homes)
-        assert rules.checked_files([checked_module], homes)
+        assert not sources.checked_files([this_test], homes)
+        assert sources.checked_files([checked_module], homes)
 
     def test_allowed_names_are_skipped(self) -> None:
         """A `path::QualifiedName` entry silences exactly that scope."""
-        finding = optionals.NoneFinding(line=3, qualname="Box.method", message="optional")
-        assert rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box.method",))
-        assert not rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box",))
+        assert scoped.is_allowed("lib/x.py", "Box.method", ("lib/x.py::Box.method",))
+        assert not scoped.is_allowed("lib/x.py", "Box.method", ("lib/x.py::Box",))

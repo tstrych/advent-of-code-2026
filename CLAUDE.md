@@ -15,7 +15,7 @@
 ## Process (from obra/superpowers + Kent Beck's TDD / Tidy First)
 - **Test first.** The puzzle example goes into `input/example1.txt` + `output/answers.json` before any solution code, and the
   check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file next to it
-  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/test_lib.py` first.
+  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/lib/test_<module>.py` first.
 - **Evidence before claims.** Never say "done", "works" or "should pass" without running `aoc-check` and
   `aoc-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
 - **Root cause before fixes.** On a FAIL, wrong answer or crash: read the error, reproduce on the smallest input,
@@ -31,23 +31,28 @@
   nesting ≤ 2 levels (early returns); modules ≤ 200 lines; packages ≤ 8 modules. `parse` only parses; parts
   only solve; I/O lives in `tools/`. When a limit is hit, split by responsibility, don't compress lines.
 - **Never shadow builtins or stdlib names** (`list`, `id`, `input`, `sum`, a module named `json`).
-- **Specific names**: `row, col`, `seen`, `frontier`, `cost_so_far`. Not `data`, `result`, `tmp`, `val`, `info`.
+- **Specific names**: `row, col`, `seen`, `frontier`, `cost_so_far`. Not `data`, `result`, `tmp`, `val`, `info`,
+  `item`, `obj`, `helper`, `manager`, `handle`, `process` (wemake WPS110); no module or package called `utils`,
+  `helpers`, `misc`, `common`, `stuff`, `base`, `core`, `shared` (NAME001); one public function or class name means
+  one thing across the repo, each day being its own namespace (NAME002; `main`, `parse`, `partN`, `test_*` exempt).
   If no good name comes, the design is wrong, not the name.
 - **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
   `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
 - **No duplication**: shared logic goes to `lib/`; never magic numbers or the same string literal repeated.
 - **Settings in `config/`**: tunables are fields of the pydantic settings (`from config.settings import settings`,
   read inside functions); a day's puzzle constants go in `solution/constants.py`; fixed vocabularies are `Enum`s.
-  Module-level constants elsewhere, `X | None` / `= None`, and `import sys` / `import re` fail the gate.
+  Module-level constants elsewhere, `X | None` / `= None`, `import sys` / `re` / `subprocess`, and any exit but
+  `tools.runtime.fail(message)` / `exit_with(status)` (EXIT001) fail the gate, and so does `0` / `""` standing in
+  for "not given" or "nothing" (FALSY001): use a typed variant, a split function or argparse presence handling.
 - **Deep, simple interfaces**: the common call is trivial for the caller; hide details behind the function.
 - **Pure and immutable by default**: no globals, no mutation of arguments; tuples/frozensets for state keys.
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
 
 ## Architecture (enforced by tach, see `tach.toml`)
-- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) sit under everything.
-- `tools/` layers: `common` / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
+- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user) sit under everything.
+- `tools/` layers: `day_files` (a day's paths) / `answers` (answers.json) / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
-  gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `common`. `days` may import
+  gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `day_files` and `lib`; `lib` is the one home of text parsing. `days` may import
   only `lib`. An import against these arrows fails the gate.
 - Whole-repo gate: `uv run aoc-lint` (no paths). Hooks run it on every repo file you edit, plus tach and the tests.
 
@@ -70,7 +75,7 @@
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.
-- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `nbrs4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
+- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `neighbors4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
   `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
 - Solution contract: `parse(text) -> Puzzle`, `part1(puzzle)`, `part2(puzzle)`; raise `NotImplementedError` = not done yet.
   Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.

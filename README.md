@@ -36,11 +36,13 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [vulture](https://github.com/jendrikseipp/vulture) + [pyscn](https://github.com/ludo-technologies/pyscn) dead code | Unused and unreachable code is removed instead of accumulating. |
 | [pyscn](https://github.com/ludo-technologies/pyscn) clones | Copy-pasted logic is caught while it is still cheap to merge. |
 | [typos](https://github.com/crate-ci/typos) | Misspelled names don't spread through the codebase by autocomplete. |
-| [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`common ← aoc ← ops ← publishing ← pipeline`, `common ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
+| [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`day_files ← aoc ← ops ← publishing ← pipeline`, `day_files ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
 | [deptry](https://github.com/osprey-oss/deptry) | No code can import a package that isn't declared and locked. |
 | ruff `TID251` banned APIs | `sys` lives only in `tools/runtime.py` and `re` only in `lib/parsing.py` and the guard, so process plumbing and regexes can't spread. |
+| ruff `TID251` + [whenever](https://github.com/ariebovenberg/whenever) | stdlib `datetime` and wall-clock `time.time`/`strftime`/`localtime`/`gmtime` are banned everywhere (no adapter needed); moments are `Instant`s, AoC time is a fixed UTC offset in `tools/clock.py`, and stored timestamps without an offset fail loudly, so a naive or wrong-zone time can't be written or read. |
 | `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
 | `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
+| `name` / `same` stages (NAME001, NAME002) | No `utils`/`common`-style modules and no name meaning two things, so the vocabulary stays one word per concept (see "Naming"). |
 
 **Tests (`aoc-test`)**
 | Tool | Impact over time |
@@ -51,8 +53,31 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | Random test order exposes hidden shared state before it becomes a flaky bug. |
 | [pytest-cov](https://github.com/pytest-dev/pytest-cov) | Coverage floors (repo ≥ 50 %, each day's solution ≥ 90 %) make untested code fail the run, not just show up in a report. |
 | `kind_report` plugin | Every test declares exactly one kind marker or the run stops; results are reported per kind. |
+| [time-machine](https://github.com/adamchainz/time-machine) | Tests freeze the wall clock (`Instant.now()`) instead of monkeypatching modules, and code that depends on "now" takes it as a parameter, so time-dependent logic is tested at exact moments. |
 | [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) | A hung test fails after 60 s instead of stalling the gate or the nightly run. |
-| [mutmut](https://github.com/boxed/mutmut) (manual) | Finds tests that pass no matter what the code does. |
+| `required_plugins` (pyproject.toml) | A missing pytest plugin (coverage, timeout, benchmark, hypothesis, time-machine) stops the run instead of silently dropping its checks. |
+| [deal](https://github.com/life4/deal) contracts | `bfs`, `dijkstra`, `find_cycle` and `merge_intervals` check their postconditions on every call, so a broken invariant fails where it happens. |
+| [CrossHair](https://github.com/pschanely/CrossHair) (`tests/lib/test_formal.py`) | Symbolic search for inputs that break a contract, about 5 s per run (bounded, not a proof). |
+| [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) | `lib/` helpers have timings (`uv run aoc-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov`); off in the normal run. |
+| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 206 mutants of `lib/`, 93 % caught (14 survivors), about 40 s. |
+| gate canaries (`tests/lint/test_gate_canaries.py`) | Every `aoc-lint` stage and every TID251 ban must report a planted violation, so a tool that silently stops working fails the tests instead of looking clean. |
+| wiring checks (`tests/lint/test_dev_dependencies.py`, `test_gate_paths.py`) | Every dev dependency is run by something or is a documented manual tool, and every tracked Python file is inside the gate's paths. |
+
+## Naming
+
+Names are checked at three levels, from cheapest to broadest:
+- **Gate** (`aoc-lint`, every commit, hook and PR): wemake WPS110 refuses vague variable, argument, attribute and
+  function names (`data`, `result`, `info`, `tmp`, `val`, `obj`, `item`, `handle`, plus `helper`, `manager`,
+  `process`, `util`, `misc`, `stuff`, `thing` from `.flake8`); NAME001 refuses modules and packages called `utils`,
+  `helpers`, `misc`, `common`, `stuff`, `base`, `core` or `shared`; NAME002 refuses one public function or class
+  name defined in two modules (each `days/dayNN` is its own namespace; `main`, `parse`, `partN`, `test_*` are
+  shared on purpose). Lists and allowlists live in `settings().lint`.
+- **Review** (`config/prompts/review.md` in the nightly loop, `AI review` on every PR): a naming checklist for what
+  no tool sees: names that say how instead of what, abbreviations, one concept under several words, one word for
+  two things.
+- **Monthly audit** (`.github/workflows/audit.yml`): Sonnet reviews naming and design across the whole repo and
+  opens one `audit/<date>` pull request with the renames, which goes through gate and review and is merged by a
+  human.
 
 ## Testing strategy
 
@@ -74,18 +99,18 @@ acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
 | Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
 | Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ |
 | Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | ✅ |
-| Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions, checked at runtime in tests | contracts on `lib/` helpers | assumptions are written into the code and checked on every call in tests | 🔜 (needs `deal`) |
-| Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | same, for `lib/` | finds counterexamples to a contract by symbolic search, not sampling | 🔜 (needs `crosshair-tool`) |
-| Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · 🔜 repo |
-| Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers | speed changes become visible as numbers over time | 🔜 (needs `pytest-benchmark`) |
-| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ floors enforced (repo 62 % now) |
-| Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`, on demand | finds tests that would pass no matter what the code does | 🔜 |
+| Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions where an invariant is crisp (optional kind in `/testplan`) | postconditions on `bfs`, `dijkstra`, `find_cycle`, `merge_intervals` (`tests/lib/test_contracts.py`) | assumptions are written into the code and checked on every call in tests | ✅ repo · days when the plan names one |
+| Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | `crosshair check` on the `lib/` contracts in `tests/lib/test_formal.py` (~5 s) | finds counterexamples to a contract by symbolic search, not sampling | ✅ repo: `bfs`, `find_cycle`; `dijkstra`, `merge_intervals` are a strict xfail (CrossHair crashes on PEP 695 type aliases) · 🔜 days |
+| Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · ✅ repo (`tests/cli/test_repo_speed.py`: `aoc-check 1` and `aoc-lint lib` within budgets from settings) |
+| Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers (`tests/lib/test_benchmarks.py`, off unless `--benchmark-enable --benchmark-only`) | speed changes become visible as numbers over time | ✅ repo · 🔜 days |
+| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ floors enforced (repo 71 % now) |
+| Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`: `uv run mutmut run` / `mutmut results`, nightly `mutation` workflow (93 % caught) | finds tests that would pass no matter what the code does | ✅ repo · 🔜 days |
 | Static analysis / lint | `aoc-lint` | `aoc-lint` (whole repo) | see "How this repo resists decay" | ✅ |
 | Runtime type checks | [beartype](https://github.com/beartype/beartype) during every test run | same | annotations are verified at runtime, so they can't silently lie | ✅ |
 | Random test order | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | same | hidden shared state between tests surfaces before it becomes flaky | ✅ |
-| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths and puzzle files past `aoc-guard`, feeds malicious hook events | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ hook-event fuzz |
-| Threat modeling | n/a | `docs/THREAT_MODEL.md`: cookie, SMTP credentials, publishing, the unattended agent, supply chain, each mapped to its test | risks are written down and every one has a mitigation and a test | 🔜 |
-| Usability, UI/UX | n/a: no UI | partly: CLI help text and error messages get functional tests | there is no graphical UI to test | 🔜 |
+| Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths, puzzle files and re-wrapped puzzle quotes past `aoc-guard`, feeds malicious hook events, checks the agents' fences | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ puzzle quotes · ✅ agent limits · ✅ hook-event fuzz |
+| Threat modeling | n/a | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): cookie, SMTP credentials, OAuth token, puzzle text, prompt injection, supply chain, cost, AoC traffic, each mapped to its test | risks are written down and every one has a mitigation and a test (known gaps listed there) | ✅ |
+| Usability, UI/UX | n/a: no UI | every `aoc-*` command: `--help` (smoke) and bad arguments print usage naming the problem and exit non-zero (`tests/cli/test_cli_usage.py`) | there is no graphical UI to test | ✅ CLI |
 
 ### How tests are applied to each day
 
@@ -99,19 +124,20 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
    solution, never by weakening the test.
 5. **Publish only when green.** If it stays red, nothing is pushed and the e-mail says which kinds fail.
 6. **Report:** the e-mail and `output/emails/` archive show passed / failed / skipped per kind, coverage,
-   mutation score and benchmark times, and the cost split four ways: plan · implement · test plan ·
-   test implement (tokens and dollars per model).
+   mutation score and benchmark times, and the cost split six ways: plan · implement · test plan ·
+   test implement · review · fix (tokens and dollars per model).
 
 **Supply chain and publishing**
 | Tool | Impact over time |
 |---|---|
 | [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
-| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails and puzzle inputs can never be committed. |
+| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
-| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green. |
-| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` for problems no linter sees; read-only, never on fork PRs. |
+| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
+| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN` or `REVIEW: CHANGES`; never on fork PRs. |
+| `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments and pushes a `review-fix:` commit (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. |
 
 **Agent workflow**
 | Mechanism | Impact over time |
@@ -127,17 +153,37 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. |
 | [wily](https://github.com/tonybaloney/wily) | Maintainability and complexity are tracked per commit, so slow decay is visible as a trend. |
 | pyreverse (from [pylint](https://github.com/pylint-dev/pylint)) | Package and class diagrams (Mermaid) show tangles that file-level metrics miss. |
+| [pip-licenses](https://github.com/raimon49/pip-licenses) | `uv run pip-licenses --order=license` audits the licences of every locked dependency. |
+
+Manual tools are listed with a one-line purpose in `settings().lint.manual_tools`; a dev dependency that is neither
+run by the gate, the tests, the hooks or CI nor listed there fails `tests/lint/test_dev_dependencies.py`.
 
 ## Unattended use (`aoc-auto`)
 Every night at 05:30 CET (= 23:30 AoC time, after people had 23.5 hours), per part, up to 4 rounds of:
 Opus plans → Sonnet implements → `aoc-check` verifies (< 60s) → the script submits. Then the test phase: Opus
-writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds). Only a green day is published: as a
-`day/NN-<timestamp>` branch and pull request, which CI merges once the gate is green. Each run starts by
+writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds), then the review loop below. Only a
+green, cleanly reviewed day is published: as a `day/NN-<timestamp>` branch and pull request, which CI merges once
+the gate is green and the AI review says `REVIEW: CLEAN`. Each run starts by
 fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
 the plan in the next round (max 3 wrong submissions per part).
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
 per-round history** (what failed in each round, each submitted answer and its verdict, cost per model).
+
+### Review loop
+After a green test phase (submit and `--rerun`, not `--no-submit`) the day is reviewed before it is published:
+1. **Verify**: the runner runs `prek run --all-files` (lock check, guard, gitleaks, `aoc-lint`, `aoc-test`).
+2. **Review**: a fresh, read-only Sonnet session (`AOC_PIPELINE__REVIEW_MODEL`) reviews the day's diff against
+   HEAD plus its new files with `config/prompts/review.md` (CLAUDE.md as the standard, a naming checklist) and
+   answers `{"findings": [{"path", "line", "problem", "fix"}]}`; unreadable JSON gets one retry, then counts as a
+   finding.
+3. **Fix**: a separate Sonnet fixer session gets the gate output and the findings (`config/prompts/review_fix.md`),
+   fixes each one or rejects it with a reason (the next review sees the reason); then back to 1.
+
+It stops when the gate is green and the review is clean, or after `AOC_PIPELINE__REVIEW_ROUNDS` (2) fix rounds;
+then the day is not published and the e-mail's Review section lists the open findings. CI repeats the idea on
+the day PR: `AI review` posts the verdict, its `fix` job pushes up to two `review-fix:` commits, and the PR is
+merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
 
 ### One-time setup
 1. **AoC session cookie** (Chrome): adventofcode.com, logged in → ⌥⌘I → Application → Storage → Cookies →

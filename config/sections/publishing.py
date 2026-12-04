@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import PositiveInt
 
-from config.sections.runtime import Section
+from config.sections.solving import Section
 
 
 class PublishingSettings(Section):
@@ -34,12 +34,13 @@ class GuardSettings(Section):
         ".env",
         ".env.*",
         "logs/*",
-        ".claude/state.json",
+        ".claude/hook-state.json",
         ".claude/settings.local.json",
         "*.pem",
         "*.key",
     )
     committable_paths: tuple[str, ...] = (".env.example",)
+    fixture_paths: tuple[str, ...] = ("tests/tools/test_guard.py", "tests/tools/test_text.py")
     hash_files: tuple[str, ...] = ("uv.lock", ".github/workflows/*.yml")
     min_secret_length: PositiveInt = 6
     allowed_mail_domains: tuple[str, ...] = ("users.noreply.github.com", "anthropic.com", "example.com")
@@ -53,6 +54,14 @@ class GuardSettings(Section):
         ("home path", r"/(?:Users|home)/[^/\s\"'`]+"),
     )
     email_pattern: str = r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)"
+    quote_chars: PositiveInt = 120
+    quote_checked_paths: tuple[str, ...] = (
+        "days/*/output/PLAN.md",
+        "days/*/output/AGENT_LOG.md",
+        "days/*/output/emails/*.md",
+        "days/*/tests/*.py",
+        "days/*/solution/*.py",
+    )
 
 
 class AgentLogSettings(Section):

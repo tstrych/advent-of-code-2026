@@ -29,7 +29,12 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
    - `regression`: one case per rejected answer in `output/attempts.json` (the solution must not return it)
      and one per accepted real-input answer, read via `day_files.answers()` / `day_files.text("input.txt")`.
    - `performance`: the real input stays under the plan's time target (only if the part is slow-prone).
-   - `contract`: deal pre/post-conditions, if the solution declares any.
+   - `contract`: [deal](https://github.com/life4/deal) contracts for invariants that are crisp and cheap to
+     check (output sorted, counts never negative, a result inside the input's bounds). The plan names the
+     function, the decorator (`@deal.pre` / `@deal.post` / `@deal.ensure`) and a named predicate function (no
+     lambdas); `/tests` adds them to `solution/` and the test shows each holds on the examples and that a
+     violating call raises `deal.PreContractError` / `deal.PostContractError`. Skip it when no invariant is
+     crisp; `lib/` helpers (`bfs`, `dijkstra`, `find_cycle`, `merge_intervals`) already carry theirs.
 3. Coverage target: every line of the solution package except `explore.py` (aoc-test fails below 90%). Point out
    which cases cover which branch when a branch is only hit by one case.
 4. Reply with one line: number of cases per kind.

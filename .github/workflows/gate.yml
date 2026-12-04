@@ -43,9 +43,17 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: read
     steps:
-      - name: merge the nightly day PR now that the gate is green
-        run: gh pr merge --merge --delete-branch "$PR_URL"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: merge when the AI review already passed for this commit with REVIEW CLEAN
+        run: .github/scripts/merge-day.sh review.yml review
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

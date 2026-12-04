@@ -1,23 +1,29 @@
-"""The publish guard: per-line secret rules and forbidden paths, fed through a fake git index."""
+"""The publish guard: per-line secret rules and forbidden paths, fed through a fake git index.
+
+This file is one of settings().guard.fixture_paths, so its secret-shaped literals are written out plainly.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
 
+from config.settings import settings
 from tools.publishing import guard
 
 pytestmark = pytest.mark.penetration
 
 NOTES = "notes.md"
-DASHES = "-" * 5
 PLANTED_VALUE = "planted-known-value"
 FORBIDDEN_INPUT = "days/day01/input/input.txt"
-HEX_PAIRS = 20
-SUFFIX_LENGTH = 16
-HEX_LIKE = "ab" * HEX_PAIRS
-LONG_SUFFIX = "k" * SUFFIX_LENGTH
+HEX_LIKE = "abababababababababababababababababababab"
+PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----"
+CREDENTIAL = "api_key=kkkkkkkkkkkkkkkk"
+HOME_PATH = "/Users/someone/notes.md"
+MAIL_ADDRESS = "someone@mail.test"
+THIS_FIXTURE = "tests/tools/test_guard.py"
 ENV_FILE = ".env"
 ENV_EXAMPLE = ".env.example"
 
@@ -38,6 +44,22 @@ class FakeGit:
         return ""
 
 
+def scan_staged(monkeypatch: pytest.MonkeyPatch, staged: dict[str, str], secrets: list[str]) -> list[str]:
+    """The guard's findings, as text, for these staged files and this machine's known secret values."""
+    monkeypatch.setattr(guard, "_git", FakeGit(staged))
+    monkeypatch.setattr(guard, "known_secrets", lambda: secrets)
+    return [str(finding) for finding in guard.scan()[0]]
+
+
+@pytest.fixture
+def forbidden_input_as_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Settings that (wrongly) list a puzzle input among the guard's fixtures."""
+    monkeypatch.setenv("AOC_GUARD__FIXTURE_PATHS", f'["{FORBIDDEN_INPUT}"]')
+    settings.cache_clear()
+    yield
+    settings.cache_clear()
+
+
 class TestGuard:
     """The publish guard's per-line rules, fed through a fake git index."""
 
@@ -48,11 +70,11 @@ class TestGuard:
             (NOTES, HEX_LIKE, ["hex token"]),
             ("uv.lock", HEX_LIKE, []),
             (".github/workflows/gate.yml", f"uses: owner/action@{HEX_LIKE}", []),
-            (".github/workflows/gate.yml", "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
-            (NOTES, "".join((DASHES, "BEGIN OPENSSH PRIVATE KEY", DASHES)), ["private key"]),
-            (NOTES, "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
-            (NOTES, "/".join(("", "Users", "someone", NOTES)), ["home path"]),
-            (NOTES, "@".join(("someone", "mail.test")), ["e-mail address"]),
+            (".github/workflows/gate.yml", CREDENTIAL, ["credential assignment"]),
+            (NOTES, PRIVATE_KEY, ["private key"]),
+            (NOTES, CREDENTIAL, ["credential assignment"]),
+            (NOTES, HOME_PATH, ["home path"]),
+            (NOTES, MAIL_ADDRESS, ["e-mail address"]),
             (NOTES, "bot@users.noreply.github.com, someone@example.com", []),
             (NOTES, f"value {PLANTED_VALUE} here", ["known secret value"]),
         ],
@@ -73,7 +95,7 @@ class TestGuard:
             (".env.local", True),
             ("config/smtp.env", True),
             (ENV_EXAMPLE, False),
-            ("config/sections/runtime.py", False),
+            ("config/sections/solving.py", False),
         ],
     )
     def test_env_files(self, path: str, *, forbidden: bool) -> None:
@@ -83,16 +105,34 @@ class TestGuard:
     def test_env_example_is_committable_but_scanned(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """.env.example passes the path check yet a real secret value inside it is still caught."""
         example = "# AOC_AOC__YEAR=2026\n"
-        monkeypatch.setattr(guard, "_git", FakeGit({ENV_EXAMPLE: example, ENV_FILE: example}))
-        monkeypatch.setattr(guard, "known_secrets", list)
-        assert [str(finding) for finding in guard.scan()[0]] == [f"{ENV_FILE}:0 forbidden file"]
-        monkeypatch.setattr(guard, "_git", FakeGit({ENV_EXAMPLE: f"{example}AOC_AOC__SESSION={PLANTED_VALUE}\n"}))
-        monkeypatch.setattr(guard, "known_secrets", lambda: [PLANTED_VALUE])
-        assert [str(finding) for finding in guard.scan()[0]] == [f"{ENV_EXAMPLE}:2 known secret value"]
+        staged = {ENV_EXAMPLE: example, ENV_FILE: example}
+        assert scan_staged(monkeypatch, staged, []) == [f"{ENV_FILE} forbidden file"]
+        with_secret = {ENV_EXAMPLE: f"{example}AOC_AOC__SESSION={PLANTED_VALUE}\n"}
+        assert scan_staged(monkeypatch, with_secret, [PLANTED_VALUE]) == [f"{ENV_EXAMPLE}:2 known secret value"]
 
     def test_forbidden_file(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Puzzle inputs are blocked by path, whatever they contain."""
-        monkeypatch.setattr(guard, "_git", FakeGit({FORBIDDEN_INPUT: "1\n2\n"}))
-        monkeypatch.setattr(guard, "known_secrets", list)
-        findings, _ = guard.scan()
-        assert [str(finding) for finding in findings] == [f"{FORBIDDEN_INPUT}:0 forbidden file"]
+        assert scan_staged(monkeypatch, {FORBIDDEN_INPUT: "1\n2\n"}, []) == [f"{FORBIDDEN_INPUT} forbidden file"]
+
+
+class TestFixturePaths:
+    """settings().guard.fixture_paths spare the guard's own tests the shape rules, and nothing more."""
+
+    @pytest.mark.parametrize("line", [HEX_LIKE, PRIVATE_KEY, CREDENTIAL, HOME_PATH, MAIL_ADDRESS])
+    def test_only_listed_files_are_spared(self, monkeypatch: pytest.MonkeyPatch, line: str) -> None:
+        """Secret-shaped text passes in a listed fixture; the same text in any other test file is blocked."""
+        copy = "tests/tools/test_guard_copy.py"
+        findings = scan_staged(monkeypatch, {THIS_FIXTURE: f"{line}\n", copy: f"{line}\n"}, [])
+        assert findings
+        assert all(finding.startswith(f"{copy}:1 ") for finding in findings)
+
+    def test_real_secrets_are_still_blocked(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A real secret value of this machine is caught even inside a fixture."""
+        findings = scan_staged(monkeypatch, {THIS_FIXTURE: f"value {PLANTED_VALUE}\n"}, [PLANTED_VALUE])
+        assert findings == [f"{THIS_FIXTURE}:1 known secret value"]
+
+    @pytest.mark.usefixtures("forbidden_input_as_fixture")
+    def test_path_rules_still_apply(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Listing a forbidden path as a fixture does not make it committable."""
+        findings = scan_staged(monkeypatch, {FORBIDDEN_INPUT: f"{HEX_LIKE}\n"}, [])
+        assert findings == [f"{FORBIDDEN_INPUT} forbidden file"]

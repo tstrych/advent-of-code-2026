@@ -15,32 +15,44 @@ path = "days"
 depends_on = ["lib"]
 
 [[modules]]
-path = "tools.common"
+path = "tools.day_files"
 depends_on = ["config"]
 
 [[modules]]
+path = "tools.answers"
+depends_on = ["tools.day_files"]
+
+[[modules]]
 path = "tools.aoc"
-depends_on = ["config", "tools.runtime", "tools.common"]
+depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["config", "tools.kinds", "tools.runtime", "tools.common", "tools.runner"]
+depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.lint"
-depends_on = ["config", "tools.runtime"]
+depends_on = ["config", "tools.runtime", "tools.process"]
 
 [[modules]]
 path = "tools.ops"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc"]
+depends_on = ["config", "tools.runtime", "tools.day_files", "tools.aoc", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.publishing"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc", "tools.ops"]
+depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.aoc", "tools.ops", "tools.process"]
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["config", "tools.kinds", "tools.runtime", "tools.common", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]
+depends_on = ["config", "tools.clock", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process", "tools.answers"]
+
+[[modules]]
+path = "tools.clock"
+depends_on = ["config"]
+
+[[modules]]
+path = "tools.process"
+depends_on = ["config"]
 
 [[modules]]
 path = "tools.runtime"
@@ -48,8 +60,8 @@ depends_on = []
 
 [[modules]]
 path = "tools.runner"
-depends_on = ["config", "tools.runtime"]
+depends_on = ["config", "tools.runtime", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.kinds"
-depends_on = ["config", "tools.common"]
+depends_on = ["config", "tools.day_files"]

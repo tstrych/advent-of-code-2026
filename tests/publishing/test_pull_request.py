@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import datetime as dt
-
 import pytest
+from whenever import Instant, seconds
 
 from config.settings import settings
 from tools.publishing.pull_request import branch_name
@@ -12,9 +11,9 @@ from tools.publishing.pull_request import branch_name
 pytestmark = pytest.mark.unit
 
 DAY = 3
-PUBLISHED_AT = dt.datetime.fromisoformat("2026-12-05T05:30:12+00:00")
+PUBLISHED_AT = Instant.parse_iso("2026-12-05T05:30:12Z")
 EXPECTED_SUFFIX = "03-20261205-053012"
-ONE_SECOND = dt.timedelta(seconds=1)
+ONE_SECOND = seconds(1)
 
 
 def test_branch_names_carry_day_and_moment() -> None:

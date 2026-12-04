@@ -12,11 +12,20 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 
 from config.settings import project_root, settings
-from tools.aoc import api
-from tools.common import day_dir, input_dir, output_dir, solution_dir
+from tools.answers import Part
+from tools.aoc import api, cookie
+from tools.day_files import (
+    day_dir,
+    day_tests_dir,
+    input_dir,
+    input_files,
+    output_dir,
+    output_files,
+    solution_dir,
+    solution_files,
+)
 
 
 def _from_template(name: str, day: int) -> str:
@@ -26,15 +35,11 @@ def _from_template(name: str, day: int) -> str:
 
 def _write_answers_skeleton(day: int) -> None:
     """answers.json with a JSON null (no expectation yet) for each part of each answer file."""
-    skeleton = {name: {"p1": None, "p2": None} for name in settings().paths.answer_files}
+    no_answers = dict.fromkeys(part.key for part in Part)
+    skeleton = dict.fromkeys(settings().paths.answer_files, no_answers)
     serialized = json.dumps(skeleton, indent=2)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    (output_dir(day) / settings().paths.answers_file).write_text(f"{serialized}\n")
-
-
-def day_tests_dir(day: int) -> Path:
-    """days/dayNN/tests/: the day's pytest suite, one module per test kind."""
-    return day_dir(day) / settings().paths.day_tests
+    output_files(day).answers.write_text(f"{serialized}\n")
 
 
 def create_files(day: int) -> list[str]:
@@ -42,20 +47,20 @@ def create_files(day: int) -> list[str]:
     for folder in (input_dir(day), solution_dir(day), output_dir(day), day_tests_dir(day)):
         folder.mkdir(parents=True, exist_ok=True)
     planned = {
-        day_dir(day) / "__init__.py": "",
-        solution_dir(day) / "__init__.py": "",
-        solution_dir(day) / "solve.py": _from_template("solve.py", day),
+        day_dir(day) / "__init__.py": f'"""Day {day:02d}: input, solution, output and tests."""\n',
+        solution_dir(day) / "__init__.py": f'"""Day {day:02d} solution: parse, part1, part2."""\n',
+        solution_files(day).solve: _from_template(settings().paths.solve_file, day),
         day_tests_dir(day) / "__init__.py": f'"""Day {day:02d} tests: one module per test kind."""\n',
-        output_dir(day) / "PLAN.md": _from_template("PLAN.md", day),
+        output_files(day).plan: _from_template(settings().paths.plan_file, day),
         input_dir(day) / "example1.txt": "",
     }
     missing = [path for path in planned if not path.exists()]
     created = [str(path.relative_to(day_dir(day))) for path in missing]
     for path in missing:
         path.write_text(planned[path])
-    if not (output_dir(day) / settings().paths.answers_file).exists():
+    if not output_files(day).answers.exists():
         _write_answers_skeleton(day)
-        created.append(f"output/{settings().paths.answers_file}")
+        created.append(str(output_files(day).answers.relative_to(day_dir(day))))
     return created
 
 
@@ -64,12 +69,14 @@ def scaffold(day: int) -> None:
     created = create_files(day)
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
-    if not api.find_session():
-        print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
+    try:
+        cookie.find_session()
+    except cookie.NoSessionError:
+        print(f"no AoC session configured: save the input to {input_files(day).real_input} yourself")
         return
-    api.cmd_input(day)
-    if not (input_dir(day) / "puzzle.md").exists():
-        api.cmd_puzzle(day)
+    api.fetch_input(day)
+    if not input_files(day).puzzle.exists():
+        api.fetch_puzzle(day)
 
 
 def main() -> None:

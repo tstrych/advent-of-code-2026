@@ -7,7 +7,7 @@ logs/usage.jsonl so the email can show the season total as well.
 
 from __future__ import annotations
 
-import datetime as dt
+import functools
 import json
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -15,7 +15,10 @@ from itertools import starmap
 from pathlib import Path
 from typing import NamedTuple
 
+from whenever import Instant
+
 from config.settings import project_root, settings
+from tools.clock import iso_seconds
 
 type Usage = dict[str, ModelUsage]
 
@@ -45,6 +48,12 @@ def usage_log() -> Path:
     return project_root() / settings().paths.logs / settings().paths.usage_log
 
 
+def _amount(raw: dict[str, object], key: str) -> float:
+    """The number under `key`, 0 when it is missing or not a number."""
+    number = raw.get(key)
+    return float(number) if isinstance(number, int | float) else 0
+
+
 @dataclass(frozen=True)
 class ModelUsage:
     """Tokens one model used and their API list-price cost."""
@@ -61,25 +70,24 @@ class ModelUsage:
         if not isinstance(raw, dict):
             return cls()
         return cls(
-            input_tokens=int(cls.amount(raw, keys.input_tokens)),
-            output_tokens=int(cls.amount(raw, keys.output_tokens)),
-            cache_write_tokens=int(cls.amount(raw, keys.cache_write_tokens)),
-            cache_read_tokens=int(cls.amount(raw, keys.cache_read_tokens)),
-            cost_usd=cls.amount(raw, keys.cost_usd),
+            input_tokens=int(_amount(raw, keys.input_tokens)),
+            output_tokens=int(_amount(raw, keys.output_tokens)),
+            cache_write_tokens=int(_amount(raw, keys.cache_write_tokens)),
+            cache_read_tokens=int(_amount(raw, keys.cache_read_tokens)),
+            cost_usd=_amount(raw, keys.cost_usd),
         )
 
     @classmethod
-    def amount(cls, raw: dict[str, object], key: str) -> float:
-        """The number under `key`, 0 when it is missing or not a number."""
-        number = raw.get(key)
-        return float(number) if isinstance(number, int | float) else 0
+    def per_model(cls, models: dict[str, object], keys: UsageKeys) -> Usage:
+        """Build a Usage from {model: JSON entry}, the entries' field names given by `keys`."""
+        return {str(model): cls.from_json(raw, keys) for model, raw in models.items()}
 
     @property
     def total_tokens(self) -> int:
         """All tokens, cached or not."""
         return self.input_tokens + self.output_tokens + self.cache_write_tokens + self.cache_read_tokens
 
-    def plus(self, other: ModelUsage) -> ModelUsage:
+    def __add__(self, other: ModelUsage) -> ModelUsage:
         """Sum of two usages of the same model."""
         return ModelUsage(
             input_tokens=self.input_tokens + other.input_tokens,
@@ -95,37 +103,25 @@ def from_cli_output(output: dict[str, object]) -> Usage:
     per_model = output.get("modelUsage")
     if not isinstance(per_model, dict):
         return {}
-    keys = UsageKeys.cli()
-    return {str(model): ModelUsage.from_json(entry, keys) for model, entry in per_model.items()}
+    return ModelUsage.per_model(per_model, UsageKeys.cli())
 
 
 def merge(first: Usage, second: Usage) -> Usage:
     """Per-model sum of two usages."""
     merged = dict(first)
     for model, extra in second.items():
-        merged[model] = merged.get(model, ModelUsage()).plus(extra)
+        merged[model] = merged.get(model, ModelUsage()) + extra
     return merged
 
 
-def combine(usages: Iterable[Usage]) -> Usage:
+def merge_all(usages: Iterable[Usage]) -> Usage:
     """Per-model sum of any number of usages."""
-    combined: Usage = {}
-    for one_usage in usages:
-        combined = merge(combined, one_usage)
-    return combined
-
-
-def _from_log_models(models: dict[str, object]) -> Usage:
-    keys = UsageKeys.log()
-    return {model: ModelUsage.from_json(raw, keys) for model, raw in models.items()}
+    return functools.reduce(merge, usages, {})
 
 
 def total(usage: Usage) -> ModelUsage:
     """All models summed."""
-    summed = ModelUsage()
-    for model_usage in usage.values():
-        summed = summed.plus(model_usage)
-    return summed
+    return sum(usage.values(), ModelUsage())
 
 
 def record(day: int, usage: Usage) -> None:
@@ -134,7 +130,7 @@ def record(day: int, usage: Usage) -> None:
     log_path.parent.mkdir(exist_ok=True)
     entry = {
         "day": day,
-        "at": dt.datetime.now().isoformat(timespec="seconds"),
+        "at": iso_seconds(Instant.now()),
         "models": {model: asdict(model_usage) for model, model_usage in usage.items()},
     }
     with log_path.open("a") as log_file:
@@ -146,16 +142,12 @@ def season() -> tuple[Usage, int]:
     log_path = usage_log()
     if not log_path.exists():
         return {}, 0
-    summed: Usage = {}
-    days: set[int] = set()
-    for line in log_path.read_text().splitlines():
-        entry = json.loads(line)
-        days.add(int(entry["day"]))
-        summed = merge(summed, _from_log_models(entry.get("models", {})))
-    return summed, len(days)
+    entries = [json.loads(line) for line in log_path.read_text().splitlines()]
+    per_entry = (ModelUsage.per_model(entry.get("models", {}), UsageKeys.log()) for entry in entries)
+    return merge_all(per_entry), len({int(entry["day"]) for entry in entries})
 
 
-def describe(model: str, model_usage: ModelUsage) -> str:
+def model_usage_line(model: str, model_usage: ModelUsage) -> str:
     """One email line: token breakdown and list-price cost for a model."""
     width = settings().pipeline.usage_model_column_width
     return (
@@ -171,7 +163,7 @@ def report_lines(usage: Usage) -> list[str]:
     season_usage, season_days = season()
     season_total = total(season_usage)
     lines = ["Token usage at API list price (what it would cost without a subscription):"]
-    lines.extend(starmap(describe, sorted(usage.items())))
+    lines.extend(starmap(model_usage_line, sorted(usage.items())))
     lines.append(f"  day total: {day_total.total_tokens:,} tokens · ${day_total.cost_usd:.2f}")
     season_label = f"season so far ({season_days} day(s))"
     lines.append(f"  {season_label}: {season_total.total_tokens:,} tokens · ${season_total.cost_usd:.2f}")

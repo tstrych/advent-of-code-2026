@@ -1,4 +1,4 @@
-"""Shared plumbing for tools/: day folders, answers.json.
+"""answers.json: the expected answers of a day, per input file and part.
 
 answers.json maps each input file to its expected answers per part:
 {"example1.txt": {"p1": ..., "p2": ...}, "input.txt": {...}}. A JSON null means "no expected answer" and is
@@ -8,48 +8,48 @@ dropped on load, so Python code only ever sees int or str answers.
 from __future__ import annotations
 
 import json
+from enum import IntEnum
 from pathlib import Path
 from typing import TypeIs
 
-from config.settings import project_root, settings
+from tools.day_files import output_dir, output_files
 
 type Answer = str | int
 type PartAnswers = dict[str, Answer]
 type Answers = dict[str, PartAnswers]
 
 
+class PartKeyError(ValueError):
+    """Text that names no puzzle part: neither `1`/`2` nor the answers.json keys `p1`/`p2`."""
+
+
+class Part(IntEnum):
+    """A puzzle part; answers.json keys it as `p1` / `p2`, the CLIs and attempts.json as 1 / 2."""
+
+    ONE = 1
+    TWO = 2
+
+    @property
+    def key(self) -> str:
+        """The answers.json key: p1 or p2."""
+        return f"p{self.value}"
+
+    @classmethod
+    def from_text(cls, text: str) -> Part:
+        """`1`, `2`, `p1` or `p2`; PartKeyError naming the text otherwise."""
+        number = text.removeprefix("p")
+        if not number.isdecimal() or int(number) not in cls:
+            raise PartKeyError(f"part {text!r}: expected one of 1, 2, p1, p2")
+        return cls(int(number))
+
+
 class AnswersFormatError(ValueError):
     """answers.json does not have the shape {file: {part: answer}}."""
 
 
-def day_dir(day: int | str) -> Path:
-    """Folder of one day, e.g. days/day05 (holds input/, solution/, output/)."""
-    return project_root() / settings().paths.days / f"day{int(day):02d}"
-
-
-def input_dir(day: int | str) -> Path:
-    """Private puzzle material: puzzle.md, input.txt, example*.txt (git-ignored)."""
-    return day_dir(day) / "input"
-
-
-def solution_dir(day: int | str) -> Path:
-    """The day's Python package: solve.py (parse/part1/part2) plus any helper modules."""
-    return day_dir(day) / "solution"
-
-
-def output_dir(day: int | str) -> Path:
-    """What the agents and tools produced: PLAN.md, AGENT_LOG.md, answers, attempts, emails/."""
-    return day_dir(day) / "output"
-
-
-def solution_module(day: int | str, name: str = "solve") -> str:
-    """Import path of a module in the day's solution package."""
-    return f"days.day{int(day):02d}.solution.{name}"
-
-
-def load_answers(day: int | str) -> Answers:
+def load_answers(day: int) -> Answers:
     """Expected answers per file and part (empty when the day has none yet); checks the JSON shape."""
-    answers_path = output_dir(day) / settings().paths.answers_file
+    answers_path = output_files(day).answers
     if not answers_path.exists():
         return {}
     raw = json.loads(answers_path.read_text())
@@ -76,8 +76,8 @@ def _typed_parts(answers_path: Path, filename: str, parts: dict[str, object]) ->
     return typed_parts
 
 
-def save_answers(day: int | str, answers: Answers) -> None:
+def save_answers(day: int, answers: Answers) -> None:
     """Write answers.json (pretty, trailing newline)."""
     serialized = json.dumps(answers, indent=2)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    (output_dir(day) / settings().paths.answers_file).write_text(f"{serialized}\n")
+    output_files(day).answers.write_text(f"{serialized}\n")

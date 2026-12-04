@@ -2,24 +2,31 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
+import time_machine
 from hypothesis import given
 from hypothesis import strategies as st
+from whenever import Instant
 
+from tools.answers import Part
 from tools.aoc import attempts
+from tools.clock import TimestampError
+from tools.day_files import OutputFiles
 from tools.pipeline import usage
 
 LOG_DAY = 3
 OPUS = "claude-opus"
 SONNET = "claude-sonnet"
-TOO_HIGH = "too high"
-TOO_LOW = "too low"
 UPPER = "100"
 LOWER = "40"
 ACCEPTED = "7"
 MAX_TOKENS = 10**6
+ANSWERED_AT = Instant.parse_iso("2026-12-01T06:00:00Z")
+LEGACY_AT = "2026-12-04 00:29:17"
 
 opus_run = usage.ModelUsage(input_tokens=10, output_tokens=5, cache_write_tokens=3, cache_read_tokens=2, cost_usd=0.5)
 sonnet_run = usage.ModelUsage(input_tokens=7, output_tokens=1, cost_usd=0.5)
@@ -35,14 +42,24 @@ model_usages = st.builds(
 usages = st.dictionaries(st.sampled_from((OPUS, SONNET)), model_usages)
 
 
+def output_files_in(folder: Path) -> OutputFiles:
+    """A day's output files, all directly inside `folder`."""
+    return OutputFiles(*(folder / field.name for field in fields(OutputFiles)))
+
+
+def stored_row(at: str) -> attempts.AttemptRow:
+    """An attempts.json row for part 1 as a file on disk holds it, answered `at`."""
+    return {"part": 1, "answer": UPPER, "result": attempts.Verdict.TOO_HIGH, "at": at}
+
+
 @pytest.fixture(name="attempt_log")
 def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> attempts.AttemptLog:
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
-    monkeypatch.setattr(attempts, "output_dir", lambda _day: tmp_path)
+    monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(tmp_path))
     writer = attempts.AttemptLog(LOG_DAY)
-    writer.record(1, UPPER, TOO_HIGH)
-    writer.record(1, LOWER, TOO_LOW)
-    writer.record(2, ACCEPTED, "right")
+    writer.record(Part.ONE, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
+    writer.record(Part.ONE, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))
+    writer.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
     return attempts.AttemptLog(LOG_DAY)
 
 
@@ -53,19 +70,19 @@ class TestAttempt:
     @pytest.mark.parametrize(
         ("verdict", "previous", "guess", "impossible"),
         [
-            (TOO_HIGH, UPPER, UPPER, True),
-            (TOO_HIGH, UPPER, "101", True),
-            (TOO_HIGH, UPPER, "99", False),
-            (TOO_LOW, UPPER, UPPER, True),
-            (TOO_LOW, UPPER, "101", False),
-            (TOO_HIGH, "-5", "-3", True),
-            ("wrong", UPPER, "5", False),
-            (TOO_HIGH, UPPER, "abc", False),
+            (attempts.Verdict.TOO_HIGH, UPPER, UPPER, True),
+            (attempts.Verdict.TOO_HIGH, UPPER, "101", True),
+            (attempts.Verdict.TOO_HIGH, UPPER, "99", False),
+            (attempts.Verdict.TOO_LOW, UPPER, UPPER, True),
+            (attempts.Verdict.TOO_LOW, UPPER, "101", False),
+            (attempts.Verdict.TOO_HIGH, "-5", "-3", True),
+            (attempts.Verdict.WRONG, UPPER, "5", False),
+            (attempts.Verdict.TOO_HIGH, UPPER, "abc", False),
         ],
     )
     def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:
         """Only numeric guesses on the wrong side of a too high/low bound are ruled out."""
-        earlier = attempts.Attempt(part=1, answer=previous, verdict=verdict, at="2026-12-01 06:00:00")
+        earlier = attempts.Attempt(part=Part.ONE, answer=previous, verdict=verdict, at=ANSWERED_AT)
         assert earlier.rules_out(guess) is impossible
 
 
@@ -76,33 +93,54 @@ class TestAttemptLog:
     @pytest.mark.parametrize(
         ("part", "guess", "refusal_start"),
         [
-            (1, UPPER, "rejected: already tried 100"),
-            (1, "150", "rejected: 150 impossible, 100 was too high"),
-            (1, "30", "rejected: 30 impossible, 40 was too low"),
-            (2, ACCEPTED, "rejected: already tried 7"),
+            (Part.ONE, UPPER, "already tried 100"),
+            (Part.ONE, "150", "150 impossible, 100 was too high"),
+            (Part.ONE, "30", "30 impossible, 40 was too low"),
+            (Part.TWO, ACCEPTED, "already tried 7"),
         ],
     )
     def test_refuses_doomed_guesses(
         self,
         attempt_log: attempts.AttemptLog,
-        part: int,
+        part: Part,
         guess: str,
         refusal_start: str,
     ) -> None:
         """Repeated and out-of-bounds guesses come back with the reason."""
         refusal = attempt_log.refusal(part, guess)
-        assert refusal.startswith(refusal_start)
+        assert isinstance(refusal, attempts.Refused)
+        assert refusal.reason.startswith(refusal_start)
+        assert str(refusal.outcome()).startswith(f"rejected: {refusal_start}")
 
-    @pytest.mark.parametrize(("part", "guess"), [(1, "70"), (2, "8")])
-    def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
+    @pytest.mark.parametrize(("part", "guess"), [(Part.ONE, "70"), (Part.TWO, "8")])
+    def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: Part, guess: str) -> None:
         """A new guess inside the bounds may be sent."""
-        assert not attempt_log.refusal(part, guess)
+        assert attempt_log.refusal(part, guess) == attempts.Allowed()
+
+    def test_records_the_frozen_moment_in_iso_utc(self, attempt_log: attempts.AttemptLog) -> None:
+        """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
+        with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
+            attempt_log.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
+        assert attempt_log.attempts[-1].to_row()["at"] == "2026-12-01T06:00:00Z"
+
+    def test_legacy_rows_still_load(self, attempt_log: attempts.AttemptLog) -> None:
+        """Rows written before whenever (local `YYYY-MM-DD HH:MM:SS`) load and re-save as ISO UTC."""
+        attempt_log.path.write_text(json.dumps([stored_row(LEGACY_AT)]))
+        reloaded = attempts.AttemptLog(LOG_DAY)
+        assert [attempt.answer for attempt in reloaded.attempts] == [UPPER]
+        assert str(reloaded.attempts[0].to_row()["at"]).endswith("Z")
+
+    def test_garbled_row_fails_loudly(self, attempt_log: attempts.AttemptLog) -> None:
+        """A row whose `at` names no moment raises TimestampError with the value."""
+        attempt_log.path.write_text(json.dumps([stored_row("sometime")]))
+        with pytest.raises(TimestampError, match="sometime"):
+            attempts.AttemptLog(LOG_DAY)
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
-        assert attempt_log.offline_verdict(2, ACCEPTED) == "right"
-        assert attempt_log.offline_verdict(2, "8").startswith("wrong")
-        assert attempt_log.offline_verdict(1, "70").startswith("rejected: no accepted answer")
+        assert attempt_log.offline_verdict(Part.TWO, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
+        assert str(attempt_log.offline_verdict(Part.TWO, "8")) == "wrong (differs from the answer AoC accepted)"
+        assert str(attempt_log.offline_verdict(Part.ONE, "70")).startswith("rejected: no accepted answer")
 
 
 @pytest.mark.unit
@@ -129,20 +167,20 @@ class TestUsage:
         """Shared models add up, the others are kept, the inputs are untouched."""
         first = {OPUS: opus_run}
         merged = usage.merge(first, {OPUS: opus_run, SONNET: sonnet_run})
-        assert merged == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
+        assert merged == {OPUS: opus_run + opus_run, SONNET: sonnet_run}
         assert first == {OPUS: opus_run}
 
     def test_combine_and_total(self) -> None:
         """Any number of runs combine per model; total sums every model."""
-        combined = usage.combine([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
-        assert combined == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
-        assert usage.total(combined) == opus_run.plus(opus_run).plus(sonnet_run)
-        assert not usage.combine([])
+        combined = usage.merge_all([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
+        assert combined == {OPUS: opus_run + opus_run, SONNET: sonnet_run}
+        assert usage.total(combined) == opus_run + opus_run + sonnet_run
+        assert not usage.merge_all([])
         assert usage.total({}) == usage.ModelUsage()
 
     def test_empty_cost_is_a_float(self) -> None:
         """An empty usage (and a sum of two) is a valid float under PEP 484, where int is accepted."""
-        assert usage.ModelUsage().plus(usage.ModelUsage()).cost_usd == 0
+        assert (usage.ModelUsage() + usage.ModelUsage()).cost_usd == 0
 
 
 @pytest.mark.property
@@ -153,4 +191,4 @@ class TestUsageProperties:
     def test_combining_keeps_every_token(self, runs: list[usage.Usage]) -> None:
         """No token is lost or double-counted by combining."""
         expected = sum(usage.total(run).total_tokens for run in runs)
-        assert usage.total(usage.combine(runs)).total_tokens == expected
+        assert usage.total(usage.merge_all(runs)).total_tokens == expected

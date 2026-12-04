@@ -1,4 +1,4 @@
-"""Unit and property tests for the search helpers in lib/: bfs, dijkstra (sequences live in test_lib_sequences)."""
+"""Unit and property tests for the search helpers in lib/: bfs, dijkstra (sequences live in test_sequences.py)."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ class Maze:
 
     def open_neighbours(self, point: grid.Point) -> list[grid.Point]:
         """In-bounds, non-wall orthogonal neighbours."""
-        return [near for near in grid.nbrs4(point) if self.cells.get(near, "#") != "#"]
+        return [near for near in grid.neighbors4(point) if self.cells.get(near, "#") != "#"]
 
 
 def line_steps(node: int) -> list[int]:

@@ -7,9 +7,8 @@ package with too many modules hides its structure. The limits live in settings()
 
 from __future__ import annotations
 
-import subprocess
-
 from config.settings import project_root, settings
+from tools.process import run_in_root
 from tools.runtime import python_executable
 
 
@@ -25,8 +24,7 @@ def file_length_issues(paths: list[str]) -> list[str]:
         "--score=n",
         *paths,
     ]
-    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
-    return [line for line in completed.stdout.splitlines() if "C0302" in line]
+    return [line for line in run_in_root(command).stdout.splitlines() if "C0302" in line]
 
 
 def _module_count(package: str) -> int:

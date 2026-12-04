@@ -1,4 +1,4 @@
-"""Where things live, the AoC event, and the limits every solution run is held to."""
+"""Solving a day: where things live, the AoC event, its clock, and the limits every solution run is held to."""
 
 from __future__ import annotations
 
@@ -19,13 +19,22 @@ class PathSettings(Section):
     days: str = "days"
     logs: str = "logs"
     templates: str = "tools/template"
-    answers_file: str = "answers.json"
-    emails_dir: str = "emails"
+    input_folder: str = "input"
+    solution_folder: str = "solution"
+    output_folder: str = "output"
+    puzzle_file: str = "puzzle.md"
     input_file: str = "input.txt"
+    solve_file: str = "solve.py"
+    explore_file: str = "explore.py"
+    answers_file: str = "answers.json"
+    attempts_file: str = "attempts.json"
+    plan_file: str = "PLAN.md"
+    agent_log_file: str = "AGENT_LOG.md"
+    emails_dir: str = "emails"
     answer_files: tuple[str, ...] = ("example1.txt", "input.txt")
     auto_log: str = "auto.log"
     usage_log: str = "usage.jsonl"
-    hook_state: str = ".claude/state.json"
+    hook_state: str = ".claude/hook-state.json"
     tests_summary: str = "tests.json"
     day_tests: str = "tests"
 
@@ -76,6 +85,8 @@ class VerifySettings(Section):
     scale_acceleration_min_slope: PositiveFloat = 1.5
     scale_acceleration_ratio: PositiveFloat = 1.5
     scale_min_fit_points: PositiveInt = 2
+    scale_too_fast_note: str = " | too fast to fit — use bigger sizes"
+    scale_accelerating_note: str = " ACCELERATING (exponential/state blow-up?)"
 
 
 class ParallelSettings(Section):
@@ -83,3 +94,11 @@ class ParallelSettings(Section):
 
     workers_when_cpu_count_unknown: PositiveInt = 4
     chunks_per_worker: PositiveInt = 4
+
+
+class ClockSettings(Section):
+    """How tools/clock.py writes and reads moments (whenever patterns, always UTC when written)."""
+
+    log_pattern: str = "YYYY-MM-DD HH:mm:ssXXX"
+    file_pattern: str = "YYYYMMDD-HHmmss"
+    legacy_attempt_pattern: str = "YYYY-MM-DD HH:mm:ss"
