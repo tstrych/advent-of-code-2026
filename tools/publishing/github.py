@@ -20,11 +20,11 @@ from whenever import Instant
 
 from config.settings import project_root, settings
 from tools.clock import file_stamp
+from tools.commands import check_command, quality_command
 from tools.day_files import day_dir, output_files
 from tools.process import Completed, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
-from tools.runtime import python_executable
 
 
 def _git(*arguments: str) -> Completed:
@@ -42,9 +42,9 @@ def _relative(path_text: object) -> str:
 
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
-    check = _first_line(run_in_root([python_executable(), "-m", "tools.verify.check", str(day)]))
+    check = _first_line(run_in_root(check_command([day])))
     solution_folder = _relative(day_dir(day) / "solution")
-    lint = _first_line(run_in_root([python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder]))
+    lint = _first_line(run_in_root(quality_command([solution_folder], "--no-fix")))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 

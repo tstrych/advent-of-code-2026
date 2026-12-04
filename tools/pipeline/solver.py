@@ -17,13 +17,13 @@ from config.settings import prompt, settings
 from tools.answers import Part
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
+from tools.commands import check_command
 from tools.pipeline import ledger
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.process import Completed, run_in_root
 from tools.runner import Answered, RunOutcome, run_part
-from tools.runtime import python_executable
 
 
 def package_request(text: str, pipeline: PipelineSettings) -> str:
@@ -149,7 +149,7 @@ class PartSolver:
 
     def _verify(self) -> tuple[Completed, RunOutcome]:
         """`aoc-check` (tools.verify.check) for the day plus the real-input run, whose runtime goes to the ledger."""
-        check = run_in_root([python_executable(), "-m", "tools.verify.check", str(self.day)])
+        check = run_in_root(check_command([self.day]))
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
         if isinstance(real_run, Answered):
             self._ledger.runtime = ledger.Seconds(real_run.seconds)
