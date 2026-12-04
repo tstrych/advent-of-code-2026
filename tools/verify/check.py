@@ -58,7 +58,7 @@ class DayReport:
     entries: list[str] = field(default_factory=list)
     passed: bool = True
 
-    def add(self, entry: str, failed: bool = False) -> None:
+    def add(self, entry: str, *, failed: bool = False) -> None:
         """Record an entry ("" = nothing worth printing); a failure flips the day to FAIL."""
         if entry:
             self.entries.append(entry)
@@ -121,7 +121,8 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
         key = f"p{part}"
         if key in expected or file_run.is_input:
             outcome = run_part(day, part, filename, file_run.limit)
-            report.add(*_part_entry(file_run, key, outcome, expected, options))
+            entry, failed = _part_entry(file_run, key, outcome, expected, options)
+            report.add(entry, failed=failed)
 
 
 def _check_diff(day: int, report: DayReport) -> None:
