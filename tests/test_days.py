@@ -10,7 +10,8 @@ import pytest
 
 from config.settings import project_root, settings
 from tools.answers import Answer, Part, load_answers
-from tools.day_files import day_dir, input_dir, solution_module
+from tools.day_files import day_dir, input_dir
+from tools.runner import solution_module
 
 
 class AnswerCase(NamedTuple):

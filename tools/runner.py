@@ -12,6 +12,11 @@ from tools.process import Expired, run_in_root_within
 from tools.runtime import python_executable
 
 
+def solution_module(day: int, name: str = "solve") -> str:
+    """Import path of a module in the day's solution package."""
+    return f"days.day{day:02d}.solution.{name}"
+
+
 @dataclass(frozen=True)
 class Answered:
     """The part returned an answer after `seconds`, with the runner's remarks (diff mode only, so usually none)."""

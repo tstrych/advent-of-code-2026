@@ -15,9 +15,9 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tools.answers import Answer, Part, PartAnswers, load_answers
-from tools.day_files import input_dir, solution_files
+from tools.day_files import existing_days, input_dir, solution_files
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
@@ -152,11 +152,6 @@ def check_day(day: int, options: CheckOptions) -> bool:
     return report.passed
 
 
-def _all_days() -> list[int]:
-    days_root = project_root() / settings().paths.days
-    return [int(folder.name.removeprefix("day")) for folder in sorted(days_root.glob("day[0-9][0-9]"))]
-
-
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser()
@@ -167,7 +162,7 @@ def main() -> None:
     parser.add_argument("--timeout", type=float, default=settings().limits.part_timeout_s)
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
-    days = _all_days() if args.all and not args.days else args.days
+    days = existing_days() if args.all and not args.days else args.days
     if not days:
         parser.error("give a day or --all")
     options = CheckOptions(examples_only=args.examples, diff=args.diff, timeout=args.timeout, verbose=args.verbose)
