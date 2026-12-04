@@ -21,8 +21,8 @@ def never(_state: object) -> bool:
     return False
 
 
-def _unseen[State](candidates: Iterable[State], dist: dict[State, int]) -> list[State]:
-    return [candidate for candidate in candidates if candidate not in dist]
+def _unseen[State](candidates: Iterable[State], distances: dict[State, int]) -> list[State]:
+    return [candidate for candidate in candidates if candidate not in distances]
 
 
 def bfs[State: Hashable](
@@ -31,26 +31,26 @@ def bfs[State: Hashable](
     goal: Callable[[State], bool] = never,
 ) -> dict[State, int]:
     """Unweighted shortest distances from `start`."""
-    dist = {start: 0}
+    distances = {start: 0}
     queue = deque([start])
     while queue:
         current = queue.popleft()
         if goal(current):
-            return dist
-        for following in _unseen(neighbors(current), dist):
-            dist[following] = dist[current] + 1
+            return distances
+        for following in _unseen(neighbors(current), distances):
+            distances[following] = distances[current] + 1
             queue.append(following)
-    return dist
+    return distances
 
 
 def _fresh_pops[State](
     frontier: Frontier[State],
-    dist: dict[State, int],
+    distances: dict[State, int],
 ) -> Iterator[tuple[int, State]]:
     """Pop the frontier cheapest first, skipping entries a cheaper path to the same state has superseded."""
     while frontier:
         cost, _, current = heapq.heappop(frontier)
-        if cost == dist[current]:
+        if cost == distances[current]:
             yield cost, current
 
 
@@ -61,18 +61,18 @@ def dijkstra[State: Hashable](
 ) -> dict[State, int]:
     """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable.
 
-    Every state pushed on the frontier has its cost in `dist`. The middle element of a frontier entry is an
+    Every state pushed on the frontier has its cost in `distances`. The middle element of a frontier entry is an
     insertion counter, so equal costs never compare states.
     """
-    dist = {start: 0}
+    distances = {start: 0}
     order = itertools.count(1)
     frontier = [(0, 0, start)]
-    for cost, current in _fresh_pops(frontier, dist):
+    for cost, current in _fresh_pops(frontier, distances):
         if goal(current):
-            return dist
+            return distances
         for following, step_cost in neighbors(current):
             new_cost = cost + step_cost
-            if following not in dist or new_cost < dist[following]:
-                dist[following] = new_cost
+            if following not in distances or new_cost < distances[following]:
+                distances[following] = new_cost
                 heapq.heappush(frontier, (new_cost, next(order), following))
-    return dist
+    return distances

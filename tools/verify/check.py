@@ -74,8 +74,8 @@ class DayCheck:
 
 def _verified_entry(tag: str, outcome: Answered, want: Answer, *, show_pass: bool) -> tuple[str, bool]:
     """Compare an answer with the expectation: (entry, failed)."""
-    if str(want) != outcome.ans:
-        return f"{tag} FAIL got {outcome.ans} want {want}", True
+    if str(want) != outcome.answer:
+        return f"{tag} FAIL got {outcome.answer} want {want}", True
     return (f"{tag} ok {outcome.seconds:.2f}s" if show_pass else ""), False
 
 
@@ -91,13 +91,13 @@ def _part_entry(
     match outcome:
         case TimedOut():
             return f"{tag} SLOW >{file_run.limit:g}s", True
-        case Crashed(err=error):
+        case Crashed(error=error):
             return f"{tag} ERR {error}", True
         case Todo():
             shown = key in expected or options.verbose
             return (f"{tag} TODO" if shown else ""), False
         case Answered() if key not in expected:
-            return f"{tag}={outcome.ans}? {outcome.seconds:.2f}s", False
+            return f"{tag}={outcome.answer}? {outcome.seconds:.2f}s", False
         case Answered():
             show_pass = options.verbose or file_run.is_input
             return _verified_entry(tag, outcome, expected[key], show_pass=show_pass)
@@ -117,11 +117,11 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
 def _diff_entry(part: int, outcome: RunOutcome) -> tuple[str, bool]:
     """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
     match outcome:
-        case Answered(ans=DiffVerdict.MISMATCH, note=note):
+        case Answered(answer=DiffVerdict.MISMATCH, note=note):
             return f"diff.p{part} {note}", True
-        case Answered(ans=DiffVerdict.OK):
+        case Answered(answer=DiffVerdict.OK):
             return f"diff.p{part} ok", False
-        case Crashed(err=error):
+        case Crashed(error=error):
             return f"diff.p{part} ERR {error}", True
         case _:
             return "", False

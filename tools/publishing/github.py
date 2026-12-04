@@ -77,7 +77,7 @@ def github_repo(remote_url: str) -> str:
     return f"{owner}/{name}"
 
 
-def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -> str:
+def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
     """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
     _git("add", "--", *paths)
@@ -101,9 +101,9 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     archived = archive_email(day, subject, body)
     message = f"day {day:02d}: {subject}"
     if not solved:
-        return commit_and_push(day, [_relative(archived)], message, archived)
+        return commit_and_open_pull_request(day, [_relative(archived)], message, archived)
     (output_dir(day) / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
-    return commit_and_push(day, [_relative(day_dir(day))], message, archived)
+    return commit_and_open_pull_request(day, [_relative(day_dir(day))], message, archived)
 
 
 def main() -> None:
@@ -112,7 +112,7 @@ def main() -> None:
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
     plan = output_dir(day) / "PLAN.md"
-    print(commit_and_push(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
+    print(commit_and_open_pull_request(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
 
 
 if __name__ == "__main__":

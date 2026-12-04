@@ -26,7 +26,7 @@ class LintSettings(Section):
         "days/*/tests/**",
     )
     none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
-    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::Article2Md.handle_starttag",)
+    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::ArticleToMarkdown.handle_starttag",)
     exit_homes: tuple[str, ...] = ("tools/runtime.py",)
     falsy_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
     falsy_allowed: tuple[str, ...] = (

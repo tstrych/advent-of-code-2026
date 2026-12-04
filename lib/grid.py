@@ -65,11 +65,11 @@ def grid_find(cells: Mapping[Point, str], char: str) -> list[Point]:
     return [point for point, cell in cells.items() if cell == char]
 
 
-def nbrs4(point: Point) -> list[Point]:
+def neighbors4(point: Point) -> list[Point]:
     """The 4 orthogonal neighbours (N E S W); no bounds check."""
     return [direction.step(point) for direction in Direction.orthogonal()]
 
 
-def nbrs8(point: Point) -> list[Point]:
+def neighbors8(point: Point) -> list[Point]:
     """The 8 neighbours including diagonals; no bounds check."""
     return [direction.step(point) for direction in Direction.with_diagonals()]

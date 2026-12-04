@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from config.settings import project_root
 from tools.aoc import reply
-from tools.aoc.article import Article2Md
+from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Verdict
 from tools.day_files import day_dir
 from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit
@@ -47,7 +47,7 @@ hook_events = st.dictionaries(st.sampled_from(EVENT_KEYS), st.recursive(json_sca
 @given(joined(HTML_PIECES))
 def test_article_to_markdown_never_raises(page: str) -> None:
     """Any text converts to markdown ending in exactly one newline."""
-    converter = Article2Md()
+    converter = ArticleToMarkdown()
     converter.feed(page)
     converter.close()
     markdown = converter.markdown()

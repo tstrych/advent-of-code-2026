@@ -65,7 +65,7 @@ def _implementation_outcome(reply: ClaudeRun, check: Completed, real_run: RunOut
     if reply.gave_up:
         return ledger.Problem(f"The implementer gave up: {reply.reply[:excerpt_chars]}")
     match real_run:
-        case Answered(ans=answer) if check.succeeded and answer:
+        case Answered(answer=answer) if check.succeeded and answer:
             return ledger.Verified(answer)
         case _:
             return ledger.Problem(f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}")
@@ -98,17 +98,17 @@ class PartSolver:
     def solve(self) -> ledger.Solved | ledger.Stuck:
         """Run rounds until solved, stopped, out of submissions or out of rounds."""
         if self.part == 2:
-            api.cmd_puzzle(self.day)
+            api.fetch_puzzle(self.day)
         max_rounds = self._pipeline.max_rounds
-        for round_no in range(1, max_rounds + 1):
-            step = self._plan(round_no)
+        for round_number in range(1, max_rounds + 1):
+            step = self._plan(round_number)
             if isinstance(step, ledger.NextRound):
-                step = self._implement(round_no)
+                step = self._implement(round_number)
             if not isinstance(step, ledger.NextRound):
                 return step
             if self._ledger.wrong_answers >= self._pipeline.max_submits:
                 return self._ledger.stuck(
-                    round_no,
+                    round_number,
                     f"{self._ledger.wrong_answers} wrong answers were submitted; "
                     "no round found the wrong assumption about the real input",
                 )
@@ -116,27 +116,27 @@ class PartSolver:
         reason = f"all {max_rounds} plan→implement rounds failed; last problem: {last_problem}"
         return self._ledger.stuck(max_rounds, reason)
 
-    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeRun:
+    def _ask(self, instruction: str, round_number: int, role: Role) -> ClaudeRun:
         """One headless Claude run, logged and recorded in the ledger."""
         planner = role is Role.PLAN
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
-        log(f"{self._tag} round {round_no}: {role} ({model})")
-        start = ledger.RunStart.now(self.part, round_no, role, model)
+        log(f"{self._tag} round {round_number}: {role} ({model})")
+        start = ledger.RunStart.now(self.part, round_number, role, model)
         reply = claude(instruction, self._plan_session if planner else NewSession(), model, self._pipeline)
         self._ledger.add_run(reply, start)
         return reply
 
-    def _plan(self, round_no: int) -> ledger.Step:
+    def _plan(self, round_number: int) -> ledger.Step:
         """Planner step (resumed session, so revisions build on what it already read); a result stops the part."""
-        reply = self._ask(self._plan_prompt, round_no, Role.PLAN)
+        reply = self._ask(self._plan_prompt, round_number, Role.PLAN)
         self._plan_session = continued(self._plan_session, reply.session)
         excerpt = reply.reply[: self._pipeline.excerpt_chars]
         if self._pipeline.need_package_marker in reply.reply:
-            self._ledger.history.append(f"round {round_no}: planner requests a package: {excerpt}")
-            return self._ledger.stuck(round_no, package_request(reply.reply, self._pipeline))
+            self._ledger.history.append(f"round {round_number}: planner requests a package: {excerpt}")
+            return self._ledger.stuck(round_number, package_request(reply.reply, self._pipeline))
         if reply.gave_up:
-            self._ledger.history.append(f"round {round_no}: planner gave up: {excerpt}")
-            return self._ledger.stuck(round_no, f"Opus (planner) couldn't produce a plan: {excerpt}")
+            self._ledger.history.append(f"round {round_number}: planner gave up: {excerpt}")
+            return self._ledger.stuck(round_number, f"Opus (planner) couldn't produce a plan: {excerpt}")
         return ledger.NextRound()
 
     def _verify(self) -> tuple[Completed, RunOutcome]:
@@ -147,29 +147,29 @@ class PartSolver:
             self._ledger.runtime = ledger.Seconds(real_run.seconds)
         return check, real_run
 
-    def _implement(self, round_no: int) -> ledger.Step:
+    def _implement(self, round_number: int) -> ledger.Step:
         """Implementer step (fresh session) + check + real input; ledger.NextRound means the planner revises next."""
         implement_prompt = self._pipeline.impl_command.format(day=self.day, part=self.part)
-        reply = self._ask(implement_prompt, round_no, Role.IMPLEMENT)
+        reply = self._ask(implement_prompt, round_number, Role.IMPLEMENT)
         check, real_run = self._verify()
         match _round_outcome(reply, check, real_run, self._pipeline.need_package_marker):
             case ledger.PackageNeeded(request=package):
                 excerpt = package[: self._pipeline.excerpt_chars]
-                self._ledger.history.append(f"round {round_no}: implementer requests a package: {excerpt}")
-                return self._ledger.stuck(round_no, package_request(package, self._pipeline))
+                self._ledger.history.append(f"round {round_number}: implementer requests a package: {excerpt}")
+                return self._ledger.stuck(round_number, package_request(package, self._pipeline))
             case ledger.Problem(reason=problem):
                 log(f"{self._tag} {problem}")
-                self._ledger.history.append(f"round {round_no}: {problem}")
+                self._ledger.history.append(f"round {round_number}: {problem}")
                 revise = prompt("revise_after_problem")
                 self._plan_prompt = revise.format(problem=problem, part=self.part, day=self.day)
                 return ledger.NextRound()
             case ledger.Verified(answer=answer) if self.mode is ledger.RunMode.DRY:
-                self._ledger.history.append(f"round {round_no}: answer {answer} (dry run, not submitted)")
-                return self._ledger.solved(round_no, answer)
+                self._ledger.history.append(f"round {round_number}: answer {answer} (dry run, not submitted)")
+                return self._ledger.solved(round_number, answer)
             case ledger.Verified(answer=answer):
-                return self._submit_answer(round_no, answer)
+                return self._submit_answer(round_number, answer)
 
-    def _submit_answer(self, round_no: int, answer: str) -> ledger.Step:
+    def _submit_answer(self, round_number: int, answer: str) -> ledger.Step:
         """Submit step (waits out rate limits); a wrong answer sends the verdict back to the planner."""
         rerun = self.mode is ledger.RunMode.RERUN
         outcome = api.submit(self.day, self.part, answer, offline=rerun)
@@ -180,9 +180,9 @@ class PartSolver:
             outcome = api.submit(self.day, self.part, answer)
         action = "checked against the accepted answer" if rerun else "submitted"
         log(f"{self._tag} {action} {answer}: {outcome}")
-        self._ledger.history.append(f"round {round_no}: {action} {answer} → {outcome}")
+        self._ledger.history.append(f"round {round_number}: {action} {answer} → {outcome}")
         if outcome.verdict in self.accepted_verdicts:
-            return self._ledger.solved(round_no, answer)
+            return self._ledger.solved(round_number, answer)
         if outcome.verdict is not Verdict.REJECTED:
             self._ledger.wrong_answers += 1
         revise = prompt("revise_after_wrong")

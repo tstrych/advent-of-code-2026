@@ -17,7 +17,7 @@ import shutil
 
 from config.settings import project_root, settings
 from tools.day_files import day_dir
-from tools.ops.hook_checks import Check, failure_tails, failures, run
+from tools.ops.hook_checks import Check, failure_tails, failures, run_check
 from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit
 from tools.ops.new_day import day_tests_dir
 from tools.runtime import exit_with, python_executable, read_stdin, warn
@@ -29,9 +29,9 @@ def ruff_problems(path: str) -> list[str]:
     if not (ruff and path.endswith(".py")):
         return []
     timeout = settings().hook.ruff_timeout_s
-    run([ruff, "format", "-q", path], timeout)
-    run([ruff, "check", "-q", "--fix", path], timeout)
-    exit_code, output = run([ruff, "check", "-q", "--output-format", "concise", path], timeout)
+    run_check([ruff, "format", "-q", path], timeout)
+    run_check([ruff, "check", "-q", "--fix", path], timeout)
+    exit_code, output = run_check([ruff, "check", "-q", "--output-format", "concise", path], timeout)
     relative_output = output.replace(f"{project_root()}/", "")[: settings().hook.ruff_report_chars]
     return [relative_output] if exit_code else []
 

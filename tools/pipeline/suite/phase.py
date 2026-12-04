@@ -72,12 +72,12 @@ class SuitePhase:
             failures="\n".join(f"- {failure}" for failure in summary["failures"]) or "- none",
         )
 
-    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeRun:
+    def _ask(self, instruction: str, round_number: int, role: Role) -> ClaudeRun:
         """One headless run, logged and recorded; the test writer keeps one session across its fix rounds."""
         writer = role is Role.TEST_IMPLEMENT
         model = self._pipeline.impl_model if writer else self._pipeline.plan_model
-        log(f"day{self.day:02d} tests round {round_no}: {role} ({model})")
-        start = RunStart.now(0, round_no, role, model)
+        log(f"day{self.day:02d} tests round {round_number}: {role} ({model})")
+        start = RunStart.now(0, round_number, role, model)
         reply = self._agents.ask(instruction, self._session if writer else NewSession(), model, self._pipeline)
         if writer:
             self._session = continued(self._session, reply.session)

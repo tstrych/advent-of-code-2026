@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 
 from config.settings import settings
 from tools.aoc import reply
-from tools.aoc.article import Article2Md
+from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
 from tools.day_files import input_dir, load_answers, output_dir, save_answers
@@ -51,7 +51,7 @@ def post_form(path: str, form: Mapping[str, str | int]) -> str:
     return _fetch(Request(_url(path), data=encoded_form, headers=_headers()))
 
 
-def cmd_input(day: int) -> None:
+def fetch_input(day: int) -> None:
     """Fetch the personal input once into days/dayNN/input/input.txt."""
     input_path = input_dir(day) / "input.txt"
     if input_path.exists() and input_path.read_text().strip():
@@ -61,9 +61,9 @@ def cmd_input(day: int) -> None:
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
 
 
-def cmd_puzzle(day: int) -> None:
+def fetch_puzzle(day: int) -> None:
     """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/input/puzzle.md."""
-    converter = Article2Md()
+    converter = ArticleToMarkdown()
     converter.feed(get_page(f"day/{day}"))
     markdown = converter.markdown()
     (input_dir(day) / "puzzle.md").write_text(markdown)
@@ -115,7 +115,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _cmd_submit(day: int, part: int, answer: str) -> None:
+def _submit_and_report(day: int, part: int, answer: str) -> None:
     previous = len(AttemptLog(day).for_part(part))
     outcome = submit(day, part, answer)
     print(f"day{day:02d} p{part} {answer}: {outcome} (previous attempts: {previous})")
@@ -128,11 +128,11 @@ def main() -> None:
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
     if arguments.command == "input":
-        cmd_input(day)
+        fetch_input(day)
     elif arguments.command == "puzzle":
-        cmd_puzzle(day)
+        fetch_puzzle(day)
     else:
-        _cmd_submit(day, arguments.part, arguments.answer)
+        _submit_and_report(day, arguments.part, arguments.answer)
 
 
 if __name__ == "__main__":

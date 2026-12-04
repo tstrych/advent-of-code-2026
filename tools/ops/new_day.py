@@ -69,9 +69,9 @@ def scaffold(day: int) -> None:
     except cookie.NoSessionError:
         print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
         return
-    api.cmd_input(day)
+    api.fetch_input(day)
     if not (input_dir(day) / "puzzle.md").exists():
-        api.cmd_puzzle(day)
+        api.fetch_puzzle(day)
 
 
 def main() -> None:

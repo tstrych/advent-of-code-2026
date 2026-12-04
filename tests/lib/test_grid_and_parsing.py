@@ -92,7 +92,7 @@ class TestParsing:
 
 @pytest.mark.unit
 class TestGrid:
-    """grid, grid_find, Direction, nbrs4, nbrs8."""
+    """grid, grid_find, Direction, neighbors4, neighbors8."""
 
     def test_grid_size_and_cells(self) -> None:
         """Every character lands at (row, col)."""
@@ -107,11 +107,11 @@ class TestGrid:
         assert grid.grid_find(cells, "#") == [(0, 0), (1, 2)]
         assert not grid.grid_find(cells, "?")
 
-    def test_nbrs4_clockwise_from_north(self) -> None:
+    def test_neighbors4_clockwise_from_north(self) -> None:
         """N E S W, no bounds check."""
         origin = (0, 0)
         offsets = [direction.offset for direction in grid.Direction.orthogonal()]
-        assert grid.nbrs4(origin) == offsets
+        assert grid.neighbors4(origin) == offsets
         direction = grid.Direction
         assert direction.orthogonal() == (direction.NORTH, direction.EAST, direction.SOUTH, direction.WEST)
         assert direction.NORTH.offset == (-1, 0)
@@ -121,10 +121,10 @@ class TestGrid:
         assert grid.Direction.SOUTH_WEST.step(RING_CENTRE, 2) == (4, 3)
         assert grid.Direction.with_diagonals()[:4] == grid.Direction.orthogonal()
 
-    def test_nbrs8_is_the_ring_around_the_point(self) -> None:
+    def test_neighbors8_ring_around_the_point(self) -> None:
         """The 4 orthogonal neighbours first, then the diagonals."""
-        neighbours = grid.nbrs8(RING_CENTRE)
-        orthogonal = grid.nbrs4(RING_CENTRE)
+        neighbours = grid.neighbors8(RING_CENTRE)
+        orthogonal = grid.neighbors4(RING_CENTRE)
         assert len(neighbours) == len(ring(RING_CENTRE))
         assert set(neighbours) == ring(RING_CENTRE)
         assert neighbours[: len(orthogonal)] == orthogonal

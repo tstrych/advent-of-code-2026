@@ -87,28 +87,28 @@ class ReviewPhase:
     def run(self) -> ReviewOutcome:
         """Check, then fix and check again while not clean and fix rounds remain."""
         current = self._check(1)
-        while not current.clean and current.round_no <= self._pipeline.review_rounds:
+        while not current.clean and current.round_number <= self._pipeline.review_rounds:
             fixer = self._fix(current)
             if fixer.gave_up:
                 return self._finish(f"the fixer gave up: {fixer.reply[: self._pipeline.excerpt_chars]}")
-            current = self._check(current.round_no + 1)
+            current = self._check(current.round_number + 1)
         self._rounds.append(current)
         return self._finish("")
 
-    def _check(self, round_no: int) -> ReviewRound:
+    def _check(self, round_number: int) -> ReviewRound:
         gate = self._agents.run_gate()
-        findings = self._review(round_no)
-        log(f"day{self.day:02d} review round {round_no}: gate green={gate.green}, {len(findings)} finding(s)")
-        return ReviewRound(round_no, gate, findings)
+        findings = self._review(round_number)
+        log(f"day{self.day:02d} review round {round_number}: gate green={gate.green}, {len(findings)} finding(s)")
+        return ReviewRound(round_number, gate, findings)
 
-    def _review(self, round_no: int) -> tuple[Finding, ...]:
+    def _review(self, round_number: int) -> tuple[Finding, ...]:
         rejected = "\n".join(f"- {line}" for line in self._rejected) or "- none"
         changes = self._agents.read_changes(self.day)
         instruction = prompt("review").format(day=self.day, changes=changes, rejected=rejected)
-        reply = self._ask(instruction, NewSession(), round_no, Role.REVIEW)
+        reply = self._ask(instruction, NewSession(), round_number, Role.REVIEW)
         if not is_readable_review(reply.reply):
             session = continued(NewSession(), reply.session)
-            reply = self._ask(self._pipeline.review_retry, session, round_no, Role.REVIEW)
+            reply = self._ask(self._pipeline.review_retry, session, round_number, Role.REVIEW)
         return review_findings(reply.reply, self._pipeline.excerpt_chars)
 
     def _fix(self, current: ReviewRound) -> ClaudeRun:
@@ -116,20 +116,20 @@ class ReviewPhase:
         gate = "green" if current.gate.green else f"RED, output tail:\n{current.gate.output}"
         findings = numbered(current.findings)
         instruction = prompt("review_fix").format(day=self.day, gate=gate, findings=findings)
-        reply = self._ask(instruction, self._fixer_session, current.round_no, Role.FIX)
+        reply = self._ask(instruction, self._fixer_session, current.round_number, Role.FIX)
         self._fixer_session = continued(self._fixer_session, reply.session)
         rejections = accepted_rejections(reply.reply, current.findings)
         self._rejected.extend(rejected_notes(current.findings, rejections))
-        self._rounds.append(ReviewRound(current.round_no, current.gate, current.findings, rejections))
+        self._rounds.append(ReviewRound(current.round_number, current.gate, current.findings, rejections))
         return reply
 
-    def _ask(self, instruction: str, session: Session, round_no: int, role: Role) -> ClaudeRun:
+    def _ask(self, instruction: str, session: Session, round_number: int, role: Role) -> ClaudeRun:
         """One headless run, logged and recorded; the reviewer runs read-only with the review model."""
         reviewing = role is Role.REVIEW
         model = self._pipeline.review_model if reviewing else self._pipeline.impl_model
         pipeline = reviewer_settings(self._pipeline) if reviewing else self._pipeline
-        log(f"day{self.day:02d} review round {round_no}: {role} ({model})")
-        start = RunStart.now(0, round_no, role, model)
+        log(f"day{self.day:02d} review round {round_number}: {role} ({model})")
+        start = RunStart.now(0, round_number, role, model)
         reply = self._agents.ask(instruction, session, model, pipeline)
         self._ledger.add_run(reply, start)
         return reply

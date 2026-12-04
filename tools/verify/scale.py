@@ -50,7 +50,7 @@ class Probe(ABC):
         match self.outcome(size):
             case TimedOut():
                 return math.inf
-            case Crashed(err=error):
+            case Crashed(error=error):
                 raise ScaleCrashError(f"scale ERR at {self.label}={size}: {error}")
             case Answered(seconds=elapsed):
                 return elapsed
@@ -72,7 +72,7 @@ class KeywordProbe(Probe):
     def outcome(self, size: int) -> RunOutcome:
         """Run the part with knob=size."""
         assignment = f"{self.knob}={size}"
-        return run_part(self.day, self.part, self.filename, self.budget, kw=[assignment])
+        return run_part(self.day, self.part, self.filename, self.budget, assignments=[assignment])
 
 
 @dataclass(frozen=True)

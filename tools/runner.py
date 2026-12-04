@@ -15,7 +15,7 @@ from tools.runtime import python_executable
 class Answered:
     """The part returned an answer after `seconds`; `note` is the runner's remark (diff mode), often empty."""
 
-    ans: str
+    answer: str
     seconds: float
     note: str = ""
 
@@ -27,9 +27,9 @@ class Todo:
 
 @dataclass(frozen=True)
 class Crashed:
-    """The part (or the runner) failed; `err` is the tail of its stderr or what was wrong with its output."""
+    """The part (or the runner) failed; `error` is the tail of its stderr or what was wrong with its output."""
 
-    err: str
+    error: str
 
 
 @dataclass(frozen=True)
@@ -41,9 +41,9 @@ type RunOutcome = Answered | Todo | Crashed | TimedOut
 
 
 class RunOptions(TypedDict, total=False):
-    """Optional knobs of run_part: keyword assignments, input truncation, run|diff mode."""
+    """Optional knobs of run_part: keyword assignments (`name=value`), input truncation, run|diff mode."""
 
-    kw: list[str]
+    assignments: list[str]
     lines: int
     mode: str
 
@@ -58,7 +58,7 @@ def run_part(
     """Run one part in a subprocess (so timeouts are hard)."""
     mode = options.get("mode", "run")
     cmd = [python_executable(), "-m", "tools.verify.run", str(day), str(part), filename, "--mode", mode]
-    for assignment in options.get("kw", []):
+    for assignment in options.get("assignments", []):
         cmd.extend(("--kw", assignment))
     match options:
         case {"lines": int() as line_count}:

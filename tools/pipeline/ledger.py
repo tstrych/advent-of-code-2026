@@ -48,20 +48,20 @@ type Runtime = Seconds | NotMeasured
 
 @dataclass(frozen=True)
 class Solved:
-    """The part's answer was found (and accepted, unless dry) in round `round_no`."""
+    """The part's answer was found (and accepted, unless dry) in round `round_number`."""
 
     answer: str
-    round_no: int
+    round_number: int
     runtime: Runtime
     spend: Spend
 
 
 @dataclass(frozen=True)
 class Stuck:
-    """The part stopped unsolved in round `round_no`, for `reason`."""
+    """The part stopped unsolved in round `round_number`, for `reason`."""
 
     reason: str
-    round_no: int
+    round_number: int
     runtime: Runtime
     spend: Spend
 
@@ -118,15 +118,15 @@ class RunStart:
     """Who a headless run works as, for which part (0: the test phase) and round, and when it started."""
 
     part: int
-    round_no: int
+    round_number: int
     role: Role
     model: str
     started_at: Instant
 
     @classmethod
-    def now(cls, part: int, round_no: int, role: Role, model: str) -> RunStart:
+    def now(cls, part: int, round_number: int, role: Role, model: str) -> RunStart:
         """A run starting at this moment."""
-        return cls(part, round_no, role, model, Instant.now())
+        return cls(part, round_number, role, model, Instant.now())
 
 
 @dataclass
@@ -153,7 +153,7 @@ class PartLedger:
         self.runs.append(
             {
                 "part": start.part,
-                "round": start.round_no,
+                "round": start.round_number,
                 "role": start.role,
                 "model": start.model,
                 "session_id": reply.session_id,
@@ -176,10 +176,10 @@ class PartLedger:
             history=self.history,
         )
 
-    def solved(self, round_no: int, answer: str) -> Solved:
-        """The part solved with `answer` in `round_no`."""
-        return Solved(answer, round_no, self.runtime, self.spend())
+    def solved(self, round_number: int, answer: str) -> Solved:
+        """The part solved with `answer` in `round_number`."""
+        return Solved(answer, round_number, self.runtime, self.spend())
 
-    def stuck(self, round_no: int, reason: str) -> Stuck:
-        """The part given up in `round_no` for `reason`."""
-        return Stuck(reason, round_no, self.runtime, self.spend())
+    def stuck(self, round_number: int, reason: str) -> Stuck:
+        """The part given up in `round_number` for `reason`."""
+        return Stuck(reason, round_number, self.runtime, self.spend())

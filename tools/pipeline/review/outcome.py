@@ -28,7 +28,7 @@ class ReviewStatus(StrEnum):
 class ReviewRound:
     """One verify + review pass, and what the fixer rejected afterwards (empty when no fix followed)."""
 
-    round_no: int
+    round_number: int
     gate: GateRun
     findings: tuple[Finding, ...]
     rejected: tuple[Rejection, ...] = ()
@@ -82,7 +82,7 @@ def review_open_digest(review: ReviewOutcome) -> str:
 def _round_lines(review_round: ReviewRound) -> list[str]:
     shown = settings().pipeline.findings_shown
     gate = "green" if review_round.gate.green else "RED"
-    lines = [f"  Round {review_round.round_no}: gate {gate} · {len(review_round.findings)} finding(s)"]
+    lines = [f"  Round {review_round.round_number}: gate {gate} · {len(review_round.findings)} finding(s)"]
     lines.extend(f"    - {finding.describe()}" for finding in review_round.findings[:shown])
     rejected = {rejection.finding: rejection.reason for rejection in review_round.rejected}
     if review_round.rejected:

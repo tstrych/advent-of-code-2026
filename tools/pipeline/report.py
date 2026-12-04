@@ -39,7 +39,7 @@ def day_cost(outcomes: dict[int, PartOutcome], suite: SuiteOutcome, review: Revi
 def solved_rounds(outcomes: dict[int, PartOutcome]) -> str:
     """Which round solved each part, like "p1 round 1, p2 round 3" (parts solved earlier are left out)."""
     solved = {part: outcome for part, outcome in outcomes.items() if isinstance(outcome, Solved)}
-    labels = [f"p{part} round {outcome.round_no}" for part, outcome in solved.items()]
+    labels = [f"p{part} round {outcome.round_number}" for part, outcome in solved.items()]
     return ", ".join(labels)
 
 
@@ -53,12 +53,12 @@ def runtime_text(outcome: PartOutcome) -> str:
 def part_heading(part: int, outcome: PartOutcome, max_rounds: int) -> str:
     """`Part N: SOLVED in round R of M: answer X`, `... in earlier run ...`, or STUCK with the reason."""
     match outcome:
-        case Solved(answer=answer, round_no=round_no):
-            return f"Part {part}: SOLVED in round {round_no} of {max_rounds}: answer {answer}"
+        case Solved(answer=answer, round_number=round_number):
+            return f"Part {part}: SOLVED in round {round_number} of {max_rounds}: answer {answer}"
         case SolvedEarlier(answer=answer):
             return f"Part {part}: SOLVED in earlier run: answer {answer}"
-        case Stuck(reason=reason, round_no=round_no):
-            return f"Part {part}: STUCK in round {round_no} of {max_rounds}\n  Reason: {reason}"
+        case Stuck(reason=reason, round_number=round_number):
+            return f"Part {part}: STUCK in round {round_number} of {max_rounds}\n  Reason: {reason}"
 
 
 def keep_locally(day: int, subject: str, body: str, digest: str) -> str:

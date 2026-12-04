@@ -15,7 +15,7 @@ class Check(NamedTuple):
     hint: str
 
 
-def run(command: list[str], timeout: float) -> tuple[int, str]:
+def run_check(command: list[str], timeout: float) -> tuple[int, str]:
     """Run in the project root; return (exit code, combined output), a timeout counting as a failure."""
     completed = run_in_root_within(command, timeout)
     if isinstance(completed, Expired):
@@ -25,7 +25,7 @@ def run(command: list[str], timeout: float) -> tuple[int, str]:
 
 def failed(checks: tuple[Check, ...]) -> list[tuple[str, str]]:
     """Run each check; (output, hint) of every one that failed."""
-    outcomes = ((run(check.command, check.timeout_s), check.hint) for check in checks)
+    outcomes = ((run_check(check.command, check.timeout_s), check.hint) for check in checks)
     return [(output, hint) for (exit_code, output), hint in outcomes if exit_code]
 
 

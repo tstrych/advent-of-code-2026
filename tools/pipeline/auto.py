@@ -93,7 +93,7 @@ def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dic
         if isinstance(outcome, ledger.Stuck):
             journal.log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
             break
-        journal.log(f"day{day:02d} p{part} OK round {outcome.round_no}")
+        journal.log(f"day{day:02d} p{part} OK round {outcome.round_number}")
     return outcomes
 
 

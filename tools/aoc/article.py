@@ -8,7 +8,7 @@ from typing import ClassVar
 type TagMarkdown = tuple[tuple[str, str], ...]
 
 
-class Article2Md(HTMLParser):
+class ArticleToMarkdown(HTMLParser):
     """Minimal <article> -> markdown. Keeps <pre> blocks (examples) and <em> (often the expected answer)."""
 
     opening_markdown: ClassVar[TagMarkdown] = (
