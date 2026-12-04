@@ -132,7 +132,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 |---|---|
 | [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
-| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
+| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed: the staged files on every commit, every tracked file (`aoc-guard --all`) on every push and in CI, so bot commits that skip local hooks are still checked. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
 | GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |

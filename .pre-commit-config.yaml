@@ -17,6 +17,13 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+      - id: aoc-guard-all
+        name: no secrets, inputs or home paths in any tracked file (aoc-guard --all)
+        entry: uv run aoc-guard --all
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
       - id: gitleaks-staged
         name: gitleaks (staged changes)
         entry: gitleaks git --pre-commit --staged --redact --no-banner .
