@@ -100,9 +100,12 @@ def red_reasons(summary: SuiteSummary, puzzle_files: PuzzleFiles = PuzzleFiles.P
         reasons.append(f"coverage {coverage:.0f}% < {floor:g}%")
     failures = summary["failures"]
     limit = settings().testing.max_listed_failures
-    more = f" (+{len(failures) - limit} more)" if len(failures) > limit else ""
+    listed = ", ".join(failures[:limit])
+    hidden = len(failures) - limit
+    if hidden > 0:
+        listed = f"{listed} (+{hidden} more)"
     if failures:
-        reasons.append(f"failing {', '.join(failures[:limit])}{more}")
+        reasons.append(f"failing {listed}")
     return reasons
 
 
