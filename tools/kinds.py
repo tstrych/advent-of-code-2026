@@ -71,8 +71,10 @@ class PuzzleFiles(Enum):
 
     @classmethod
     def of(cls, day: int) -> PuzzleFiles:
-        """PRESENT when days/dayNN/input/ exists."""
-        return cls.PRESENT if input_dir(day).is_dir() else cls.ABSENT
+        """PRESENT when days/dayNN/input/ holds files; a missing or empty folder (CI) is ABSENT."""
+        folder = input_dir(day)
+        has_files = folder.is_dir() and any(entry.is_file() for entry in folder.iterdir())
+        return cls.PRESENT if has_files else cls.ABSENT
 
 
 def missing_kinds(summary: SuiteSummary, puzzle_files: PuzzleFiles = PuzzleFiles.PRESENT) -> tuple[TestKind, ...]:
