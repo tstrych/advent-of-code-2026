@@ -54,6 +54,20 @@ repos:
         entry: shellcheck
         language: system
         types: [shell]
+      - id: aoc-diagram
+        name: README diagrams regenerated from the code (aoc-diagram)
+        entry: uv run aoc-diagram
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: aoc-diagram-check
+        name: README diagrams match the code (aoc-diagram --check)
+        entry: uv run aoc-diagram --check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
       - id: aoc-lint
         name: quality gate (aoc-lint, whole repo)
         entry: uv run aoc-lint

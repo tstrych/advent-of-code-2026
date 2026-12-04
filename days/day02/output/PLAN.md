@@ -162,8 +162,9 @@ No rejected answers in `attempts.json` (all `right`), so only accepted-answer ca
 1. `day_files.text("input.txt")` parsed once; `str(part1(puzzle)) == str(day_files.answers()["input.txt"]["p1"])`.
 2. Same for `part2` / `"p2"`.
 
-### performance / contract
-Not applicable: n ≈ 1e3, both parts run in ~0.00s; no deal contracts declared.
+### performance — not applicable: n ≈ 1e3, both parts run in ~0.00s.
+### contract — not applicable: no deal contracts declared.
+### component — not applicable: colors.py is pinned by its unit tests and solve.py only wires it, which the functional tests cover.
 
 ### Coverage map
 - `solve.py`: every line via functional + acceptance.

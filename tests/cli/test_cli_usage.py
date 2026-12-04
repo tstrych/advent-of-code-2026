@@ -19,6 +19,8 @@ USAGE_TIMEOUT_S = 30
 UNKNOWN_OPTION = "--no-such-option"
 UNRECOGNIZED = f"unrecognized arguments: {UNKNOWN_OPTION}"
 NOT_A_DAY = "invalid int value: 'one'"
+REFUSED_OPTION = ((UNKNOWN_OPTION,), UNRECOGNIZED)
+REFUSED_DAY = (("one",), NOT_A_DAY)
 
 
 type Refused = tuple[tuple[str, ...], str]
@@ -28,18 +30,20 @@ def bad_arguments() -> dict[str, Refused]:
     """Script -> (arguments its parser refuses, the text of the error naming the problem)."""
     return {
         "aoc": (("fetch", "1"), "invalid choice: 'fetch'"),
-        "aoc-new": (("one",), NOT_A_DAY),
-        "aoc-check": ((UNKNOWN_OPTION,), UNRECOGNIZED),
+        "aoc-new": REFUSED_DAY,
+        "aoc-check": REFUSED_OPTION,
         "aoc-scale": (("1",), "required: part"),
-        "aoc-peek": (("one",), NOT_A_DAY),
-        "aoc-explore": (("one",), NOT_A_DAY),
+        "aoc-peek": REFUSED_DAY,
+        "aoc-explore": REFUSED_DAY,
         "aoc-schedule": (("restart",), "invalid choice: 'restart'"),
-        "aoc-publish": (("one",), NOT_A_DAY),
-        "aoc-guard": ((UNKNOWN_OPTION,), UNRECOGNIZED),
+        "aoc-publish": REFUSED_DAY,
+        "aoc-guard": REFUSED_OPTION,
         "aoc-lint": (("--max", "many"), "invalid int value: 'many'"),
         "aoc-auto": (("--no-submit", "--rerun"), "not allowed with argument --no-submit"),
         "aoc-notify": (("subject only",), "required: body"),
-        "aoc-test": ((UNKNOWN_OPTION,), UNRECOGNIZED),
+        "aoc-test": REFUSED_OPTION,
+        "aoc-mutate": REFUSED_DAY,
+        "aoc-diagram": REFUSED_OPTION,
     }
 
 

@@ -28,7 +28,7 @@ depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files"
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process", "tools.answers"]
+depends_on = ["config", "lib", "tools.suite_reports", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.lint"
@@ -67,5 +67,35 @@ path = "tools.runner"
 depends_on = ["config", "tools.runtime", "tools.process", "tools.answers"]
 
 [[modules]]
+path = "tools.suite_reports"
+depends_on = ["config", "tools.kinds"]
+
+[[modules]]
 path = "tools.kinds"
 depends_on = ["config", "tools.day_files"]
+
+# Public interfaces: what other packages may import from each tools/ package. Anything not listed is internal.
+# Widening one is a deliberate edit here, reviewed with the PR; config/ and lib/ stay fully public.
+[[interfaces]]
+expose = ["api\\..*", "api", "attempts\\..*", "attempts", "cookie\\..*", "cookie"]
+from = ["tools.aoc"]
+
+[[interfaces]]
+expose = ["new_day\\..*", "new_day", "notify\\..*", "notify"]
+from = ["tools.ops"]
+
+[[interfaces]]
+expose = ["agent_log\\..*", "agent_log", "github\\..*", "github", "pull_request\\..*", "pull_request"]
+from = ["tools.publishing"]
+
+[[interfaces]]
+expose = ["quality\\.collect_issues"]
+from = ["tools.lint"]
+
+[[interfaces]]
+expose = ["launch\\..*", "launch", "wire\\..*", "wire"]
+from = ["tools.runner"]
+
+[[interfaces]]
+expose = []
+from = ["tools.pipeline", "tools.verify"]

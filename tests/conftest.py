@@ -44,6 +44,17 @@ def project_scratch() -> Iterator[Path]:
 
 
 @pytest.fixture
+def scratch_days(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The days folder moved into a scratch folder (AOC_PATHS__DAYS) for one test; returns that folder."""
+    days = project_scratch / settings().paths.days
+    days.mkdir()
+    monkeypatch.setenv("AOC_PATHS__DAYS", str(days))
+    settings.cache_clear()
+    yield days
+    settings.cache_clear()
+
+
+@pytest.fixture
 def isolated_project(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[IsolatedProject]:
     """A private copy of the project (tests/isolation.py) whose days/ this process and its commands use.
 

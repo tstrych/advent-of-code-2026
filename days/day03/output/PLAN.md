@@ -177,6 +177,7 @@ No rejected answers in `attempts.json` (both parts accepted first try), so only 
   (plan target < 1 s, measured 0.58 s; headroom for runtime type checks). Part 1 is 0.00 s: no case.
 
 ### contract — none (the solution declares no pre/post-conditions).
+### component — not applicable: rotated.py and squares.py are pinned by their unit tests and solve.py only wires them, which the functional tests cover.
 
 ### Coverage map
 - `solve.py`: smoke 1–2, functional 1–7 (`gen`/`brute2` only via functional 5 and 7).

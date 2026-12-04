@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 from enum import Enum, StrEnum
-from pathlib import Path
 from typing import TypedDict
 
 from pydantic import TypeAdapter
@@ -45,13 +44,6 @@ class KindTally(TypedDict):
     passed: int
     failed: int
     skipped: int
-
-
-class KindRun(TypedDict):
-    """What the kind plugin's `--kind-summary PATH` writes: outcome counts per kind and the failing node ids."""
-
-    kinds: dict[str, KindTally]
-    failures: list[str]
 
 
 class SuiteSummary(TypedDict):
@@ -111,6 +103,36 @@ def red_reasons(summary: SuiteSummary, puzzle_files: PuzzleFiles = PuzzleFiles.P
     return reasons
 
 
+def kind_decisions(plan: str) -> dict[str, str]:
+    """`### <kind> — <decision>` headings of PLAN.md's `## Test plan`, as {kind: decision}."""
+    testing = settings().testing
+    _, _, test_plan = plan.partition(testing.test_plan_heading)
+    headings = (line.removeprefix(testing.kind_heading_prefix) for line in test_plan.splitlines())
+    split = (heading.partition(testing.kind_heading_separator) for heading in headings)
+    return {kind.strip(): decision.strip() for kind, separator, decision in split if separator}
+
+
+def optional_kind_reasons(day: int, summary: SuiteSummary) -> list[str]:
+    """Each optional kind must be decided in the test plan: a test file (then a passing test) or why not.
+
+    `### contract — tests/test_contract.py` plans it; `### contract — not applicable: no crisp invariant` declines
+    it with a reason of at least settings().testing.min_reason_words words. Undecided kinds are reasons to be red.
+    """
+    testing = settings().testing
+    plan_file = output_files(day).plan
+    decisions = kind_decisions(plan_file.read_text() if plan_file.exists() else "")
+    reasons: list[str] = []
+    for kind in testing.optional_day_kinds:
+        decision = decisions.get(kind, "")
+        planned = decision.startswith("`")
+        tally = summary["kinds"].get(kind, KindTally(passed=0, failed=0, skipped=0))
+        if planned and not tally["passed"] + tally["skipped"]:
+            reasons.append(f"test plan plans {kind} but no {kind} test passed")
+        elif not planned and len(decision.split()) < testing.min_reason_words:
+            reasons.append(f"test plan: no decision for {kind} (### {kind} — `tests/...` or why not)")
+    return reasons
+
+
 def kind_cell(kind: str, tally: KindTally) -> str:
     """`unit 4` when every test of the kind passed, else `unit 3/4` (passed / ran)."""
     passed = tally["passed"]
@@ -139,10 +161,3 @@ def save_summary(day: int, summary: SuiteSummary) -> None:
 def load_summary(day: int) -> SuiteSummary:
     """Read and validate days/dayNN/output/tests.json; FileNotFoundError when the day's tests never ran."""
     return TypeAdapter(SuiteSummary).validate_json(output_files(day).tests_summary.read_bytes())
-
-
-def read_kind_run(path: Path) -> KindRun:
-    """What the kind plugin wrote, validated (no kinds and no failures when the file is missing: nothing ran)."""
-    if not path.exists():
-        return KindRun(kinds={}, failures=[])
-    return TypeAdapter(KindRun).validate_json(path.read_bytes())

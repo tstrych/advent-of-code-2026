@@ -2,7 +2,7 @@
 description: IMPLEMENT the day's test suite (Sonnet) strictly from the `## Test plan` in output/PLAN.md
 argument-hint: <day number>
 model: claude-sonnet-5-5
-allowed-tools: Bash(uv run aoc-test:*), Bash(uv run aoc-check:*), Bash(uv run aoc-lint:*)
+allowed-tools: Bash(uv run aoc-test:*), Bash(uv run aoc-mutate:*), Bash(uv run aoc-check:*), Bash(uv run aoc-lint:*)
 ---
 Day $0 — TEST IMPLEMENTATION phase.
 

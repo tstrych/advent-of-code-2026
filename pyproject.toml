@@ -67,6 +67,8 @@ aoc-lint = "tools.lint.quality:main"
 aoc-auto = "tools.pipeline.auto:main"
 aoc-notify = "tools.ops.notify:main"
 aoc-test = "tools.verify.testing:main"
+aoc-mutate = "tools.pipeline.suite.mutation:main"
+aoc-diagram = "tools.ops.diagram:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -195,6 +197,12 @@ markers = [
 [tool.coverage.run]
 # A day's coverage (aoc-test N) counts its solution modules only: not the planner's explore.py, not its tests.
 omit = ["*/solution/explore.py", "*/solution/test_*.py"]
+patch = ["subprocess"]
+
+[tool.coverage.paths]
+config = ["config/", "*/.pytest-tmp/*/config/"]
+lib = ["lib/", "*/.pytest-tmp/*/lib/"]
+tools = ["tools/", "*/.pytest-tmp/*/tools/"]
 
 [tool.mypy]
 python_version = "3.15"

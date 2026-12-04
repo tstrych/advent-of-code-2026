@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 
+from config.settings import settings
 from tools.pipeline import journal, metrics
 from tools.pipeline.review import phase as review_phase
 from tools.pipeline.suite import phase as suite_phase
@@ -62,3 +65,13 @@ def github_spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
     monkeypatch.setattr(github, "archive_email", spy.archive_email)
     monkeypatch.setattr(metrics, "code_stats", no_code_stats)
     return spy
+
+
+@pytest.fixture
+def scratch_paths(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """days/ and logs/ pointed into `project_scratch` for the test, settings reloaded before and after."""
+    monkeypatch.setenv("AOC_PATHS__DAYS", str(project_scratch / "days"))
+    monkeypatch.setenv("AOC_PATHS__LOGS", str(project_scratch / "logs"))
+    settings.cache_clear()
+    yield project_scratch
+    settings.cache_clear()

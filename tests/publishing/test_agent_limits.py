@@ -15,7 +15,7 @@ from tools.pipeline.review.phase import reviewer_settings
 pytestmark = pytest.mark.penetration
 
 SAFE_BASH = ("Bash(uv run aoc-check:", "Bash(uv run aoc-scale:", "Bash(uv run aoc-peek:", "Bash(uv run aoc-explore:")
-GATE_BASH = ("Bash(uv run aoc-lint:", "Bash(uv run aoc-test:", "Bash(head:", "Bash(wc:")
+GATE_BASH = ("Bash(uv run aoc-lint:", "Bash(uv run aoc-test:", "Bash(uv run aoc-mutate:", "Bash(head:", "Bash(wc:")
 SAME_REPO_ONLY = "github.event.pull_request.head.repo.full_name == github.repository"
 CLAUDE_ACTION = "anthropics/claude-code-action@"
 

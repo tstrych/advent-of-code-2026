@@ -4,7 +4,8 @@ The kinds are the markers declared in pyproject.toml ([tool.pytest.ini_options] 
 tools.kinds.TestKind; markers that plugins add are not kinds), read from that file. At collection, a test with
 no kind marker or with several stops the run with an error that names the test, so a test without a kind cannot
 exist. The terminal summary shows a small table of outcomes per
-kind; `--kind-summary PATH` also writes them, with the failing node ids, as JSON (tools.kinds.KindRun) for aoc-test.
+kind; `--kind-summary PATH` also writes them, with the failing node ids, as JSON for aoc-test
+(tools.suite_reports.KindRun).
 
 The plugin imports nothing from the project: it is loaded before coverage and beartype start, and anything it
 imported would escape both.

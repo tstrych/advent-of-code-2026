@@ -26,7 +26,12 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
      order independence); give the strategy and `max_examples` (≤ 50).
    - `fuzz`: malformed or random text into `parse`: it raises the documented exception (name it) or returns
      the planned type, never anything else; `max_examples` ≤ 50.
-   Optional, when they apply:
+   Optional kinds — decide EVERY one of them with its own heading, `### <kind> — <decision>`. The decision is
+   either the test file's path in backticks right after the dash (then at least one test of that kind must pass)
+   or why the kind does not apply, in a few words (`### contract — not applicable: no invariant is crisp`).
+   `aoc-test N` is red while any of component, regression, performance or contract is undecided.
+   - `component`: one module of `solution/` as a whole (several of its functions together) when the design has
+     more than one module with real logic; not applicable when solve.py only wires single-purpose helpers.
    - `regression`: accepted real-input answers are already checked by `tests/test_days.py`; plan one case per
      rejected answer in `output/attempts.json` (the solution must not return it), in `tests/test_regression.py`.
    - `performance`: the real input stays under the plan's time target (only if the part is slow-prone).

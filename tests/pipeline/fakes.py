@@ -9,10 +9,12 @@ from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
+from tools.pipeline.suite.mutation import MutationReport
 
 TESTS_PER_KIND = 2
 RUN_COST_USD = 0.5
 RUN_TOKENS = 1000
+MUTANTS = 10
 
 
 def passing_tally() -> KindTally:
@@ -56,5 +58,29 @@ class FakeSuite:
 
     def __call__(self, _day: int) -> SuiteSummary:
         """Mimic tools.pipeline.suite.aoc_test.run_aoc_test."""
+        self.runs += 1
+        return self.queued[min(self.runs, len(self.queued)) - 1]
+
+
+def strong_mutation() -> MutationReport:
+    """Every mutant caught."""
+    return MutationReport(caught=MUTANTS, total=MUTANTS, survivors=())
+
+
+def weak_mutation() -> MutationReport:
+    """Half the mutants survived."""
+    survivors = tuple(f"solve.x_part1__mutmut_{number}" for number in range(MUTANTS // 2))
+    return MutationReport(caught=MUTANTS // 2, total=MUTANTS, survivors=survivors)
+
+
+@dataclass
+class FakeMutation:
+    """Returns the queued mutation reports one aoc-mutate run at a time and counts the runs; never runs mutmut."""
+
+    queued: list[MutationReport] = field(default_factory=lambda: [strong_mutation()])
+    runs: int = 0
+
+    def __call__(self, _day: int) -> MutationReport:
+        """Mimic tools.pipeline.suite.mutation.mutate_day."""
         self.runs += 1
         return self.queued[min(self.runs, len(self.queued)) - 1]

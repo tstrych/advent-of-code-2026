@@ -14,6 +14,7 @@ from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, missing_kinds
 from tools.pipeline import metrics
 from tools.pipeline.accounting.spend import Role, Spend
+from tools.pipeline.suite.mutation import MutationReport
 from tools.pipeline.suite.reason import Because, PhaseReason, not_run_line
 
 
@@ -34,6 +35,7 @@ class SuiteOutcome:
     summary: SuiteSummary
     fix_rounds: int = 0
     spend: Spend = field(default_factory=Spend)
+    mutation: MutationReport = field(default_factory=MutationReport.none)
 
 
 def empty_summary(*failures: str) -> SuiteSummary:
@@ -76,7 +78,7 @@ def red_digest(suite: SuiteOutcome) -> str:
     shown = summary["failures"][: settings().pipeline.suite_failures_shown]
     failing = "; ".join(shown) or "none"
     coverage = f"coverage {summary['coverage']:.1f}% (floor {floor:.0f}%)"
-    return f"TESTS RED: missing kinds {missing} · {coverage} · failing {failing}"
+    return f"TESTS RED: missing kinds {missing} · {coverage} · {suite.mutation.text()} · failing {failing}"
 
 
 def _kind_line(kind: str, tally: KindTally) -> str:
@@ -95,7 +97,8 @@ def _heading(suite: SuiteOutcome) -> str:
     floor = settings().testing.day_coverage_floor
     fix_rounds = f"{suite.fix_rounds} of {settings().testing.fix_rounds} fix round(s)"
     verdict = suite.status.upper()
-    return f"Tests: {verdict} after {fix_rounds} · coverage {summary['coverage']:.1f}% (floor {floor:.0f}%)"
+    coverage = f"coverage {summary['coverage']:.1f}% (floor {floor:.0f}%)"
+    return f"Tests: {verdict} after {fix_rounds} · {coverage} · {suite.mutation.text()}"
 
 
 def suite_section_lines(suite: SuiteOutcome) -> list[str]:

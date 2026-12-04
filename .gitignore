@@ -33,3 +33,4 @@ mutants/
 
 # local git worktrees (git worktree add .worktrees/NAME)
 .worktrees/
+.coverage.*

@@ -30,14 +30,16 @@ pytestmark = pytest.mark.unit
 
 SIDE: Final = range(3)
 BLOCK_TREES: Final = frozenset((row, col) for row in SIDE for col in SIDE)
-DIAMOND_TREES: Final = tree_positions(".#.\n#.#\n.#.\n")
+DIAMOND_CORNERS: Final = ((0, 1), (1, 0), (1, 2), (2, 1))
+DIAMOND_TREES: Final = frozenset(DIAMOND_CORNERS)
 ELL_TREES: Final = frozenset(((0, 0), (0, 1), (1, 0)))
 SEEDS: Final = 5
 FIXED_SEED: Final = 7
 BLOCK_AXIS: Final = 5
 BLOCK_ANY: Final = 6
 DIAGONAL_TREES: Final = frozenset(((0, 0), (1, 1)))
-SCATTERED_TREES: Final = tree_positions(".#..#\n.....\n#..#.\n")
+SCATTERED_POINTS: Final = ((0, 1), (0, 4), (2, 0), (2, 3))
+SCATTERED_TREES: Final = frozenset(SCATTERED_POINTS)
 
 
 class TestAxisSquares:

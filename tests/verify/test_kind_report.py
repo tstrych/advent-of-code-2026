@@ -13,6 +13,7 @@ from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, TestKind, red_reasons, summary_line
 from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
+from tools.suite_reports import total_coverage
 from tools.verify import testing
 from tools.verify.kind_report import KindReport, TestOutcome, registered_kinds
 
@@ -159,12 +160,12 @@ class TestDayVerdict:
     def test_coverage_is_the_reports_total(self, project_scratch: Path) -> None:
         """coverage.py's total (explore.py, tests omitted by pyproject); no report is 0%; no totals is refused."""
         report_path = project_scratch / settings().testing.coverage_file
-        assert not testing.day_coverage(report_path)
+        assert not total_coverage(report_path)
         report_path.write_text(json.dumps(coverage_report()))
-        assert testing.day_coverage(report_path) == pytest.approx(SOLVE_COVERAGE)
+        assert total_coverage(report_path) == pytest.approx(SOLVE_COVERAGE)
         report_path.write_text(json.dumps({"files": {}}))
         with pytest.raises(ValidationError, match="totals"):
-            testing.day_coverage(report_path)
+            total_coverage(report_path)
 
 
 @pytest.mark.functional
