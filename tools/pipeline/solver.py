@@ -68,6 +68,7 @@ class PartSolver:
     accepted_verdicts: ClassVar[frozenset[str]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
     def __init__(self, day: int, part: int, pipeline: PipelineSettings, *, submit: bool) -> None:
+        """Set up a fresh ledger for the part; `submit` decides whether answers go to AoC."""
         self.day = day
         self.part = part
         self.submit = submit

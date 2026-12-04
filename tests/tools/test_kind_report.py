@@ -68,7 +68,7 @@ def green_summary() -> SuiteSummary:
 
 
 def run_plugin(folder: Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    """pytest with the kind plugin on one folder, in file order."""
+    """Run pytest with the kind plugin on one folder, in file order."""
     plugin = settings().testing.report_plugin
     command = [python_executable(), "-m", "pytest", "-p", plugin, "-q", "-p", "no:randomly"]
     command.extend((*extra, str(folder)))

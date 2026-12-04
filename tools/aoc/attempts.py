@@ -66,6 +66,7 @@ class AttemptLog:
     """Answers given so far for one day, both parts."""
 
     def __init__(self, day: int) -> None:
+        """Load the day's attempts.json (no file: no attempts yet)."""
         self.path = output_dir(day) / "attempts.json"
         stored = json.loads(self.path.read_text()) if self.path.exists() else []
         self.attempts = [Attempt.from_row(row) for row in stored]

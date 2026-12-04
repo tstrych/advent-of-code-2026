@@ -56,6 +56,7 @@ def without_command_noise(text: str) -> str:
 
 
 def clip(text: str, limit: int) -> str:
+    """Whitespace collapsed to single spaces, cut to `limit` characters with an ellipsis."""
     flat = " ".join(text.split())
     return flat if len(flat) <= limit else f"{flat[:limit]}…"
 
@@ -97,6 +98,7 @@ def _block_lines(block: dict[str, object]) -> list[str]:
 
 
 def entry_lines(entry: dict[str, object]) -> list[str]:
+    """Markdown for one transcript entry: the user's prompt, or the assistant's text and tool calls."""
     message = entry.get("message")
     payload = message.get("content", "") if isinstance(message, dict) else ""
     if isinstance(payload, str):

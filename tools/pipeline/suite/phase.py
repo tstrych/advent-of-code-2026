@@ -38,6 +38,7 @@ class SuitePhase:
     """Test plan → tests → aoc-test → fix rounds for one solved day."""
 
     def __init__(self, day: int, pipeline: PipelineSettings, agents: SuiteAgents) -> None:
+        """Set up a fresh ledger for the day's test phase, run by `agents`."""
         self.day = day
         self._pipeline = pipeline
         self._agents = agents

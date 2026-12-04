@@ -17,6 +17,7 @@ class DayReservations:
     """Unused day numbers handed to one test; their folders are removed when it ends."""
 
     def __init__(self) -> None:
+        """Start with no day reserved."""
         self.reserved: list[int] = []
 
     def __call__(self, day: int) -> int:

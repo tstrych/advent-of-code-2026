@@ -52,7 +52,7 @@ class DayRun:
 
 
 def checked_pytest() -> list[str]:
-    """pytest with the beartype and kind plugins loaded."""
+    """The pytest command line with the beartype and kind plugins loaded."""
     testing = settings().testing
     return [
         python_executable(),

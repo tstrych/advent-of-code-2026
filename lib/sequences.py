@@ -1,5 +1,7 @@
-"""Long sequences without simulating them: cycle detection (the classic "10^9 iterations" escape)
-and interval merging (work on ranges, never on individual values).
+"""Long sequences without simulating them.
+
+Cycle detection (the classic "10^9 iterations" escape) and interval merging (work on ranges, never on
+individual values).
 """
 
 from __future__ import annotations

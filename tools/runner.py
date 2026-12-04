@@ -11,10 +11,10 @@ from tools.runtime import python_executable
 
 
 class RunResult(TypedDict, total=False):
-    """One part's outcome: {ans, seconds[, note]} on success, {todo} when the part raises NotImplementedError,
-    {err} on a crash, {timeout} when killed.
+    """One part's outcome, as printed by the low-level runner.
 
-    The keys are the JSON wire format printed by tools/verify/run.py.
+    {ans, seconds[, note]} on success, {todo} when the part raises NotImplementedError, {err} on a crash,
+    {timeout} when killed. The keys are the JSON wire format printed by tools/verify/run.py.
     """
 
     ans: str

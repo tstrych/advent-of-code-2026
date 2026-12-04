@@ -21,6 +21,7 @@ class Article2Md(HTMLParser):
     closing_markdown: ClassVar[TagMarkdown] = (("h2", "\n"), ("p", "\n"), ("em", "**"), ("pre", "```\n"))
 
     def __init__(self) -> None:
+        """Start with empty output, outside any <article> or <pre>."""
         super().__init__()
         self.out: list[str] = []
         self.depth = 0

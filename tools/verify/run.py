@@ -1,5 +1,7 @@
-"""Low-level runner (used by check/scale). Prints one JSON line: {"ans": str, "seconds": float[, "note": str]},
-or {"todo": true} when the part (or, in diff mode, its brute force / generator) is not implemented yet.
+"""Low-level runner used by check and scale.
+
+Prints one JSON line: {"ans": str, "seconds": float[, "note": str]}, or {"todo": true} when the part
+(or, in diff mode, its brute force / generator) is not implemented yet.
 
 run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff] [--cases N]
 mode=diff: needs gen(rng)->text and bruteN(parsed) in solution/solve.py; FILE is ignored,
