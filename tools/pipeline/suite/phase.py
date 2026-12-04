@@ -14,14 +14,14 @@ from dataclasses import dataclass
 from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
 from tools.kinds import SuiteSummary, missing_kinds
-from tools.pipeline.headless import ClaudeResult, claude
+from tools.pipeline.headless import ClaudeResult, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.pipeline.ledger import PartLedger, PartResult, RunMode, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
 from tools.pipeline.suite.roles import Role
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, empty_summary, passes, skipped
 
-type Ask = Callable[[str, str, str, PipelineSettings], ClaudeResult]
+type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeResult]
 type RunSuite = Callable[[int], SuiteSummary]
 
 
@@ -41,7 +41,7 @@ class SuitePhase:
         self.day = day
         self._pipeline = pipeline
         self._agents = agents
-        self._session = ""
+        self._session: Session = NewSession()
         self._ledger = PartLedger()
 
     def run(self) -> SuiteResult:
@@ -78,9 +78,9 @@ class SuitePhase:
         model = self._pipeline.impl_model if writer else self._pipeline.plan_model
         log(f"day{self.day:02d} tests round {round_no}: {role} ({model})")
         start = RunStart.now(0, round_no, role, model)
-        reply = self._agents.ask(instruction, self._session if writer else "", model, self._pipeline)
+        reply = self._agents.ask(instruction, self._session if writer else NewSession(), model, self._pipeline)
         if writer:
-            self._session = reply.session_id or self._session
+            self._session = continued(self._session, reply.session)
         self._ledger.add_run(reply, start)
         return reply
 

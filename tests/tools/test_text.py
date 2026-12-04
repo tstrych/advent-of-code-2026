@@ -86,10 +86,14 @@ class TestPublishingText:
         [
             (f"git@{GITHUB_HOST}:someone/aoc-2026.git", "someone/aoc-2026"),
             ("https://github.com/someone/aoc.py", "someone/aoc.py"),
-            ("https://gitlab.com/someone/aoc", ""),
-            ("https://github.com/someone/aoc/extra", ""),
         ],
     )
     def test_github_repo(self, remote: str, repo: str) -> None:
-        """owner/name of a GitHub remote, "" for anything else."""
+        """owner/name of a GitHub remote."""
         assert github.github_repo(remote) == repo
+
+    @pytest.mark.parametrize("remote", ["https://gitlab.com/someone/aoc", "https://github.com/someone/aoc/extra"])
+    def test_other_remotes_raise(self, remote: str) -> None:
+        """Anything but a GitHub owner/name remote raises NotGitHubRemoteError naming the URL."""
+        with pytest.raises(github.NotGitHubRemoteError, match=remote):
+            github.github_repo(remote)

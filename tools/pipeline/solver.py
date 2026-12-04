@@ -17,7 +17,7 @@ from config.sections.automation import PipelineSettings
 from config.settings import project_root, prompt, settings
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
-from tools.pipeline.headless import ClaudeResult, claude
+from tools.pipeline.headless import ClaudeResult, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.pipeline.ledger import NextRound, PartLedger, RunMode, RunStart, Seconds, Solved, Step, Stuck
 from tools.pipeline.suite.roles import Role
@@ -33,22 +33,31 @@ def package_request(text: str, pipeline: PipelineSettings) -> str:
     return f"{pipeline.package_request_prefix}{detail}  (approve: `uv add <name>` in the project, then rerun)"
 
 
+class NoMissingModuleError(LookupError):
+    """The text holds no "No module named '...'" error naming a valid dotted module."""
+
+
 def missing_module(text: str) -> str:
-    """The dotted module name of the first "No module named '...'" error in `text`, or ""."""
+    """The dotted module name of the first "No module named '...'" error in `text`; NoMissingModuleError if none."""
     opening = "No module named '"
     _, found, rest = text.partition(opening)
-    name = rest.partition("'")[0] if found else ""
-    pieces = name.split(".")
-    valid = bool(name) and all(map(str.isidentifier, pieces))
-    return name if valid else ""
+    name = rest.partition("'")[0]
+    if not (found and name and all(map(str.isidentifier, name.split(".")))):
+        raise NoMissingModuleError(
+            f"expected {opening}<dotted.name>' in {text[-settings().pipeline.excerpt_chars :]!r}"
+        )
+    return name
 
 
 def _requested_package(reply: str, check_output: str, marker: str) -> str:
     """The implementer's NEED PACKAGE text, or one built from a "No module named" error, else ""."""
     if marker in reply:
         return reply
-    module = missing_module(check_output + reply)
-    return f"{marker} {module}: solution imports it, not installed" if module else ""
+    try:
+        module = missing_module(check_output + reply)
+    except NoMissingModuleError:
+        return ""
+    return f"{marker} {module}: solution imports it, not installed"
 
 
 def _implementation_problem(reply: ClaudeResult, check: subprocess.CompletedProcess[str], answer: str) -> str:
@@ -74,7 +83,7 @@ class PartSolver:
         self._pipeline = pipeline
         self._tag = f"day{day:02d} p{part}"
         self._plan_prompt = pipeline.plan_commands[part - 1].format(day=day)
-        self._plan_session = ""
+        self._plan_session: Session = NewSession()
         self._ledger = PartLedger()
 
     def solve(self) -> Solved | Stuck:
@@ -104,14 +113,14 @@ class PartSolver:
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
         log(f"{self._tag} round {round_no}: {role} ({model})")
         start = RunStart.now(self.part, round_no, role, model)
-        reply = claude(instruction, self._plan_session if planner else "", model, self._pipeline)
+        reply = claude(instruction, self._plan_session if planner else NewSession(), model, self._pipeline)
         self._ledger.add_run(reply, start)
         return reply
 
     def _plan(self, round_no: int) -> Step:
         """Planner step (resumed session, so revisions build on what it already read); a result stops the part."""
         reply = self._ask(self._plan_prompt, round_no, Role.PLAN)
-        self._plan_session = reply.session_id or self._plan_session
+        self._plan_session = continued(self._plan_session, reply.session)
         excerpt = reply.reply[: self._pipeline.excerpt_chars]
         if self._pipeline.need_package_marker in reply.reply:
             self._ledger.history.append(f"round {round_no}: planner requests a package: {excerpt}")

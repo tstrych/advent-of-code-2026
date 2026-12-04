@@ -66,14 +66,19 @@ def _is_name(text: str) -> bool:
     return bool(text) and (not letters or letters.isalnum())
 
 
+class NotGitHubRemoteError(ValueError):
+    """A remote URL that does not name a GitHub `owner/name` repository."""
+
+
 def github_repo(remote_url: str) -> str:
-    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git), or "" for any other remote."""
+    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git); NotGitHubRemoteError otherwise."""
     _, host, after_host = remote_url.partition("github.com")
-    if not host or after_host[:1] not in {":", "/"}:
-        return ""
     owner, slash, name_with_suffix = after_host[1:].partition("/")
     name = name_with_suffix.removesuffix(".git") or name_with_suffix
-    return f"{owner}/{name}" if slash and _is_name(owner) and _is_name(name) else ""
+    on_github = bool(host) and after_host[:1] in {":", "/"}
+    if not (on_github and slash and _is_name(owner) and _is_name(name)):
+        raise NotGitHubRemoteError(f"expected a github.com/<owner>/<name> remote, got {remote_url!r}")
+    return f"{owner}/{name}"
 
 
 def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -> str:

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary
-from tools.pipeline.headless import ClaudeResult
+from tools.pipeline.headless import ClaudeResult, Resume, Session
 from tools.pipeline.usage import ModelUsage
 
 TESTS_PER_KIND = 2
@@ -36,13 +36,15 @@ def red_summary() -> SuiteSummary:
 class FakeClaude:
     """Answers every prompt with a fixed-cost run and records (instruction, session, model)."""
 
-    calls: list[tuple[str, str, str]] = field(default_factory=list)
+    calls: list[tuple[str, Session, str]] = field(default_factory=list)
 
-    def __call__(self, instruction: str, session: str, model: str, _pipeline: PipelineSettings) -> ClaudeResult:
+    def __call__(self, instruction: str, session: Session, model: str, _pipeline: PipelineSettings) -> ClaudeResult:
         """Mimic tools.pipeline.headless.claude."""
         self.calls.append((instruction, session, model))
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
-        return ClaudeResult(reply="done", cost_usd=RUN_COST_USD, session_id=f"session-{model}", turns=1, tokens=tokens)
+        return ClaudeResult(
+            reply="done", cost_usd=RUN_COST_USD, session=Resume(f"session-{model}"), turns=1, tokens=tokens
+        )
 
 
 @dataclass

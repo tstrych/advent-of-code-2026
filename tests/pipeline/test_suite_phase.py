@@ -6,6 +6,7 @@ import pytest
 
 from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
+from tools.pipeline.headless import Resume
 from tools.pipeline.ledger import NotMeasured, PartResult, RunMode, SolvedEarlier, Stuck
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.roles import Role, Spend
@@ -53,7 +54,7 @@ def test_fix_round_resumes_the_writer_session() -> None:
     assert suite.status is SuiteStatus.GREEN
     assert suite.fix_rounds == 1
     writer_model = settings().pipeline.impl_model
-    assert fix_session == f"session-{writer_model}"
+    assert fix_session == Resume(f"session-{writer_model}")
     assert "test_unit.py::test_parse" in fix_prompt
     assert settings().testing.required_day_kinds[0] in fix_prompt
 
