@@ -74,7 +74,7 @@ class ClaudeRun:
         return self.is_error or self.reply.startswith("STUCK")
 
 
-def _command(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> list[str]:
+def claude_command(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> list[str]:
     """The CLI invocation: model, budget, permissions, the unattended rules and an optional resumed session."""
     command = [str(pipeline.claude_bin.expanduser()), "-p", instruction, "--output-format", "json"]
     command += ["--model", model, "--max-budget-usd", str(pipeline.budget_usd)]
@@ -95,7 +95,7 @@ def _json_object(stdout: str) -> dict[str, object]:
 
 def claude(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
     """Run the Claude Code CLI headless with the unattended permissions, in a new or a resumed session."""
-    command = _command(instruction, session, model, pipeline)
+    command = claude_command(instruction, session, model, pipeline)
     completed = run_in_root_within(command, pipeline.claude_timeout_s)
     if isinstance(completed, Expired):
         return ClaudeRun(reply="claude timed out", is_error=True)
