@@ -39,7 +39,8 @@
 - **Settings in `config/`**: tunables are fields of the pydantic settings (`from config.settings import settings`,
   read inside functions); a day's puzzle constants go in `solution/constants.py`; fixed vocabularies are `Enum`s.
   Module-level constants elsewhere, `X | None` / `= None`, `import sys` / `re` / `subprocess`, and any exit but
-  `tools.runtime.fail(message)` / `exit_with(status)` (EXIT001) fail the gate.
+  `tools.runtime.fail(message)` / `exit_with(status)` (EXIT001) fail the gate, and so does `0` / `""` standing in
+  for "not given" or "nothing" (FALSY001): use a typed variant, a split function or argparse presence handling.
 - **Deep, simple interfaces**: the common call is trivial for the caller; hide details behind the function.
 - **Pure and immutable by default**: no globals, no mutation of arguments; tuples/frozensets for state keys.
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
