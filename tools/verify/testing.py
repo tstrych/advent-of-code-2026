@@ -40,6 +40,11 @@ class PytestExit(IntEnum):
     USAGE_ERROR = 4
     NO_TESTS_COLLECTED = 5
 
+    @classmethod
+    def is_broken(cls, exit_code: int) -> bool:
+        """Pytest neither passed nor only had failing tests (those are listed by id): it could not run them."""
+        return exit_code not in {cls.OK, cls.TESTS_FAILED}
+
 
 @dataclass(frozen=True)
 class DayRun:
@@ -111,9 +116,7 @@ def day_coverage(report_path: Path) -> float:
 
 
 def pytest_problem(exit_code: int) -> str:
-    """Empty when pytest passed or only tests failed (those are listed by id), else its exit status by name."""
-    if exit_code in {PytestExit.OK, PytestExit.TESTS_FAILED}:
-        return ""
+    """Pytest's exit status by name."""
     names = {status.value: status.name.lower().replace("_", " ") for status in PytestExit}
     return f"pytest {names.get(exit_code, f'exit {exit_code}')}"
 
@@ -137,8 +140,9 @@ def run_day(day: int, extra: list[str]) -> bool:
     day_run = run_pytest(day, extra)
     tallies, failures = day_run.kinds["kinds"], day_run.kinds["failures"]
     summary = SuiteSummary(green=False, kinds=tallies, coverage=day_run.coverage, failures=failures)
-    problem = pytest_problem(day_run.exit_code)
-    reasons = [problem, *red_reasons(summary)] if problem else red_reasons(summary)
+    reasons = red_reasons(summary)
+    if PytestExit.is_broken(day_run.exit_code):
+        reasons = [pytest_problem(day_run.exit_code), *reasons]
     summary["green"] = not reasons
     save_summary(day, summary)
     if day_run.exit_code and day_run.report:

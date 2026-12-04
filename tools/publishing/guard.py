@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import re
+from contextlib import suppress
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
@@ -64,13 +65,14 @@ def known_secrets() -> list[str]:
     mail = notify.mail_settings()
     recipients = [address.strip() for address in mail.mail_to.split(",")]
     candidates = [
-        cookie.find_session(),
         _git("config", "--global", "user.email").strip(),
         mail.smtp_user,
         mail.smtp_password.get_secret_value(),
         mail.mail_from,
         *recipients,
     ]
+    with suppress(cookie.NoSessionError):
+        candidates.append(cookie.find_session())
     return [secret for secret in dict.fromkeys(candidates) if len(secret) >= settings().guard.min_secret_length]
 
 

@@ -25,32 +25,33 @@ def _is_none(node: object) -> TypeIs[ast.Constant]:
     return isinstance(node, ast.Constant) and node.value is None
 
 
-def _subscript_name(node: ast.Subscript) -> str:
+def _is_named(node: ast.Subscript, name: str) -> bool:
     match node.value:
-        case ast.Name(id=name) | ast.Attribute(attr=name):
-            return name
+        case ast.Name(id=found) | ast.Attribute(attr=found):
+            return found == name
         case _:
-            return ""
+            return False
 
 
-def _optional_kind(node: ast.AST) -> str:
-    """How this annotation node makes a value optional ("" when it does not)."""
+def _optional_kinds(node: ast.AST) -> Iterator[str]:
+    """How this annotation node makes a value optional: one kind, or none at all."""
     match node:
         case ast.BinOp(op=ast.BitOr(), left=left, right=right) if _is_none(left) or _is_none(right):
-            return "X | None"
-        case ast.Subscript() if _subscript_name(node) == "Optional":
-            return "Optional[X]"
-        case ast.Subscript(slice=ast.Tuple(elts=elements)) if _subscript_name(node) == "Union":
-            return "Union[..., None]" if any(_is_none(element) for element in elements) else ""
+            yield "X | None"
+        case ast.Subscript() if _is_named(node, "Optional"):
+            yield "Optional[X]"
+        case ast.Subscript(slice=ast.Tuple(elts=elements)) if _is_named(node, "Union"):
+            if any(_is_none(element) for element in elements):
+                yield "Union[..., None]"
         case _:
-            return ""
+            return
 
 
 def _annotation_findings(annotation: ast.expr, qualname: str) -> list[NoneFinding]:
     if _is_none(annotation):
         return [NoneFinding(annotation.lineno, qualname, "bare None annotation")]
-    kinds = ((node, _optional_kind(node)) for node in ast.walk(annotation))
-    return [NoneFinding(annotation.lineno, qualname, f"{kind} annotation") for node, kind in kinds if kind]
+    kinds = (kind for node in ast.walk(annotation) for kind in _optional_kinds(node))
+    return [NoneFinding(annotation.lineno, qualname, f"{kind} annotation") for kind in kinds]
 
 
 def _signature_args(arguments: ast.arguments) -> list[ast.arg]:

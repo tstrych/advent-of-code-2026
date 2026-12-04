@@ -64,7 +64,9 @@ def scaffold(day: int) -> None:
     created = create_files(day)
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
-    if not cookie.find_session():
+    try:
+        cookie.find_session()
+    except cookie.NoSessionError:
         print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
         return
     api.cmd_input(day)

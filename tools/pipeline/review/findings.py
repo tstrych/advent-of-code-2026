@@ -50,10 +50,10 @@ class FixReply(BaseModel):
 
 
 def json_object_text(reply: str) -> str:
-    """The reply from its first `{` to its last `}` ("" when it holds no object)."""
+    """The reply from its first `{` to its last `}`; the whole reply (which then fails validation) without one."""
     start, end = reply.find("{"), reply.rfind("}")
     if start < 0 or end < start:
-        return ""
+        return reply
     return reply[start : end + 1]
 
 

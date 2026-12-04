@@ -21,11 +21,8 @@ def describe_lines(text_lines: list[str]) -> str:
     return f"line length: min {shortest} max {longest}{hint}"
 
 
-def describe_ints(text: str, text_lines: list[str]) -> str:
-    """Integer count/range and the most ints on one line ("" if there are none)."""
-    numbers = ints(text)
-    if not numbers:
-        return ""
+def describe_ints(numbers: list[int], text_lines: list[str]) -> str:
+    """Integer count/range and the most ints on one line."""
     per_line = max(len(ints(line)) for line in text_lines)
     return f"ints: count {len(numbers)}, min {min(numbers)}, max {max(numbers)}, per line max {per_line}"
 
@@ -58,9 +55,9 @@ def describe(filename: str, text: str) -> list[str]:
     if len(text_blocks) > 1:
         block_sizes = [block.count("\n") + 1 for block in text_blocks]
         report.append(f"block sizes (lines): {block_sizes[: caps.peek_max_blocks]}")
-    ints_line = describe_ints(text, text_lines)
-    if ints_line:
-        report.append(ints_line)
+    numbers = ints(text)
+    if numbers:
+        report.append(describe_ints(numbers, text_lines))
     report.extend(describe_chars(text))
     report.append(f"first line: {text_lines[0][: caps.peek_max_line]}")
     report.append(f"last line:  {text_lines[-1][: caps.peek_max_line]}")

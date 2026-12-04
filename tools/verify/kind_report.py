@@ -48,13 +48,10 @@ def kinds_of(test: pytest.Item, known: tuple[str, ...]) -> list[str]:
     return sorted({marker.name for marker in test.iter_markers() if marker.name in known})
 
 
-def kind_problem(test: pytest.Item, known: tuple[str, ...]) -> str:
-    """Why a test's kind markers are wrong ("" when it has exactly one)."""
-    kinds = kinds_of(test, known)
-    if len(kinds) == 1:
-        return ""
+def kind_problem(nodeid: str, kinds: list[str]) -> str:
+    """Why a test's kind markers are wrong: the ones it has (none, or more than one)."""
     found = ", ".join(kinds) or "none"
-    return f"{test.nodeid}: found {found}"
+    return f"{nodeid}: found {found}"
 
 
 def tally_row(kind: str, counts: tuple[int, ...]) -> str:
@@ -86,11 +83,13 @@ class KindReport:
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
         """Refuse tests without exactly one kind; remember each test's kind."""
-        problems = [kind_problem(test, self.known) for test in session.items]
-        if any(problems):
+        kinds = {test.nodeid: kinds_of(test, self.known) for test in session.items}
+        wrong = {nodeid: found for nodeid, found in kinds.items() if len(found) != 1}
+        problems = [kind_problem(nodeid, found) for nodeid, found in wrong.items()]
+        if problems:
             heading = f"each test needs exactly one kind marker ({', '.join(self.known)}):"
-            raise pytest.UsageError("\n".join([heading, *filter(None, problems)]))
-        self.kind_by_test = {test.nodeid: kinds_of(test, self.known)[0] for test in session.items}
+            raise pytest.UsageError("\n".join([heading, *problems]))
+        self.kind_by_test = {nodeid: found[0] for nodeid, found in kinds.items()}
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         """Fold each setup / call / teardown report into the test's outcome."""

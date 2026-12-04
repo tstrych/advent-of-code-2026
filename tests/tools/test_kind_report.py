@@ -135,8 +135,9 @@ class TestDayVerdict:
         assert line.startswith("day02 tests RED | unit 2/4 | coverage 71% | missing smoke")
 
     def test_pytest_problem(self) -> None:
-        """Passing and failing runs say nothing (failures are listed by id); other exits are named."""
-        assert not testing.pytest_problem(pytest.ExitCode.TESTS_FAILED)
+        """Passing and failing runs are not broken (failures are listed by id); other exits are named."""
+        assert not testing.PytestExit.is_broken(pytest.ExitCode.TESTS_FAILED)
+        assert testing.PytestExit.is_broken(pytest.ExitCode.USAGE_ERROR)
         assert testing.pytest_problem(pytest.ExitCode.USAGE_ERROR) == "pytest usage error"
         assert testing.pytest_problem(-1) == "pytest exit -1"
 
