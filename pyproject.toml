@@ -94,7 +94,7 @@ select = [
     "S",          # security patterns (bandit's rules inside ruff)
     "A",          # names shadowing builtins (list, id, input...) or stdlib modules
     "RUF",
-    "TID251",     # banned APIs: sys and re outside their single home (see banned-api below)
+    "TID251",     # banned APIs: sys and re outside their single home, stdlib wall-clock time anywhere (see banned-api below)
     "PT",         # pytest style
     "ARG",        # unused arguments
     "PTH",        # pathlib instead of os.path
@@ -129,6 +129,11 @@ convention = "pep257"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "sys".msg = "Process plumbing lives in tools/runtime.py: use argparse for argv and tools.runtime.fail() to exit."
 "re".msg = "Use str methods or the `parse` package; regex only in lib/parsing.py and tools/publishing/guard.py."
+"datetime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.time".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.strftime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.localtime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
+"time.gmtime".msg = "Use whenever (Instant, ZonedDateTime, TimeDelta) and the helpers in tools/clock.py; time.monotonic/perf_counter for elapsed time."
 
 [tool.ruff.lint.per-file-ignores]
 "tools/runtime.py" = ["TID251"]

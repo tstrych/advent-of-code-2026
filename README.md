@@ -39,6 +39,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`common ← aoc ← ops ← publishing ← pipeline`, `common ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
 | [deptry](https://github.com/osprey-oss/deptry) | No code can import a package that isn't declared and locked. |
 | ruff `TID251` banned APIs | `sys` lives only in `tools/runtime.py` and `re` only in `lib/parsing.py` and the guard, so process plumbing and regexes can't spread. |
+| ruff `TID251` + [whenever](https://github.com/ariebovenberg/whenever) | stdlib `datetime` and wall-clock `time.time`/`strftime`/`localtime`/`gmtime` are banned everywhere (no adapter needed); moments are `Instant`s, AoC time is a fixed UTC offset in `tools/clock.py`, and stored timestamps without an offset fail loudly, so a naive or wrong-zone time can't be written or read. |
 | `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
 | `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
 
@@ -51,6 +52,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | Random test order exposes hidden shared state before it becomes a flaky bug. |
 | [pytest-cov](https://github.com/pytest-dev/pytest-cov) | Coverage floors (repo ≥ 50 %, each day's solution ≥ 90 %) make untested code fail the run, not just show up in a report. |
 | `kind_report` plugin | Every test declares exactly one kind marker or the run stops; results are reported per kind. |
+| [time-machine](https://github.com/adamchainz/time-machine) | Tests freeze the wall clock (`Instant.now()`) instead of monkeypatching modules, and code that depends on "now" takes it as a parameter, so time-dependent logic is tested at exact moments. |
 | [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) | A hung test fails after 60 s instead of stalling the gate or the nightly run. |
 | [mutmut](https://github.com/boxed/mutmut) (manual) | Finds tests that pass no matter what the code does. |
 
