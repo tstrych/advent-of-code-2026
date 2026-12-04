@@ -16,7 +16,7 @@ import pytest
 from config.settings import project_root, settings
 from lib.answer import Answer
 from tools.answers import Part, load_answers
-from tools.day_files import day_dir, input_dir
+from tools.day_files import day_dir, existing_days, input_dir
 from tools.runner.launch import solution_module
 
 
@@ -40,12 +40,6 @@ class AnswerCase(NamedTuple):
         return self.filename == settings().paths.input_file
 
 
-def day_numbers() -> list[int]:
-    """Days that have a folder, in order."""
-    days_root = project_root() / settings().paths.days
-    return sorted(int(folder.name.removeprefix("day")) for folder in days_root.glob("day[0-9][0-9]"))
-
-
 def day_cases(day: int) -> Iterator[AnswerCase]:
     """The expected answers recorded for one day."""
     for filename, parts in load_answers(day).items():
@@ -56,7 +50,7 @@ def day_cases(day: int) -> Iterator[AnswerCase]:
 def chosen_days(config: pytest.Config) -> list[int]:
     """The days named by --answers-day, or every day folder when none is named."""
     named: list[int] = config.getoption(settings().testing.answers_day_option)
-    return named or day_numbers()
+    return named or existing_days()
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:

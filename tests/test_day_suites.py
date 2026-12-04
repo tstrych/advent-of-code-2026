@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import project_root, settings
-from tools.day_files import day_dir, solution_files
+from tools.day_files import day_dir, existing_days, solution_files
 from tools.ops.new_day import create_files
 from tools.verify.testing import day_suite
 
@@ -34,10 +34,7 @@ def scaffold_solve(day: int) -> str:
 
 def written_days() -> list[int]:
     """Day folders whose solve.py is no longer the untouched scaffold."""
-    days_root = project_root() / settings().paths.days
-    folders = days_root.glob("day[0-9][0-9]")
-    numbers = sorted(int(folder.name.removeprefix("day")) for folder in folders)
-    return [day for day in numbers if is_written(day)]
+    return [day for day in existing_days() if is_written(day)]
 
 
 def is_written(day: int) -> bool:
