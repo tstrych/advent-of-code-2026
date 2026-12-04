@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from config.settings import settings
-from tools.lint.sources import python_files, relative
+from config.settings import repo_relative, settings
+from tools.lint.sources import python_files
 from tools.process import run_in_root
 
 pytestmark = pytest.mark.acceptance
@@ -19,7 +19,7 @@ def tracked_python_files() -> set[str]:
 
 def gated_python_files() -> set[str]:
     """Every Python file `aoc-lint` (no paths) hands to its path stages."""
-    return {relative(path) for path in python_files(list(settings().lint.repo_paths))}
+    return {repo_relative(path) for path in python_files(list(settings().lint.repo_paths))}
 
 
 def test_tracked_files_are_gated() -> None:

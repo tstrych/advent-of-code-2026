@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from config.settings import project_root, settings
+from config.settings import repo_relative, settings
 from tools.day_files import day_dir
 from tools.process import Expired, git, run_in_root_within
 
@@ -34,7 +34,7 @@ def run_gate() -> GateRun:
 
 def day_changes(day: int) -> str:
     """The day's tracked diff against HEAD and its new files, as one block of prompt text."""
-    folder = str(day_dir(day).relative_to(project_root()))
+    folder = repo_relative(day_dir(day))
     diff = git("diff", "HEAD", "--", folder).stdout.strip() or "(no changes to tracked files)"
     new_files = git("ls-files", "--others", "--exclude-standard", "--", folder).stdout.strip().splitlines()
     listed = "\n".join(f"- {path}" for path in new_files) or "- none"

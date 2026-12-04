@@ -16,9 +16,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from config.settings import settings
+from config.settings import repo_relative, settings
 from tools.lint.rules.scoped import Line
-from tools.lint.sources import python_files, relative
+from tools.lint.sources import python_files
 
 type Patterns = Iterable[str]
 type Sources = dict[str, str]
@@ -55,7 +55,7 @@ def module_name_issue(relative_path: str, word: str) -> str:
 def module_name_issues(paths: list[str]) -> list[str]:
     """Modules and packages under `paths` named utils, helpers, common, ... (NAME001 lines)."""
     lint = settings().lint
-    checked = [relative(path) for path in python_files(paths)]
+    checked = [repo_relative(path) for path in python_files(paths)]
     allowed = set(lint.module_name_allowed)
     found = [
         (path, word)
@@ -127,5 +127,5 @@ def clash_issue(clash: Clash) -> str:
 def duplicate_name_issues() -> list[str]:
     """Public names defined in two modules of one namespace, over the whole repository (NAME002 lines)."""
     lint = settings().lint
-    sources = {relative(path): path.read_text() for path in python_files(list(lint.repo_paths))}
+    sources = {repo_relative(path): path.read_text() for path in python_files(list(lint.repo_paths))}
     return [clash_issue(clash) for clash in clashes(sources, lint.name_namespaces, lint.shared_names)]

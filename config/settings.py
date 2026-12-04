@@ -59,6 +59,11 @@ def settings() -> Settings:
     return Settings()
 
 
+def repo_relative(path: Path) -> str:
+    """A path inside the project as seen from its root, with forward slashes (ValueError for one outside)."""
+    return path.relative_to(project_root()).as_posix()
+
+
 @functools.cache
 def prompt(name: str) -> str:
     """The text of config/prompts/<name>.md, stripped."""

@@ -7,7 +7,8 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from tools.lint.sources import checked_files, relative
+from config.settings import repo_relative
+from tools.lint.sources import checked_files
 
 type Line = int
 
@@ -59,7 +60,7 @@ def kept_findings(
     """(file, finding) for each file outside `homes`, unless `path::QualifiedName` is listed in `allowed`."""
     kept: list[tuple[Path, ScopedFinding]] = []
     for path in checked_files(paths, homes):
-        relative_path = relative(path)
+        relative_path = repo_relative(path)
         findings = analyse(path.read_text())
         unlisted = [finding for finding in findings if not is_allowed(relative_path, finding.qualname, allowed)]
         kept.extend((path, finding) for finding in unlisted)

@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from config.settings import project_root, settings
+from config.settings import repo_relative, settings
 from tools.answers import Part, load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
@@ -56,7 +56,7 @@ def fetch_input(day: int) -> None:
     """Fetch the personal input once into days/dayNN/input/input.txt."""
     input_path = input_files(day).real_input
     if input_path.exists() and input_path.read_text().strip():
-        print(f"cached {input_path.relative_to(project_root())}")
+        print(f"cached {repo_relative(input_path)}")
         return
     input_path.write_text(get_page(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")

@@ -18,10 +18,10 @@ from pathlib import Path
 
 from whenever import Instant
 
-from config.settings import project_root, settings
+from config.settings import repo_relative, settings
 from tools.clock import file_stamp
 from tools.commands import check_command, quality_command
-from tools.day_files import day_dir, output_files
+from tools.day_files import day_dir, output_files, solution_dir
 from tools.process import Completed, git, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
@@ -32,14 +32,10 @@ def _first_line(completed: Completed) -> str:
     return lines[0] if lines else "(no output)"
 
 
-def _relative(path_text: object) -> str:
-    return str(path_text).replace(f"{project_root()}/", "")
-
-
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
     check = _first_line(run_in_root(check_command([day])))
-    solution_folder = _relative(day_dir(day) / "solution")
+    solution_folder = repo_relative(solution_dir(day))
     lint = _first_line(run_in_root(quality_command([solution_folder], "--no-fix")))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
@@ -102,9 +98,9 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     archived = archive_email(day, subject, body)
     message = f"day {day:02d}: {subject}"
     if not solved:
-        return commit_and_open_pull_request(day, [_relative(archived)], message, archived)
+        return commit_and_open_pull_request(day, [repo_relative(archived)], message, archived)
     output_files(day).agent_log.write_text(agent_log.render(day, runs))
-    return commit_and_open_pull_request(day, [_relative(day_dir(day))], message, archived)
+    return commit_and_open_pull_request(day, [repo_relative(day_dir(day))], message, archived)
 
 
 def main() -> None:
@@ -113,7 +109,7 @@ def main() -> None:
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
     plan = output_files(day).plan
-    print(commit_and_open_pull_request(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
+    print(commit_and_open_pull_request(day, [repo_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
 
 
 if __name__ == "__main__":
