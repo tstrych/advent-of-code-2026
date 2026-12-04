@@ -9,7 +9,7 @@ import pytest
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.day_files import Answers
-from tools.pipeline import auto, journal
+from tools.pipeline import auto
 from tools.pipeline.ledger import NotMeasured, RunMode, Solved, SolvedEarlier
 from tools.pipeline.suite.roles import Spend
 
@@ -21,10 +21,6 @@ DAY = 2
 def accepted_answers(_day: int) -> Answers:
     """Both parts already accepted by AoC."""
     return {"input.txt": {"p1": "11", "p2": "22"}}
-
-
-def ignore_log(_message: str) -> None:
-    """Keep the test output quiet."""
 
 
 @dataclass
@@ -46,25 +42,24 @@ class SolverSpy:
 
 
 @pytest.fixture
-def spy(monkeypatch: pytest.MonkeyPatch) -> SolverSpy:
-    """Accepted answers on record, a recording solver, and a silent log."""
-    solver_spy = SolverSpy()
+def solver_spy(monkeypatch: pytest.MonkeyPatch) -> SolverSpy:
+    """Accepted answers on record, and a recording solver."""
+    recording_solver = SolverSpy()
     monkeypatch.setattr(auto, "load_answers", accepted_answers)
-    monkeypatch.setattr(auto, "PartSolver", solver_spy)
-    monkeypatch.setattr(journal, "log", ignore_log)
-    return solver_spy
+    monkeypatch.setattr(auto, "PartSolver", recording_solver)
+    return recording_solver
 
 
-def test_rerun_solves_parts_already_accepted(spy: SolverSpy) -> None:
+def test_rerun_solves_parts_already_accepted(solver_spy: SolverSpy) -> None:
     """With rerun on, both parts are solved again instead of being skipped."""
     mode = auto.run_mode(no_submit=False, rerun=True)
     auto.solve_day(DAY, settings().pipeline, mode)
-    assert spy.solved_parts == [1, 2]
-    assert spy.modes == [RunMode.RERUN, RunMode.RERUN]
+    assert solver_spy.solved_parts == [1, 2]
+    assert solver_spy.modes == [RunMode.RERUN, RunMode.RERUN]
 
 
-def test_normal_run_skips_parts_already_accepted(spy: SolverSpy) -> None:
+def test_normal_run_skips_parts_already_accepted(solver_spy: SolverSpy) -> None:
     """Without rerun, accepted parts are reported as solved earlier and not solved again."""
     outcomes = auto.solve_day(DAY, settings().pipeline, auto.run_mode(no_submit=False, rerun=False))
-    assert not spy.solved_parts
+    assert not solver_spy.solved_parts
     assert list(outcomes.values()) == [SolvedEarlier("11"), SolvedEarlier("22")]

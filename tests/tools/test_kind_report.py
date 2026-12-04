@@ -61,8 +61,8 @@ def phase(when: Phase, outcome: PhaseOutcome) -> pytest.TestReport:
     return pytest.TestReport("x.py::t", ("x.py", 0, "t"), {}, outcome, "", when)
 
 
-def green_summary() -> SuiteSummary:
-    """A day whose every required kind passed, fully covered."""
+def all_kinds_passing() -> SuiteSummary:
+    """A day whose every required kind passed (three tests each), fully covered."""
     tallies = dict.fromkeys(settings().testing.required_day_kinds, PASSING)
     return SuiteSummary(green=True, kinds=tallies, coverage=100, failures=[])
 
@@ -121,7 +121,7 @@ class TestDayVerdict:
 
     def test_green_day_has_no_reasons(self) -> None:
         """All kinds, full coverage, no failures: green."""
-        summary = green_summary()
+        summary = all_kinds_passing()
         assert not red_reasons(summary)
         line = summary_line(2, summary, [])
         assert line.startswith("day02 tests GREEN | smoke 3 · unit 3")

@@ -64,7 +64,7 @@ class TestFormats:
 
 
 @pytest.mark.unit
-class TestParsing:
+class TestTimestampParsing:
     """Timestamps read back from files: old and new shapes accepted, anything zoneless refused."""
 
     @pytest.mark.parametrize(

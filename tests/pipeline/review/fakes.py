@@ -61,7 +61,7 @@ def red_gate() -> GateRun:
     return GateRun(green=False, output="quality gate (aoc-lint, whole repo)....Failed\nsolve.py:3 too complex")
 
 
-def day_changes(_day: int) -> str:
+def fixed_day_changes(_day: int) -> str:
     """A fixed diff instead of git."""
     return "diff --git a/days/day03/solution/solve.py"
 

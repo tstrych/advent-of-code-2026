@@ -15,7 +15,7 @@
 ## Process (from obra/superpowers + Kent Beck's TDD / Tidy First)
 - **Test first.** The puzzle example goes into `input/example1.txt` + `output/answers.json` before any solution code, and the
   check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file next to it
-  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/test_lib.py` first.
+  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/lib/test_<module>.py` first.
 - **Evidence before claims.** Never say "done", "works" or "should pass" without running `aoc-check` and
   `aoc-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
 - **Root cause before fixes.** On a FAIL, wrong answer or crash: read the error, reproduce on the smallest input,

@@ -1,4 +1,4 @@
-"""Unit and property tests for the search helpers in lib/: bfs, dijkstra (sequences live in test_lib_sequences)."""
+"""Unit and property tests for the search helpers in lib/: bfs, dijkstra (sequences live in test_sequences.py)."""
 
 from __future__ import annotations
 

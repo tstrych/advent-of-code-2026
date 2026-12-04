@@ -50,7 +50,7 @@ class TestColors:
         assert total_distance(program) == WORKED_DISTANCE
 
 
-class TestGreedyOrder:
+class TestGreedyOrderExamples:
     """Small cases for the greedy reordering."""
 
     def test_farthest_available_skips_used_up_colors(self) -> None:

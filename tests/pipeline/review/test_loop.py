@@ -13,7 +13,7 @@ from tests.pipeline.review.fakes import (
     FakeGate,
     ScriptedReview,
     always_green,
-    day_changes,
+    fixed_day_changes,
     red_then_green,
 )
 from tools.pipeline.ledger import RunMode
@@ -34,7 +34,7 @@ def green_suite() -> SuiteOutcome:
 
 def run_loop(claude: ScriptedReview, gate: FakeGate, mode: RunMode = RunMode.SUBMIT) -> ReviewOutcome:
     """The loop for a day with a green suite."""
-    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=day_changes)
+    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=fixed_day_changes)
     return phase.review_for(DAY, settings().pipeline, green_suite(), mode, agents)
 
 
@@ -119,7 +119,7 @@ def test_dry_run_skips_the_loop() -> None:
 def test_red_suite_skips_the_loop() -> None:
     """A day whose tests are red is not reviewed."""
     claude, gate = ScriptedReview([CLEAN_REVIEW]), always_green()
-    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=day_changes)
+    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=fixed_day_changes)
     red = SuiteOutcome(SuiteStatus.RED, "", empty_summary("failing"))
     review = phase.review_for(DAY, settings().pipeline, red, RunMode.RERUN, agents)
     assert review.status is ReviewStatus.SKIPPED

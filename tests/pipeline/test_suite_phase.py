@@ -17,16 +17,6 @@ pytestmark = pytest.mark.functional
 DAY = 3
 
 
-def ignore_log(_message: str) -> None:
-    """Keep logs/auto.log untouched."""
-
-
-@pytest.fixture(autouse=True)
-def quiet(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No journal lines from the phase."""
-    monkeypatch.setattr(phase, "log", ignore_log)
-
-
 def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = RunMode.SUBMIT) -> SuiteOutcome:
     """The phase for a day whose two parts are solved."""
     outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}

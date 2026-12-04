@@ -1,4 +1,4 @@
-"""Unit and property tests for lib/: parsing, grids, intervals, process map (search lives in test_lib_search)."""
+"""Unit and property tests for lib/: parsing, grids, intervals, process map (search lives in test_search.py)."""
 
 from __future__ import annotations
 
