@@ -39,3 +39,11 @@ def test_cli_fails_with_the_setup_message(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("sys.argv", ["aoc", "puzzle", "1"])
     with pytest.raises(StoppedError, match=MESSAGE):
         api.main()
+
+
+@pytest.mark.regression
+def test_no_keychain_tool_means_no_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On Linux CI there is no `security` command: the lookup reports no session instead of crashing the guard."""
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(cookie.NoSessionError):
+        cookie.keychain_session("aoc-session")

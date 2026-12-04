@@ -51,6 +51,7 @@ class AocSettings(Section):
     session: SecretStr = SecretStr("")
     session_file: Path = Path("~/.config/aoc/session")
     keychain_service: str = "aoc-session"
+    keychain_tool: str = "security"
     http_timeout_s: PositiveFloat = 30
     chars_per_token: PositiveInt = 4
 
