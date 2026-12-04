@@ -91,6 +91,8 @@ class TestingSettings(Section):
     scratch_prefix: str = ".aoc-test-"
     kind_summary_file: str = "kinds.json"
     coverage_file: str = "coverage.json"
+    crosshair_condition_timeout_s: PositiveFloat = 2
+    crosshair_run_timeout_s: PositiveFloat = 50
 
     beartype_plugin: str = "tests.beartype_plugin"
     type_checked_packages: str = "config,lib,tools,days"
