@@ -15,7 +15,8 @@ reviewed (tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a sep
 pipeline.review_rounds fix rounds; not on --no-submit), reported, recorded in usage, published (only with a green
 suite and a clean review) and e-mailed. Submissions are made by the
 runner, not by Claude, so the LLM can never spam AoC. The email reports the round each part was solved in, or
-the reason plus history. Exit 1 when any processed day has a stuck part.
+the reason plus history. Exit 1 when any processed day has a stuck part; no AoC session cookie stops with how to
+set one up.
 Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().aoc` (event days and timezone),
 overridable with AOC_PIPELINE__* / AOC_AOC__* in the environment or .env.
 """
@@ -27,6 +28,7 @@ import argparse
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.answers import Part, load_answers
+from tools.aoc.cookie import NoSessionError
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger
 from tools.pipeline.dispatch.agents import DayAgents
@@ -35,7 +37,7 @@ from tools.pipeline.report import DayReport, day_tokens, record_usage
 from tools.pipeline.review.phase import review_for
 from tools.pipeline.suite.phase import suite_for
 from tools.publishing import pull_request
-from tools.runtime import exit_with
+from tools.runtime import exit_with, fail
 
 
 def accepted_parts(day: int, mode: ledger.RunMode) -> dict[Part, ledger.SolvedEarlier]:
@@ -93,6 +95,14 @@ def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
     return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
 
 
+def run_requested(requested: int | Scheduled, mode: ledger.RunMode) -> list[DayReport]:
+    """Sync the base branch, then run every day the CLI asked for; the days' reports in order."""
+    pipeline = settings().pipeline
+    journal.log(pull_request.sync_base())
+    agents = DayAgents()
+    return [run_day(day, pipeline, mode, agents) for day in requested_days(requested, pipeline, mode)]
+
+
 def main() -> None:
     """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
@@ -102,11 +112,10 @@ def main() -> None:
     modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
     args = parser.parse_args()
     mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
-    pipeline = settings().pipeline
-    journal.log(pull_request.sync_base())
-    days = requested_days(args.day, pipeline, mode)
-    agents = DayAgents()
-    reports = [run_day(day, pipeline, mode, agents) for day in days]
+    try:
+        reports = run_requested(args.day, mode)
+    except NoSessionError as missing:
+        fail(f"aoc-auto needs an AoC session to fetch and submit: {missing}")
     if any(report.stuck_parts for report in reports):
         exit_with(1)
 
