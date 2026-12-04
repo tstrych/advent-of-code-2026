@@ -1,6 +1,6 @@
 """Publish a day to GitHub as a pull request: solution, plan and agent log on success, the status e-mail always.
 
-usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits)
+usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits; refused while `aoc-test DAY` is red)
 
 Each publish commits locally, pushes a fresh day/NN-<timestamp> branch and opens a PR whose body is the e-mail;
 CI runs the gate on it and merges it when green (see tools/publishing/pull_request.py).
@@ -14,17 +14,19 @@ blocked is unstaged and reported, and nothing is pushed.
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from whenever import Instant
 
 from config.settings import repo_relative, settings
 from tools.clock import file_stamp
-from tools.commands import check_command, quality_command
+from tools.commands import check_command, day_tests_command, quality_command
 from tools.day_files import day_dir, output_files, solution_dir
 from tools.process import Completed, git, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
+from tools.runtime import fail
 
 
 def _first_line(completed: Completed) -> str:
@@ -83,13 +85,40 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     return commit_and_open_pull_request(day, [repo_relative(day_dir(day))], message, archived)
 
 
+@dataclass(frozen=True)
+class GreenSuite:
+    """`aoc-test DAY` passed."""
+
+
+@dataclass(frozen=True)
+class RedSuite:
+    """`aoc-test DAY` failed; `verdict` is its one-line summary."""
+
+    verdict: str
+
+
+def day_suite(day: int) -> GreenSuite | RedSuite:
+    """`aoc-test DAY` run afresh: the same check the pipeline gates publishing on."""
+    suite = run_in_root(day_tests_command(day))
+    if suite.succeeded:
+        return GreenSuite()
+    verdict_lines = suite.stdout.strip().splitlines() or [f"aoc-test {day} exited {suite.status}"]
+    return RedSuite(verdict_lines[-1])
+
+
 def main() -> None:
-    """CLI entry point: commit and push days/dayNN as it is now."""
+    """CLI entry point: commit and push days/dayNN as it is now, unless the day's test suite is red."""
     parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
-    plan = output_files(day).plan
-    print(commit_and_open_pull_request(day, [repo_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
+    match day_suite(day):
+        case RedSuite(verdict=verdict):
+            fail(f"NOT published, the day's tests are not green: {verdict}")
+        case GreenSuite():
+            plan = output_files(day).plan
+            print(
+                commit_and_open_pull_request(day, [repo_relative(day_dir(day))], f"day {day:02d}: manual update", plan)
+            )
 
 
 if __name__ == "__main__":
