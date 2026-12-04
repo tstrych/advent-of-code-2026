@@ -65,7 +65,7 @@ def _implementation_problem(reply: ClaudeResult, check: subprocess.CompletedProc
 class PartSolver:
     """Plan → implement → verify → submit rounds for one part of one day."""
 
-    accepted_verdicts: ClassVar[frozenset[str]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
+    accepted_verdicts: ClassVar[frozenset[Verdict]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
     def __init__(self, day: int, part: int, pipeline: PipelineSettings, *, submit: bool) -> None:
         """Set up a fresh ledger for the part; `submit` decides whether answers go to AoC."""
@@ -162,18 +162,19 @@ class PartSolver:
     def _submit_answer(self, round_no: int, answer: str) -> Step:
         """Submit step (waits out rate limits); a wrong answer sends the verdict back to the planner."""
         rerun = self._pipeline.rerun
-        verdict = api.submit(self.day, self.part, answer, offline=rerun)
+        outcome = api.submit(self.day, self.part, answer, offline=rerun)
         self._ledger.submissions += 1
-        while verdict.startswith(Verdict.RATE_LIMITED):
-            log(f"{self._tag} {verdict}; sleeping {self._pipeline.rate_limit_sleep_s}s")
+        while outcome.verdict is Verdict.RATE_LIMITED:
+            log(f"{self._tag} {outcome}; sleeping {self._pipeline.rate_limit_sleep_s}s")
             time.sleep(self._pipeline.rate_limit_sleep_s)
-            verdict = api.submit(self.day, self.part, answer)
+            outcome = api.submit(self.day, self.part, answer)
         action = "checked against the accepted answer" if rerun else "submitted"
-        log(f"{self._tag} {action} {answer}: {verdict}")
-        self._ledger.history.append(f"round {round_no}: {action} {answer} → {verdict}")
-        if verdict in self.accepted_verdicts:
+        log(f"{self._tag} {action} {answer}: {outcome}")
+        self._ledger.history.append(f"round {round_no}: {action} {answer} → {outcome}")
+        if outcome.verdict in self.accepted_verdicts:
             return self._ledger.outcome(round_no, answer=answer)
-        if not verdict.startswith(Verdict.REJECTED):
+        if outcome.verdict is not Verdict.REJECTED:
             self._ledger.wrong_answers += 1
-        self._plan_prompt = prompt("revise_after_wrong").format(answer=answer, part=self.part, verdict=verdict)
+        revise = prompt("revise_after_wrong")
+        self._plan_prompt = revise.format(answer=answer, part=self.part, verdict=str(outcome))
         return NextRound()

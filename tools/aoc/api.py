@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 from config.settings import settings
 from tools.aoc import reply
 from tools.aoc.article import Article2Md
-from tools.aoc.attempts import AttemptLog, Verdict
+from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
 from tools.common import input_dir, load_answers, output_dir, save_answers
 
@@ -73,30 +73,34 @@ def cmd_puzzle(day: int) -> None:
     print(f"saved puzzle.md ({parts} part{plural}, ~{tokens} tokens)")
 
 
-def _online_verdict(day: int, part: int, answer: str) -> str:
-    return reply.verdict(post(f"day/{day}/answer", {"level": part, "answer": answer}))
+def _judge(attempt_log: AttemptLog, day: int, part: int, answer: str, *, offline: bool) -> Outcome:
+    """Offline: compared with the accepted answer. Else AoC's verdict, unless attempts.json refuses the answer."""
+    if offline:
+        return attempt_log.offline_verdict(part, answer)
+    match attempt_log.refusal(part, answer):
+        case Refused() as refused:
+            return refused.outcome()
+        case Allowed():
+            return reply.verdict(post(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
-def submit(day: int, part: int, answer: str, *, offline: bool = False) -> str:
+def submit(day: int, part: int, answer: str, *, offline: bool = False) -> Outcome:
     """Submit an answer unless attempts.json proves it wrong (saves a lockout minute).
 
     offline=True (re-runs) never contacts AoC: the answer is compared with the one AoC already accepted.
-    Returns: right | too high | too low | wrong | already solved | rejected: ... | rate limited: ...
+    Returns an Outcome: right | too high | too low | wrong | already solved | rejected (reason) | rate limited (wait).
     A right answer is saved to answers.json (input.txt pN), so it becomes a regression test.
     """
     attempt_log = AttemptLog(day)
-    if offline:
-        verdict = attempt_log.offline_verdict(part, answer)
-    else:
-        verdict = attempt_log.refusal(part, answer) or _online_verdict(day, part, answer)
-    if verdict.startswith((Verdict.RATE_LIMITED, Verdict.REJECTED)):
-        return verdict
-    attempt_log.record(part, answer, verdict)
-    if verdict == Verdict.RIGHT:
+    outcome = _judge(attempt_log, day, part, answer, offline=offline)
+    if not outcome.verdict.judged:
+        return outcome
+    attempt_log.record(part, answer, outcome)
+    if outcome.verdict is Verdict.RIGHT:
         answers = load_answers(day)
         answers.setdefault("input.txt", {})[f"p{part}"] = answer
         save_answers(day, answers)
-    return verdict
+    return outcome
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -113,8 +117,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def _cmd_submit(day: int, part: int, answer: str) -> None:
     previous = len(AttemptLog(day).for_part(part))
-    verdict = submit(day, part, answer)
-    print(f"day{day:02d} p{part} {answer}: {verdict} (previous attempts: {previous})")
+    outcome = submit(day, part, answer)
+    print(f"day{day:02d} p{part} {answer}: {outcome} (previous attempts: {previous})")
 
 
 def main() -> None:

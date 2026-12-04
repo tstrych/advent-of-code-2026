@@ -7,7 +7,7 @@ from whenever import Instant
 
 from config.settings import settings
 from tests.conftest import DayReservations
-from tools.aoc.attempts import Attempt, AttemptLog, Verdict
+from tools.aoc.attempts import Attempt, AttemptLog, Outcome, Verdict
 from tools.common import Answers, AnswersFormatError, load_answers, output_dir, save_answers
 
 pytestmark = pytest.mark.component
@@ -54,8 +54,8 @@ class TestAttemptsFile:
         """Recorded attempts come back in order from a fresh log of the same day."""
         day = throwaway_day(FILES_DAY)
         writer = AttemptLog(day)
-        writer.record(1, "100", Verdict.TOO_HIGH)
-        writer.record(1, "42", Verdict.RIGHT)
+        writer.record(1, "100", Outcome(Verdict.TOO_HIGH))
+        writer.record(1, "42", Outcome(Verdict.RIGHT))
         reread = AttemptLog(day).attempts
         assert reread == writer.attempts
         verdicts = [(attempt.answer, attempt.verdict) for attempt in reread]

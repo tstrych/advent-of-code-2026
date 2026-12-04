@@ -51,9 +51,9 @@ def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> atte
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
     monkeypatch.setattr(attempts, "output_dir", lambda _day: tmp_path)
     writer = attempts.AttemptLog(LOG_DAY)
-    writer.record(1, UPPER, TOO_HIGH)
-    writer.record(1, LOWER, TOO_LOW)
-    writer.record(2, ACCEPTED, "right")
+    writer.record(1, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
+    writer.record(1, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))
+    writer.record(2, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
     return attempts.AttemptLog(LOG_DAY)
 
 
@@ -87,10 +87,10 @@ class TestAttemptLog:
     @pytest.mark.parametrize(
         ("part", "guess", "refusal_start"),
         [
-            (1, UPPER, "rejected: already tried 100"),
-            (1, "150", "rejected: 150 impossible, 100 was too high"),
-            (1, "30", "rejected: 30 impossible, 40 was too low"),
-            (2, ACCEPTED, "rejected: already tried 7"),
+            (1, UPPER, "already tried 100"),
+            (1, "150", "150 impossible, 100 was too high"),
+            (1, "30", "30 impossible, 40 was too low"),
+            (2, ACCEPTED, "already tried 7"),
         ],
     )
     def test_refuses_doomed_guesses(
@@ -102,17 +102,19 @@ class TestAttemptLog:
     ) -> None:
         """Repeated and out-of-bounds guesses come back with the reason."""
         refusal = attempt_log.refusal(part, guess)
-        assert refusal.startswith(refusal_start)
+        assert isinstance(refusal, attempts.Refused)
+        assert refusal.reason.startswith(refusal_start)
+        assert str(refusal.outcome()).startswith(f"rejected: {refusal_start}")
 
     @pytest.mark.parametrize(("part", "guess"), [(1, "70"), (2, "8")])
     def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
         """A new guess inside the bounds may be sent."""
-        assert not attempt_log.refusal(part, guess)
+        assert attempt_log.refusal(part, guess) == attempts.Allowed()
 
     def test_records_the_frozen_moment_in_iso_utc(self, attempt_log: attempts.AttemptLog) -> None:
         """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
         with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
-            attempt_log.record(2, ACCEPTED, "right")
+            attempt_log.record(2, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
         assert attempt_log.attempts[-1].to_row()["at"] == "2026-12-01T06:00:00Z"
 
     def test_legacy_rows_still_load(self, attempt_log: attempts.AttemptLog) -> None:
@@ -130,9 +132,9 @@ class TestAttemptLog:
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
-        assert attempt_log.offline_verdict(2, ACCEPTED) == "right"
-        assert attempt_log.offline_verdict(2, "8").startswith("wrong")
-        assert attempt_log.offline_verdict(1, "70").startswith("rejected: no accepted answer")
+        assert attempt_log.offline_verdict(2, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
+        assert str(attempt_log.offline_verdict(2, "8")) == "wrong (differs from the answer AoC accepted)"
+        assert str(attempt_log.offline_verdict(1, "70")).startswith("rejected: no accepted answer")
 
 
 @pytest.mark.unit

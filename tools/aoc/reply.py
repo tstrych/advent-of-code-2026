@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from tools.aoc.attempts import Verdict
+from tools.aoc.attempts import Outcome, Verdict
 
 
 class ReplyMarker(StrEnum):
@@ -38,9 +38,10 @@ def _wait_time(reply: str) -> str:
     return wait if found and ended and "\n" not in wait else "?"
 
 
-def verdict(html: str) -> str:
-    """Classify AoC's reply page: the first ReplyMarker found in the <article> text, else "wrong"."""
+def verdict(html: str) -> Outcome:
+    """Classify AoC's reply page: rate limited (with the wait), the first ReplyMarker in the <article>, else wrong."""
     reply = _reply_text(html)
     if "answer too recently" in reply:
-        return f"{Verdict.RATE_LIMITED}: {_wait_time(reply)}"
-    return next((Verdict[marker.name] for marker in ReplyMarker if marker in reply), Verdict.WRONG)
+        return Outcome(Verdict.RATE_LIMITED, _wait_time(reply))
+    found = next((Verdict[marker.name] for marker in ReplyMarker if marker in reply), Verdict.WRONG)
+    return Outcome(found)

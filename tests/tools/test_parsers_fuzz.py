@@ -58,9 +58,10 @@ def test_article_to_markdown_never_raises(page: str) -> None:
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)
 @given(joined(REPLY_PIECES))
 def test_reply_verdict_is_always_a_known_verdict(page: str) -> None:
-    """Any page gives one of the Verdict values, or `rate limited: <wait>`."""
+    """Any page gives one of the Verdict values; only a rate limit carries a detail (the wait)."""
     found = reply.verdict(page)
-    assert found in set(Verdict) or found.startswith(f"{Verdict.RATE_LIMITED}: ")
+    assert found.verdict in set(Verdict)
+    assert found.verdict is Verdict.RATE_LIMITED or not found.detail
 
 
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)

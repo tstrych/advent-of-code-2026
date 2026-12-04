@@ -29,6 +29,46 @@ class Verdict(StrEnum):
     REJECTED = "rejected"
     RATE_LIMITED = "rate limited"
 
+    @property
+    def judged(self) -> bool:
+        """True when the answer was judged (by AoC or the accepted answer on record); False for local refusals."""
+        return self not in {Verdict.REJECTED, Verdict.RATE_LIMITED}
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """A verdict plus its detail: the reason of a refusal, the wait of a rate limit, a remark on a judgement."""
+
+    verdict: Verdict
+    detail: str = ""
+
+    def __str__(self) -> str:
+        """`rejected: <reason>`, `rate limited: <wait>`, `wrong (<remark>)`, or the bare verdict."""
+        if not self.detail:
+            return str(self.verdict)
+        if self.verdict.judged:
+            return f"{self.verdict} ({self.detail})"
+        return f"{self.verdict}: {self.detail}"
+
+
+@dataclass(frozen=True)
+class Allowed:
+    """The answer may be sent to AoC."""
+
+
+@dataclass(frozen=True)
+class Refused:
+    """The answer must not be sent: AoC would reject it anyway, for `reason`."""
+
+    reason: str
+
+    def outcome(self) -> Outcome:
+        """The REJECTED outcome this refusal stands for."""
+        return Outcome(Verdict.REJECTED, self.reason)
+
+
+type Clearance = Allowed | Refused
+
 
 @dataclass(frozen=True)
 class Attempt:
@@ -77,28 +117,28 @@ class AttemptLog:
         """Earlier attempts for one part, oldest first."""
         return [attempt for attempt in self.attempts if attempt.part == part]
 
-    def refusal(self, part: int, answer: str) -> str:
-        """Why `answer` must not be sent (repeated or impossible guess), or "" if it may be."""
+    def refusal(self, part: int, answer: str) -> Clearance:
+        """Refused (repeated or impossible guess, with the reason) or Allowed."""
         for earlier in self.for_part(part):
             if earlier.answer == answer:
-                return f"{Verdict.REJECTED}: already tried {answer} ({earlier.verdict})"
+                return Refused(f"already tried {answer} ({earlier.verdict})")
             if earlier.rules_out(answer):
-                return f"{Verdict.REJECTED}: {answer} impossible, {earlier.answer} was {earlier.verdict}"
-        return ""
+                return Refused(f"{answer} impossible, {earlier.answer} was {earlier.verdict}")
+        return Allowed()
 
-    def offline_verdict(self, part: int, answer: str) -> str:
+    def offline_verdict(self, part: int, answer: str) -> Outcome:
         """Re-run verdict without AoC: compare with the answer AoC accepted earlier."""
         accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict == Verdict.RIGHT]
         if not accepted:
-            return f"{Verdict.REJECTED}: no accepted answer on record to compare with"
+            return Outcome(Verdict.REJECTED, "no accepted answer on record to compare with")
         if answer == accepted[-1]:
-            return Verdict.RIGHT
-        return f"{Verdict.WRONG} (differs from the answer AoC accepted)"
+            return Outcome(Verdict.RIGHT)
+        return Outcome(Verdict.WRONG, "differs from the answer AoC accepted")
 
-    def record(self, part: int, answer: str, verdict: str) -> None:
-        """Append a verdict, stamped now to the second (what the file keeps), and save the log."""
+    def record(self, part: int, answer: str, outcome: Outcome) -> None:
+        """Append an outcome (stored as its text), stamped now to the second (what the file keeps), and save."""
         answered_at = Instant.now().round("second", mode="floor")
-        self.attempts.append(Attempt(part, answer, verdict, answered_at))
+        self.attempts.append(Attempt(part, answer, str(outcome), answered_at))
         rows = [attempt.to_row() for attempt in self.attempts]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(f"{json.dumps(rows, indent=1)}\n")
