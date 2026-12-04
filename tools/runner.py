@@ -14,11 +14,11 @@ from tools.runtime import python_executable
 
 @dataclass(frozen=True)
 class Answered:
-    """The part returned an answer after `seconds`; `note` is the runner's remark (diff mode), often empty."""
+    """The part returned an answer after `seconds`, with the runner's remarks (diff mode only, so usually none)."""
 
     answer: str
     seconds: float
-    note: str = ""
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,4 +88,4 @@ def _validated_run_outcome(stdout: str) -> RunOutcome:
     if not isinstance(answer, str) or not isinstance(seconds, int | float):
         return Crashed(f"runner printed {raw!r}, expected ans (string) and seconds (number), or todo")
     note = raw.get("note")
-    return Answered(answer, float(seconds), note if isinstance(note, str) else "")
+    return Answered(answer, float(seconds), (note,) if isinstance(note, str) else ())

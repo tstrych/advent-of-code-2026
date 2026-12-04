@@ -115,8 +115,8 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
 def _diff_entry(part: Part, outcome: RunOutcome) -> tuple[str, bool]:
     """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
     match outcome:
-        case Answered(answer=DiffVerdict.MISMATCH, note=note):
-            return f"diff.{part.key} {note}", True
+        case Answered(answer=DiffVerdict.MISMATCH, notes=notes):
+            return f"diff.{part.key} {'; '.join(notes)}", True
         case Answered(answer=DiffVerdict.OK):
             return f"diff.{part.key} ok", False
         case Crashed(error=error):
