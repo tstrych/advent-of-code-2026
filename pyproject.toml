@@ -202,3 +202,14 @@ exclude = ["^tools/template/"]
 [[tool.mypy.overrides]]
 module = ["z3.*", "networkx.*", "sympy.*", "parse.*", "joblib.*", "numba.*", "sortedcontainers.*", "scipy.*"]
 ignore_missing_imports = true
+
+# ---------------------------------------------------------------- mutation testing of lib/
+# uv run mutmut run, then uv run mutmut results (survivors) / mutmut show NAME; nightly: .github/workflows/mutation.yml.
+# The "mutation" hypothesis profile (tests/conftest.py) is derandomised, because mutmut reruns the same tests in one
+# process; test_formal.py is left out (each run starts CrossHair). spawn: forked workers hang on macOS.
+[tool.mutmut]
+source_paths = ["lib/"]
+also_copy = ["config/", "tools/"]
+pytest_add_cli_args = ["-p", "no:randomly", "--hypothesis-profile=mutation", "--ignore=tests/lib/test_formal.py"]
+pytest_add_cli_args_test_selection = ["tests/lib/"]
+process_isolation = "spawn"

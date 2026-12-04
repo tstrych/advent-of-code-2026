@@ -8,9 +8,17 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck
+from hypothesis import settings as hypothesis_settings
 
 from config.settings import project_root, settings
 from tools.day_files import day_dir
+
+hypothesis_settings.register_profile(
+    "mutation",
+    derandomize=True,
+    suppress_health_check=[HealthCheck.differing_executors],
+)
 
 
 class DayReservations:
