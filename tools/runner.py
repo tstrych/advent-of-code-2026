@@ -60,9 +60,11 @@ def run_part(
     cmd = [python_executable(), "-m", "tools.verify.run", str(day), str(part), filename, "--mode", mode]
     for assignment in options.get("kw", []):
         cmd.extend(("--kw", assignment))
-    lines = options.get("lines")
-    if lines:
-        cmd.extend(("--lines", str(lines)))
+    match options:
+        case {"lines": int() as line_count}:
+            cmd.extend(("--lines", str(line_count)))
+        case _:
+            pass
     finished = run_in_root_within(cmd, timeout)
     if isinstance(finished, Expired):
         return TimedOut()

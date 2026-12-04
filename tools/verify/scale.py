@@ -1,6 +1,6 @@
 """Empirical complexity: time a part at growing sizes, fit t ~ n^k, extrapolate to the real size.
 
-  scale.py DAY PART --kw steps=1000,2000,4000,8000 --target 1000000000
+  scale.py DAY PART --kw steps=1000,2000,4000,8000 [--target 1000000000]
       the part function must accept that keyword, e.g. def part2(data, steps=10**9)
   scale.py DAY PART --lines 50,100,200,400 [--target 1000]
       truncates the input to the first N lines (default target = full line count)
@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import argparse
 import math
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar
 
 from config.settings import settings
 from lib.parsing import lines
@@ -28,30 +28,26 @@ class ScaleCrashError(RuntimeError):
 
 
 @dataclass(frozen=True)
-class Probe:
-    """How to time one size: via a keyword argument (`knob`) or by truncating the input to N lines."""
+class Probe(ABC):
+    """How to time a part at one size; the subclass says what a size is."""
 
     day: int
     part: int
     filename: str
     budget: float
-    knob: str
-
-    lines_label: ClassVar[str] = "lines"
 
     @property
+    @abstractmethod
     def label(self) -> str:
-        """Name of the size axis as printed: the keyword, or `lines` when truncating the input (knob "")."""
-        return self.knob or self.lines_label
+        """Name of the size axis as printed."""
 
-    def full_line_count(self) -> int:
-        """Line count of the whole input file (the default --lines target)."""
-        text = (input_dir(self.day) / self.filename).read_text()
-        return len(lines(text))
+    @abstractmethod
+    def outcome(self, size: int) -> RunResult:
+        """Run the part at this size."""
 
     def seconds(self, size: int) -> float:
-        """Runtime at this size, infinite on timeout; exits on a crash."""
-        match self._run(size):
+        """Runtime at this size, infinite on timeout; ScaleCrashError on a crash."""
+        match self.outcome(size):
             case TimedOut():
                 return math.inf
             case Crashed(err=error):
@@ -61,11 +57,40 @@ class Probe:
             case Todo():
                 return 0
 
-    def _run(self, size: int) -> RunResult:
-        if not self.knob:
-            return run_part(self.day, self.part, self.filename, self.budget, lines=size)
-        knob_value = f"{self.knob}={size}"
-        return run_part(self.day, self.part, self.filename, self.budget, kw=[knob_value])
+
+@dataclass(frozen=True)
+class KeywordProbe(Probe):
+    """Sizes are values of a keyword argument of the part function (`--kw knob=v1,v2`)."""
+
+    knob: str
+
+    @property
+    def label(self) -> str:
+        """The keyword."""
+        return self.knob
+
+    def outcome(self, size: int) -> RunResult:
+        """Run the part with knob=size."""
+        assignment = f"{self.knob}={size}"
+        return run_part(self.day, self.part, self.filename, self.budget, kw=[assignment])
+
+
+@dataclass(frozen=True)
+class LinesProbe(Probe):
+    """Sizes are line counts: the input truncated to its first N lines (`--lines n1,n2`)."""
+
+    @property
+    def label(self) -> str:
+        """`lines`."""
+        return "lines"
+
+    def outcome(self, size: int) -> RunResult:
+        """Run the part on the first `size` lines of the input."""
+        return run_part(self.day, self.part, self.filename, self.budget, lines=size)
+
+    def full_line_count(self) -> int:
+        """Line count of the whole input file (the default --lines target)."""
+        return len(lines((input_dir(self.day) / self.filename).read_text()))
 
 
 def measure(probe: Probe, sizes: list[int]) -> tuple[list[Point], list[str]]:
@@ -86,24 +111,39 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("day", type=int)
     parser.add_argument("part", type=int)
-    parser.add_argument("--kw", help="name=v1,v2,v3")
-    parser.add_argument("--lines", help="n1,n2,n3")
-    parser.add_argument("--target", type=float, default=0, help="size to extrapolate to (lines: 0 = all)")
+    axis = parser.add_mutually_exclusive_group(required=True)
+    axis.add_argument("--kw", help="name=v1,v2,v3")
+    axis.add_argument("--lines", help="n1,n2,n3")
+    parser.add_argument(
+        "--target",
+        type=float,
+        default=argparse.SUPPRESS,
+        help="size to extrapolate to (--kw: none by default; --lines: the full line count by default)",
+    )
     parser.add_argument("--file", default=settings().paths.input_file)
     parser.add_argument("--budget", type=float, default=settings().limits.part_timeout_s)
     return parser
 
 
-def _probe_and_sizes(args: argparse.Namespace) -> tuple[Probe, list[int]]:
-    """Build the probe and size list; in --lines mode the target defaults to the full line count."""
+@dataclass(frozen=True)
+class NoTarget:
+    """No size to extrapolate to: only the exponent is fitted."""
+
+
+type Target = float | NoTarget
+
+
+def _probe_and_sizes(args: argparse.Namespace) -> tuple[Probe, list[int], Target]:
+    """The probe, its sizes and the target: --target when given, else none (--kw) or the full line count."""
+    run = (args.day, args.part, args.file, args.budget)
+    given: Target = vars(args).get("target", NoTarget())
     if args.kw:
         knob, size_list = args.kw.split("=", 1)
         sizes = [int(float(size)) for size in size_list.split(",")]
-        return Probe(args.day, args.part, args.file, args.budget, knob), sizes
-    probe = Probe(args.day, args.part, args.file, args.budget, "")
-    if not args.target:
-        args.target = probe.full_line_count()
-    return probe, [int(size) for size in args.lines.split(",")]
+        return KeywordProbe(*run, knob), sizes, given
+    probe = LinesProbe(*run)
+    target = probe.full_line_count() if isinstance(given, NoTarget) else given
+    return probe, [int(size) for size in args.lines.split(",")], target
 
 
 def _growth(usable: list[Point]) -> tuple[str, float]:
@@ -126,7 +166,7 @@ def summarize(
     probe: Probe,
     sizes: list[int],
     points: list[Point],
-    target: float,
+    target: Target,
 ) -> tuple[str, bool]:
     """The one output line (minus timings) and whether everything ran and fits the budget."""
     completed = len(points) == len(sizes)
@@ -135,7 +175,7 @@ def summarize(
         too_fast = settings().verify.scale_too_fast_note
         return too_fast if points else f"{too_fast} (or it's already too slow)", completed
     growth, exponent = _growth(usable)
-    if not target:
+    if isinstance(target, NoTarget):
         return growth, completed
     projection, fits = _extrapolation(probe, usable[-1], exponent, target)
     return f"{growth}{projection}", completed and fits
@@ -143,17 +183,13 @@ def summarize(
 
 def main() -> None:
     """CLI entry point."""
-    parser = _parser()
-    args = parser.parse_args()
-    if bool(args.kw) == bool(args.lines):
-        parser.error("use exactly one of --kw or --lines")
-    probe, sizes = _probe_and_sizes(args)
+    probe, sizes, target = _probe_and_sizes(_parser().parse_args())
     try:
         points, timings = measure(probe, sizes)
     except ScaleCrashError as crash:
         print(crash)
         exit_with(1)
-    summary, passed = summarize(probe, sizes, points, args.target)
+    summary, passed = summarize(probe, sizes, points, target)
     print(f"{probe.label} {' '.join(timings)}{summary}")
     exit_with(0 if passed else 1)
 

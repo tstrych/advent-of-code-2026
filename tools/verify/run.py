@@ -15,7 +15,7 @@ import importlib
 import json
 import random
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from types import ModuleType
 
@@ -51,21 +51,15 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("part", type=int)
     parser.add_argument("file")
     parser.add_argument("--kw", action="append", default=[])
-    parser.add_argument("--lines", type=int, default=0, help="keep only the first N lines (0 = all)")
+    parser.add_argument("--lines", type=int, default=argparse.SUPPRESS, help="keep only the first N lines")
     parser.add_argument("--mode", default="run")
     parser.add_argument("--cases", type=int, default=settings().limits.diff_cases)
     return parser.parse_args()
 
 
-def _emit(answer: str, elapsed: float, note: str = "") -> None:
-    report: dict[str, str | float] = {"ans": answer, "seconds": elapsed}
-    if note:
-        report["note"] = note
+def _emit(report: Mapping[str, str | float | bool]) -> None:
+    """Print the runner's one JSON line."""
     print(json.dumps(report))
-
-
-def _emit_todo() -> None:
-    print(json.dumps({"todo": True}))
 
 
 def _parsed(solution: ModuleType, text: str) -> object:
@@ -82,48 +76,59 @@ def _parse_kwargs(pairs: list[str]) -> dict[str, KwValue]:
     return kwargs
 
 
-def _mismatch(
+def _answers(
     solution: ModuleType,
     solvers: tuple[Solver, Solver],
     text: str,
     kwargs: dict[str, KwValue],
-) -> str:
-    """Describe how the fast and brute answers differ on one input ("" when they agree)."""
+) -> tuple[str, str]:
+    """The fast and the brute-force answer on one input, as text."""
     fast, brute = solvers
     fast_answer = fast(_parsed(solution, text), **kwargs)
     brute_answer = brute(_parsed(solution, text), **kwargs)
-    if str(fast_answer) == str(brute_answer):
-        return ""
-    return f"fast={fast_answer} brute={brute_answer} input={text!r}"
+    return str(fast_answer), str(brute_answer)
+
+
+def _mismatch_note(case: int, answers: tuple[str, str], text: str) -> str:
+    """Which case disagreed, both answers and the input, cut to the note limit."""
+    fast_answer, brute_answer = answers
+    note = f"case {case}: fast={fast_answer} brute={brute_answer} input={text!r}"
+    return note[: settings().limits.note_max_chars]
 
 
 def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases: int) -> None:
     brute_name = f"brute{part}"
     if not (hasattr(solution, brute_name) and hasattr(solution, "gen")):
-        _emit_todo()
+        _emit({"todo": True})
         return
     solvers: tuple[Solver, Solver] = (getattr(solution, f"part{part}"), getattr(solution, brute_name))
     generate: Generator = solution.gen
     rng = random.Random(settings().limits.diff_seed)
     started = time.perf_counter()
     for case in range(cases):
-        mismatch = _mismatch(solution, solvers, generate(rng), kwargs)
-        if mismatch:
-            note = f"case {case}: {mismatch}"
-            _emit(DiffVerdict.MISMATCH, 0, note[: settings().limits.note_max_chars])
+        text = generate(rng)
+        answers = _answers(solution, solvers, text, kwargs)
+        if answers[0] != answers[1]:
+            _emit({"ans": DiffVerdict.MISMATCH, "seconds": 0, "note": _mismatch_note(case, answers, text)})
             return
-    _emit(DiffVerdict.OK, time.perf_counter() - started, f"{cases} cases")
+    _emit(
+        {
+            "ans": DiffVerdict.OK,
+            "seconds": time.perf_counter() - started,
+            "note": f"{cases} cases",
+        }
+    )
 
 
 def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, KwValue]) -> None:
     text = (input_dir(args.day) / args.file).read_text()
-    if args.lines:
+    if "lines" in vars(args):
         kept = "\n".join(lines(text)[: args.lines])
         text = f"{kept}\n"
     solve: Solver = getattr(solution, f"part{args.part}")
     started = time.perf_counter()
     answer = solve(_parsed(solution, text), **kwargs)
-    _emit(str(answer), time.perf_counter() - started)
+    _emit({"ans": str(answer), "seconds": time.perf_counter() - started})
 
 
 def main() -> None:
@@ -142,7 +147,7 @@ def main() -> None:
         else:
             _run_file(solution, args, kwargs)
     except NotImplementedError:
-        _emit_todo()
+        _emit({"todo": True})
 
 
 if __name__ == "__main__":
