@@ -1,4 +1,4 @@
-"""Focused regressions in lib/: whitespace collapsing, bfs with repeated neighbours."""
+"""Focused tests in lib/: whitespace collapsing, bfs with repeated neighbours, grid shape and point arithmetic."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from lib.grid import EmptyGridError, ParsedGrid, grid, grid_cells, moved, negated, offset_between
 from lib.parsing import collapsed
 from lib.search import bfs
 
@@ -40,3 +41,28 @@ def test_bfs_queues_a_repeated_neighbour_once() -> None:
     graph = TwiceListed()
     assert bfs("a", graph.neighbours) == {"a": 0, "b": 1}
     assert graph.expanded == ["a", "b"]
+
+
+@pytest.mark.unit
+def test_grid_names_its_parts() -> None:
+    """grid() returns cells, height and width by name (and still unpacks as a triple)."""
+    cells = {(0, 0): "a", (0, 1): "b", (1, 0): "c"}
+    assert grid("ab\nc\n") == ParsedGrid(cells, height=2, width=2)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("text", ["", "\n\n"])
+def test_empty_text_is_no_grid(text: str) -> None:
+    """grid() raises EmptyGridError naming text without a row; grid_cells() finds no cells in it."""
+    with pytest.raises(EmptyGridError, match="at least one row"):
+        grid(text)
+    assert not grid_cells(text)
+
+
+@pytest.mark.unit
+def test_point_arithmetic() -> None:
+    """moved, offset_between and negated agree with each other."""
+    start, end = (2, 5), (4, 1)
+    offset = offset_between(start, end)
+    assert moved(start, offset) == end
+    assert moved(end, negated(offset)) == start
