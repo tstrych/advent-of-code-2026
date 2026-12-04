@@ -174,4 +174,4 @@ class TestPmap:
     def test_explicit_chunksize(self) -> None:
         """A chunk size changes the batching, not the answers."""
         numbers = range(PMAP_INPUTS)
-        assert parallel.pmap(square, numbers, chunksize=PMAP_CHUNK) == list(map(square, numbers))
+        assert parallel.pmap_chunked(square, numbers, PMAP_CHUNK) == list(map(square, numbers))
