@@ -21,10 +21,12 @@ overridable with AOC_PIPELINE__* / AOC_AOC__* in the environment or .env.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
+
+from whenever import Instant, hours
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from tools.clock import aoc_time
 from tools.common import load_answers, output_dir
 from tools.ops import new_day, notify
 from tools.pipeline import usage
@@ -40,19 +42,13 @@ class OutsideEventError(LookupError):
     """No AoC day has finished its human head start right now (before or after the event)."""
 
 
-def aoc_timezone() -> dt.timezone:
-    """AoC's clock: puzzles unlock at midnight in this fixed UTC offset."""
-    return dt.timezone(dt.timedelta(hours=settings().aoc.utc_offset_hours))
-
-
-def target_day(pipeline: PipelineSettings) -> int:
-    """Latest AoC day whose human head start (grace_hours) is over; OutsideEventError outside the event."""
+def target_day(pipeline: PipelineSettings, now: Instant) -> int:
+    """Latest AoC day whose human head start (grace_hours) is over at `now`; OutsideEventError outside the event."""
     event = settings().aoc
-    head_start_over = dt.datetime.now(aoc_timezone()) - dt.timedelta(hours=pipeline.grace_hours)
+    head_start_over = aoc_time(now - hours(pipeline.grace_hours))
     in_month = head_start_over.month == event.month
     if not (in_month and event.first_day <= head_start_over.day <= event.last_day):
-        moment = f"{head_start_over:%Y-%m-%d %H:%M}"
-        raise OutsideEventError(f"{moment} AoC time is outside days {event.first_day}-{event.last_day}")
+        raise OutsideEventError(f"{head_start_over} AoC time is outside days {event.first_day}-{event.last_day}")
     return head_start_over.day
 
 
@@ -61,10 +57,10 @@ def was_attempted(day: int) -> bool:
     return any((output_dir(day) / settings().paths.emails_dir).glob("*.md"))
 
 
-def scheduled_days(pipeline: PipelineSettings, *, catch_up: bool) -> list[int]:
-    """Days to run without an explicit day: never-run days up to target_day (catch-up), else target_day."""
+def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) -> list[int]:
+    """Days to run at `now` without an explicit day: never-run days up to target_day (catch-up), else target_day."""
     try:
-        latest = target_day(pipeline)
+        latest = target_day(pipeline, now)
     except OutsideEventError:
         log("outside the event, nothing to do")
         return []
@@ -131,7 +127,7 @@ def main() -> None:
     pipeline = settings().pipeline.model_copy(update={"rerun": args.rerun})
     catch_up = not (args.no_submit or args.rerun)
     log(pull_request.sync_base())
-    days = [args.day] if args.day else scheduled_days(pipeline, catch_up=catch_up)
+    days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
     stuck = [run_day(day, pipeline, dry=args.no_submit) for day in days]
     if any(stuck):
         fail(1)
