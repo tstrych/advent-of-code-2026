@@ -8,12 +8,14 @@ Absolute paths are rewritten to `.` (project) and `~` (home).
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 from pathlib import Path
 from typing import TypedDict
 
+from whenever import Instant
+
 from config.settings import project_root
+from tools.clock import parse_instant
 from tools.publishing import transcripts
 
 
@@ -25,7 +27,7 @@ class RunRecord(TypedDict):
     role: str
     model: str
     session_id: str
-    started_at: str
+    started_at: Instant
     cost_usd: float
     turns: int
 
@@ -36,16 +38,16 @@ def scrub(text: str) -> str:
     return without_project.replace(str(Path.home()), "~")
 
 
-def _within(entry: dict[str, object], started: dt.datetime, until: dt.datetime) -> bool:
+def _within(entry: dict[str, object], started: Instant, until: Instant) -> bool:
     stamp = entry.get("timestamp")
     if not isinstance(stamp, str):
         return False
-    return started <= dt.datetime.fromisoformat(stamp) < until
+    return started <= parse_instant(stamp) < until
 
 
-def _open_end() -> dt.datetime:
+def _open_end() -> Instant:
     """A moment after every transcript entry: the bound of a run that no later run of its session follows."""
-    return dt.datetime.max.replace(tzinfo=dt.UTC)
+    return Instant.MAX
 
 
 def _heading(run: RunRecord) -> str:
@@ -55,13 +57,13 @@ def _heading(run: RunRecord) -> str:
     return f"## {where} · {who} · {run['turns']} turns · ${run['cost_usd']:.2f}"
 
 
-def run_lines(run: RunRecord, until: dt.datetime) -> list[str]:
+def run_lines(run: RunRecord, until: Instant) -> list[str]:
     """Markdown for one run (entries from its start until `until`): prompt, messages, tool calls."""
     heading = _heading(run)
     transcript = transcripts.transcripts_dir() / f"{run['session_id']}.jsonl"
     if not run["session_id"] or not transcript.exists():
         return [heading, "", "_transcript not available_", ""]
-    started = dt.datetime.fromisoformat(run["started_at"])
+    started = run["started_at"]
     lines = [heading, ""]
     for raw_line in transcript.read_text().splitlines():
         entry = json.loads(raw_line)
@@ -71,11 +73,11 @@ def run_lines(run: RunRecord, until: dt.datetime) -> list[str]:
     return lines
 
 
-def _next_start(runs: list[RunRecord], index: int) -> dt.datetime:
+def _next_start(runs: list[RunRecord], index: int) -> Instant:
     session = runs[index]["session_id"]
     following = runs[index + 1 :]
     later = [run["started_at"] for run in following if run["session_id"] == session]
-    return dt.datetime.fromisoformat(later[0]) if later else _open_end()
+    return later[0] if later else _open_end()
 
 
 def render(day: int, runs: list[RunRecord]) -> str:

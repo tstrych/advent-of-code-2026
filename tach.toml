@@ -36,7 +36,7 @@ depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc"]
 
 [[modules]]
 path = "tools.publishing"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc", "tools.ops"]
+depends_on = ["config", "tools.clock", "tools.runtime", "tools.common", "tools.aoc", "tools.ops"]
 
 [[modules]]
 path = "tools.pipeline"

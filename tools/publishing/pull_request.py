@@ -8,11 +8,13 @@ it at the start of the next run.
 
 from __future__ import annotations
 
-import datetime as dt
 import subprocess
 from pathlib import Path
 
+from whenever import Instant
+
 from config.settings import project_root, settings
+from tools.clock import file_stamp
 
 
 class PublishError(RuntimeError):
@@ -42,9 +44,9 @@ def sync_base() -> str:
     return f"synced with {publishing.remote}/{publishing.base_branch}"
 
 
-def branch_name(day: int, moment: dt.datetime) -> str:
-    """A fresh branch per run, e.g. day/03-20261205-053012."""
-    return f"{settings().publishing.branch_prefix}{day:02d}-{moment:%Y%m%d-%H%M%S}"
+def branch_name(day: int, moment: Instant) -> str:
+    """A fresh branch per run, e.g. day/03-20261205-053012 (UTC)."""
+    return f"{settings().publishing.branch_prefix}{day:02d}-{file_stamp(moment)}"
 
 
 def open_pull_request(branch: str, title: str, body_file: Path) -> str:

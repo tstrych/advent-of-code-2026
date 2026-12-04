@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import math
 import time
 from dataclasses import dataclass, field
+
+from whenever import Instant
 
 from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeResult
@@ -33,12 +34,12 @@ class RunStart:
     round_no: int
     role: Role
     model: str
-    started_at: str
+    started_at: Instant
 
     @classmethod
     def now(cls, part: int, round_no: int, role: Role, model: str) -> RunStart:
-        """A run starting at this moment (UTC)."""
-        return cls(part, round_no, role, model, dt.datetime.now(dt.UTC).isoformat())
+        """A run starting at this moment."""
+        return cls(part, round_no, role, model, Instant.now())
 
 
 @dataclass
