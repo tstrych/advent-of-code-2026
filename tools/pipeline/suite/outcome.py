@@ -76,7 +76,7 @@ def red_digest(suite: SuiteOutcome) -> str:
 
 
 def _kind_line(kind: str, tally: KindTally) -> str:
-    width = settings().pipeline.kind_column_width
+    width = settings().formats.kind_column_width
     counts = f"{tally['passed']} passed · {tally['failed']} failed · {tally['skipped']} skipped"
     return f"  {kind:<{width}} {counts}"
 

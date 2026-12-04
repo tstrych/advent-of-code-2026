@@ -108,7 +108,7 @@ class ReviewPhase:
         reply = self._ask(instruction, NewSession(), round_number, Role.REVIEW)
         if not is_readable_review(reply.reply):
             session = continued(NewSession(), reply.session)
-            reply = self._ask(self._pipeline.review_retry, session, round_number, Role.REVIEW)
+            reply = self._ask(prompt("review_retry"), session, round_number, Role.REVIEW)
         return review_findings(reply.reply, self._pipeline.excerpt_chars)
 
     def _fix(self, current: ReviewRound) -> ClaudeRun:

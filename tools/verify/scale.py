@@ -150,7 +150,7 @@ def _probe_and_sizes(args: argparse.Namespace) -> tuple[Probe, list[int], Target
 def _growth(usable: list[Timing]) -> tuple[str, float]:
     """`| ~O(n^k)` (+ ACCELERATING note) and the fitted exponent k."""
     exponent, slopes = fit_exponent(usable)
-    note = settings().verify.scale_accelerating_note if is_accelerating(slopes) else ""
+    note = settings().formats.scale_accelerating_note if is_accelerating(slopes) else ""
     return f" | ~O(n^{exponent:.1f}){note}", exponent
 
 
@@ -173,7 +173,7 @@ def summarize(
     completed = len(points) == len(sizes)
     usable = above_noise(points)
     if len(usable) < settings().verify.scale_min_fit_points:
-        too_fast = settings().verify.scale_too_fast_note
+        too_fast = settings().formats.scale_too_fast_note
         return too_fast if points else f"{too_fast} (or it's already too slow)", completed
     growth, exponent = _growth(usable)
     if isinstance(target, NoTarget):

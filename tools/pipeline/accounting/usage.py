@@ -149,7 +149,7 @@ def season() -> tuple[Usage, int]:
 
 def model_usage_line(model: str, model_usage: ModelUsage) -> str:
     """One email line: token breakdown and list-price cost for a model."""
-    width = settings().pipeline.usage_model_column_width
+    width = settings().formats.usage_model_column_width
     return (
         f"  {model:<{width}} input {model_usage.input_tokens:,} · output {model_usage.output_tokens:,}"
         f" · cache write {model_usage.cache_write_tokens:,} · cache read {model_usage.cache_read_tokens:,}"
