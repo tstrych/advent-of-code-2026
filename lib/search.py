@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import heapq
 import itertools
-import math
 from collections import deque
 from collections.abc import Callable, Hashable, Iterable, Iterator
 
@@ -44,26 +43,15 @@ def bfs[State: Hashable](
     return dist
 
 
-def _improvements[State](
-    cost: int,
-    edges: WeightedEdges[State],
+def _fresh_pops[State](
+    frontier: Frontier[State],
     dist: dict[State, int],
-) -> list[tuple[State, int]]:
-    candidates = ((following, cost + step_cost) for following, step_cost in edges)
-    return [(following, new_cost) for following, new_cost in candidates if _shorter(new_cost, following, dist)]
-
-
-def _shorter[State](new_cost: int, state: State, dist: dict[State, int]) -> bool:
-    known = dist.get(state, math.inf)
-    return new_cost < known
-
-
-type Improvements[State] = list[tuple[State, int]]
-
-
-def _push_all[State](frontier: Frontier[State], improved: Improvements[State], order: Iterator[int]) -> None:
-    for following, new_cost in improved:
-        heapq.heappush(frontier, (new_cost, next(order), following))
+) -> Iterator[tuple[int, State]]:
+    """Pop the frontier cheapest first, skipping entries a cheaper path to the same state has superseded."""
+    while frontier:
+        cost, _, current = heapq.heappop(frontier)
+        if cost == dist[current]:
+            yield cost, current
 
 
 def dijkstra[State: Hashable](
@@ -71,17 +59,20 @@ def dijkstra[State: Hashable](
     neighbors: Callable[[State], WeightedEdges[State]],
     goal: Callable[[State], bool] = never,
 ) -> dict[State, int]:
-    """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable."""
+    """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable.
+
+    Every state pushed on the frontier has its cost in `dist`. The middle element of a frontier entry is an
+    insertion counter, so equal costs never compare states.
+    """
     dist = {start: 0}
     order = itertools.count(1)
-    frontier: Frontier[State] = [(0, 0, start)]
-    while frontier:
-        cost, _, current = heapq.heappop(frontier)
-        if cost > dist.get(current, math.inf):
-            continue
+    frontier = [(0, 0, start)]
+    for cost, current in _fresh_pops(frontier, dist):
         if goal(current):
             return dist
-        improved = _improvements(cost, neighbors(current), dist)
-        dist.update(improved)
-        _push_all(frontier, improved, order)
+        for following, step_cost in neighbors(current):
+            new_cost = cost + step_cost
+            if following not in dist or new_cost < dist[following]:
+                dist[following] = new_cost
+                heapq.heappush(frontier, (new_cost, next(order), following))
     return dist
