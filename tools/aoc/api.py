@@ -107,16 +107,24 @@ def submit(day: int, part: Part, answer: str, *, offline: bool = False) -> Outco
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aoc", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for fetch_command in ("input", "puzzle"):
-        commands.add_parser(fetch_command).add_argument("day", type=int)
+    input_command = commands.add_parser("input")
+    input_command.set_defaults(run=lambda arguments: fetch_input(arguments.day))
+    puzzle_command = commands.add_parser("puzzle")
+    puzzle_command.set_defaults(run=lambda arguments: fetch_puzzle(arguments.day))
+    for fetch_command in (input_command, puzzle_command):
+        fetch_command.add_argument("day", type=int)
     submit_command = commands.add_parser("submit")
+    submit_command.set_defaults(run=_submit_and_report)
     submit_command.add_argument("day", type=int)
     submit_command.add_argument("part", type=Part.from_text)
     submit_command.add_argument("answer")
     return parser
 
 
-def _submit_and_report(day: int, part: Part, answer: str) -> None:
+def _submit_and_report(arguments: argparse.Namespace) -> None:
+    day: int = arguments.day
+    part: Part = arguments.part
+    answer: str = arguments.answer
     previous = len(AttemptLog(day).for_part(part))
     outcome = submit(day, part, answer)
     print(f"day{day:02d} {part.key} {answer}: {outcome} (previous attempts: {previous})")
@@ -128,12 +136,7 @@ def main() -> None:
     day: int = arguments.day
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    if arguments.command == "input":
-        fetch_input(day)
-    elif arguments.command == "puzzle":
-        fetch_puzzle(day)
-    else:
-        _submit_and_report(day, arguments.part, arguments.answer)
+    arguments.run(arguments)
 
 
 if __name__ == "__main__":
