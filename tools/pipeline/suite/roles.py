@@ -1,4 +1,4 @@
-"""Who a headless Claude run worked as, and the day's spend keyed by that role.
+"""Who a headless Claude run worked as and at which stage, and the day's spend keyed by that role.
 
 A day has six roles: Opus plans and Sonnet implements each part, Opus plans the day's tests and Sonnet writes
 them, then a reviewer checks the day's diff and a separate fixer resolves the findings. Dollars come from each
@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from config.settings import settings
+from tools.answers import Part
 from tools.pipeline import usage
 from tools.publishing import agent_log
 
@@ -25,6 +26,21 @@ class Role(StrEnum):
     TEST_IMPLEMENT = "test implement"
     REVIEW = "review"
     FIX = "fix"
+
+
+class Phase(StrEnum):
+    """A stage of the day that is not a part: the test phase and the review loop."""
+
+    TESTS = "Tests"
+    REVIEW = "Review"
+
+
+type Stage = Part | Phase
+
+
+def stage_label(stage: Stage) -> str:
+    """`Part 1`, `Part 2`, `Tests` or `Review`: the agent log's heading for the stage."""
+    return f"Part {stage.value}" if isinstance(stage, Part) else stage.value
 
 
 type Cost = dict[Role, float]

@@ -15,7 +15,16 @@ from whenever import Instant
 from tools.answers import Part
 from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeRun
-from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, merge_role_usages, no_cost
+from tools.pipeline.suite.roles import (
+    Cost,
+    Role,
+    RoleUsage,
+    Spend,
+    Stage,
+    merge_role_usages,
+    no_cost,
+    stage_label,
+)
 from tools.publishing import agent_log
 
 
@@ -116,18 +125,18 @@ type RoundOutcome = Verified | Problem | PackageNeeded
 
 @dataclass(frozen=True)
 class RunStart:
-    """Who a headless run works as, for which part (0: the test phase) and round, and when it started."""
+    """Who a headless run works as, at which stage and round, and when it started."""
 
-    part: int
+    stage: Stage
     round_number: int
     role: Role
     model: str
     started_at: Instant
 
     @classmethod
-    def now(cls, part: int, round_number: int, role: Role, model: str) -> RunStart:
+    def now(cls, stage: Stage, round_number: int, role: Role, model: str) -> RunStart:
         """A run starting at this moment."""
-        return cls(part, round_number, role, model, Instant.now())
+        return cls(stage, round_number, role, model, Instant.now())
 
 
 @dataclass
@@ -151,18 +160,17 @@ class PartLedger:
         self.tokens = usage.merge(self.tokens, reply.tokens)
         self.role_tokens = merge_role_usages([self.role_tokens, {start.role: reply.tokens}])
         self.turns += reply.turns
-        self.runs.append(
-            {
-                "part": start.part,
-                "round": start.round_number,
-                "role": start.role,
-                "model": start.model,
-                "session_id": reply.session_id,
-                "started_at": start.started_at,
-                "cost_usd": reply.cost_usd,
-                "turns": reply.turns,
-            }
+        record = agent_log.RunRecord(
+            stage=stage_label(start.stage),
+            round_number=start.round_number,
+            role_name=start.role,
+            model=start.model,
+            session_id=reply.session_id,
+            started_at=start.started_at,
+            cost_usd=reply.cost_usd,
+            turns=reply.turns,
         )
+        self.runs.append(record)
 
     def spend(self) -> Spend:
         """What was spent so far, timed up to now."""

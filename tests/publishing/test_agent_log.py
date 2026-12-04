@@ -20,6 +20,7 @@ STARTED = Instant.parse_iso("2026-12-05T05:30:00Z")
 BEFORE = "2026-12-05T05:29:59.999Z"
 DURING = "2026-12-05T00:31:00-05:00"
 NAIVE = "2026-12-05T05:31:00"
+RUN_COST_USD = 1.5
 
 
 @pytest.fixture
@@ -44,16 +45,16 @@ def write_prompts(folder: Path, stamped: dict[str, str]) -> None:
 
 def run_record() -> agent_log.RunRecord:
     """One planner run of the session, started at STARTED."""
-    return {
-        "part": 1,
-        "round": 1,
-        "role": "planner",
-        "model": "opus",
-        "session_id": SESSION,
-        "started_at": STARTED,
-        "cost_usd": 1.5,
-        "turns": 1,
-    }
+    return agent_log.RunRecord(
+        stage="Part 1",
+        round_number=1,
+        role_name="plan",
+        model="opus",
+        session_id=SESSION,
+        started_at=STARTED,
+        cost_usd=RUN_COST_USD,
+        turns=1,
+    )
 
 
 def test_keeps_only_entries_inside_the_run(transcript_folder: Path) -> None:

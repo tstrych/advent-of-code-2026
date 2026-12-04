@@ -31,7 +31,7 @@ from tools.pipeline.review.findings import (
 from tools.pipeline.review.gate import GateRun, day_changes, run_gate
 from tools.pipeline.review.outcome import ReviewOutcome, ReviewRound, ReviewStatus, skipped_review
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
-from tools.pipeline.suite.roles import Role
+from tools.pipeline.suite.roles import Phase, Role
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunGate = Callable[[], GateRun]
@@ -129,7 +129,7 @@ class ReviewPhase:
         model = self._pipeline.review_model if reviewing else self._pipeline.impl_model
         pipeline = reviewer_settings(self._pipeline) if reviewing else self._pipeline
         log(f"day{self.day:02d} review round {round_number}: {role} ({model})")
-        start = RunStart.now(0, round_number, role, model)
+        start = RunStart.now(Phase.REVIEW, round_number, role, model)
         reply = self._agents.ask(instruction, session, model, pipeline)
         self._ledger.add_run(reply, start)
         return reply

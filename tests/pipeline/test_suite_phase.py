@@ -58,8 +58,8 @@ def test_red_after_every_fix_round_is_red() -> None:
     assert suite.status is SuiteStatus.RED
     assert suite.fix_rounds == fix_rounds
     assert fake_suite.runs == fix_rounds + 1
-    assert {run["role"] for run in suite.spend.runs} == {Role.TEST_PLAN, Role.TEST_IMPLEMENT}
-    assert {run["part"] for run in suite.spend.runs} == {0}
+    assert {run.role_name for run in suite.spend.runs} == {Role.TEST_PLAN, Role.TEST_IMPLEMENT}
+    assert {run.stage for run in suite.spend.runs} == {"Tests"}
 
 
 def test_dry_run_skips_the_phase() -> None:

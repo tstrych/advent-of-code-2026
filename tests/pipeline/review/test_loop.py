@@ -102,7 +102,8 @@ def test_runs_are_split_into_review_and_fix_roles() -> None:
     """Every run is recorded under REVIEW or FIX, with dollars under both roles."""
     claude = ScriptedReview([NAMING_FINDING, CLEAN_REVIEW])
     review = run_loop(claude, always_green())
-    assert {run["role"] for run in review.spend.runs} == {Role.REVIEW, Role.FIX}
+    assert {run.role_name for run in review.spend.runs} == {Role.REVIEW, Role.FIX}
+    assert {run.stage for run in review.spend.runs} == {"Review"}
     assert review.spend.cost[Role.REVIEW] > 0
     assert review.spend.cost[Role.FIX] > 0
 

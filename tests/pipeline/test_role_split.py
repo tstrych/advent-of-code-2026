@@ -7,7 +7,7 @@ import pytest
 from config.settings import settings
 from tools.pipeline.headless import ClaudeRun
 from tools.pipeline.ledger import PartLedger, RunStart
-from tools.pipeline.suite.roles import Role, split_lines
+from tools.pipeline.suite.roles import Phase, Role, split_lines
 from tools.pipeline.usage import ModelUsage
 
 pytestmark = pytest.mark.unit
@@ -44,7 +44,7 @@ def ledger() -> PartLedger:
     part_ledger = PartLedger()
     for role in Role:
         model = model_for(role)
-        part_ledger.add_run(reply_for(role, model), RunStart.now(0, 1, role, model))
+        part_ledger.add_run(reply_for(role, model), RunStart.now(Phase.TESTS, 1, role, model))
     return part_ledger
 
 

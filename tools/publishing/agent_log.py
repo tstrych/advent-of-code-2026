@@ -9,8 +9,8 @@ Absolute paths are rewritten to `.` (project) and `~` (home).
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
 
 from whenever import Instant
 
@@ -19,12 +19,17 @@ from tools.clock import parse_instant
 from tools.publishing import transcripts
 
 
-class RunRecord(TypedDict):
-    """One headless Claude run made by the daily runner; `part` 0 is the day's test phase."""
+@dataclass(frozen=True)
+class RunRecord:
+    """One headless Claude run made by the daily runner, as the agent log heads it.
 
-    part: int
-    round: int
-    role: str
+    `stage` is what the run worked on ("Part 1", "Tests", "Review") and `role_name` who it worked as (the
+    pipeline's Role values); both are plain text here because publishing sits below the pipeline.
+    """
+
+    stage: str
+    round_number: int
+    role_name: str
     model: str
     session_id: str
     started_at: Instant
@@ -51,19 +56,18 @@ def _open_end() -> Instant:
 
 
 def _heading(run: RunRecord) -> str:
-    stage = f"Part {run['part']}" if run["part"] else "Tests"
-    where = f"{stage} · round {run['round']}"
-    who = f"{run['role']} ({run['model']})"
-    return f"## {where} · {who} · {run['turns']} turns · ${run['cost_usd']:.2f}"
+    where = f"{run.stage} · round {run.round_number}"
+    who = f"{run.role_name} ({run.model})"
+    return f"## {where} · {who} · {run.turns} turns · ${run.cost_usd:.2f}"
 
 
 def run_lines(run: RunRecord, until: Instant) -> list[str]:
     """Markdown for one run (entries from its start until `until`): prompt, messages, tool calls."""
     heading = _heading(run)
-    transcript = transcripts.transcripts_dir() / f"{run['session_id']}.jsonl"
-    if not run["session_id"] or not transcript.exists():
+    transcript = transcripts.transcripts_dir() / f"{run.session_id}.jsonl"
+    if not run.session_id or not transcript.exists():
         return [heading, "", "_transcript not available_", ""]
-    started = run["started_at"]
+    started = run.started_at
     lines = [heading, ""]
     for raw_line in transcript.read_text().splitlines():
         entry = json.loads(raw_line)
@@ -74,9 +78,9 @@ def run_lines(run: RunRecord, until: Instant) -> list[str]:
 
 
 def _next_start(runs: list[RunRecord], index: int) -> Instant:
-    session = runs[index]["session_id"]
+    session = runs[index].session_id
     following = runs[index + 1 :]
-    later = [run["started_at"] for run in following if run["session_id"] == session]
+    later = [run.started_at for run in following if run.session_id == session]
     return later[0] if later else _open_end()
 
 

@@ -20,7 +20,7 @@ from tools.pipeline.journal import log
 from tools.pipeline.ledger import PartLedger, PartOutcome, RunMode, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary, passes, skipped_suite
-from tools.pipeline.suite.roles import Role
+from tools.pipeline.suite.roles import Phase, Role
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunSuite = Callable[[int], SuiteSummary]
@@ -78,7 +78,7 @@ class SuitePhase:
         writer = role is Role.TEST_IMPLEMENT
         model = self._pipeline.impl_model if writer else self._pipeline.plan_model
         log(f"day{self.day:02d} tests round {round_number}: {role} ({model})")
-        start = RunStart.now(0, round_number, role, model)
+        start = RunStart.now(Phase.TESTS, round_number, role, model)
         reply = self._agents.ask(instruction, self._session if writer else NewSession(), model, self._pipeline)
         if writer:
             self._session = continued(self._session, reply.session)
