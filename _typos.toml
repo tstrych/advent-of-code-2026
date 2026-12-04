@@ -1,2 +1,2 @@
 [files]
-extend-exclude = ["uv.lock", "days/*/input/*", "*.jsonl"]
+extend-exclude = ["uv.lock", "days/*/input/*", "*.jsonl", "docs/PROMPTS.md"]

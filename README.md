@@ -130,11 +130,13 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 **Supply chain and publishing**
 | Tool | Impact over time |
 |---|---|
-| [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
+| [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on: on every push, and weekly (`pip-audit` workflow), because new advisories appear without any commit. |
+| [actionlint](https://github.com/rhysd/actionlint), [zizmor](https://github.com/zizmorcore/zizmor), [shellcheck](https://www.shellcheck.net) | The workflows and `.github/scripts/` are checked like code: invalid expressions, script injection, over-broad permissions and shell pitfalls fail the hooks and CI. |
+| [typos](https://github.com/crate-ci/typos) over the whole repository | Docs, README and CLAUDE.md are spell-checked too, not only Python names (`docs/PROMPTS.md` is kept as typed). |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
 | `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed: the staged files on every commit, every tracked file (`aoc-guard --all`) on every push and in CI, so bot commits that skip local hooks are still checked. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
-| [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
+| [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, typos, actionlint, zizmor, shellcheck, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
 | GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine, and `master` is re-checked daily at 05:20 UTC (06:20 CET, after the nightly day PR) and on demand (`workflow_dispatch`): a day PR merged by `merge-day.sh` with the workflow's `GITHUB_TOKEN` triggers no push run, so without the schedule merged code would go unchecked; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
 | GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN <sha>` or `REVIEW: CHANGES <sha>` for the head commit it reviewed (`review-verdict.sh` ignores a verdict for any other commit, so a stale CLEAN never merges new code); never on fork PRs. |
 | `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments and pushes a `review-fix:` commit (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. |
@@ -200,8 +202,9 @@ merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
    before the bot solves the day), `uv run aoc-schedule status`,
    `uv run aoc-schedule uninstall`. The Mac must be awake (on power, lid open or clamshell) and you logged in;
    a locked screen is fine. A run missed while asleep starts on wake.
-7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks and pip-audit on every push). Needs
-   `gitleaks` on the PATH (e.g. `brew install gitleaks`).
+7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks, `aoc-guard --all` and pip-audit on every
+   push). Needs `gitleaks`, `actionlint` and `shellcheck` on the PATH (e.g. `brew install gitleaks actionlint
+   shellcheck`).
 8. AI review: install the [Claude GitHub App](https://github.com/apps/claude) on this repository only, run
    `claude setup-token`, and store the token as the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
 

@@ -50,6 +50,7 @@ dev = [
     "prek>=0.6.0",
     "pytest-timeout>=2.4.0",
     "time-machine>=3.6.0",
+    "zizmor>=1.33.1",
 ]
 
 [project.scripts]
@@ -77,7 +78,7 @@ packages = ["config", "lib", "tools", "days"]
 # ---------------------------------------------------------------- quality gate (aoc-lint)
 [tool.ruff]
 line-length = 120
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
 # PEP 8 + validity + bug patterns + readability. wemake (flake8, WPS only) adds design rules on top.
@@ -86,7 +87,7 @@ select = [
     "F",          # pyflakes: undefined names, unused imports/variables — "is the code valid"
     "I",          # import order
     "N",          # PEP 8 naming
-    "UP",         # modern syntax for py3.14+
+    "UP",         # modern syntax for py3.15+
     "B",          # bugbear: likely bugs (mutable defaults, loop-variable capture, …)
     "C4", "SIM", "RET", "PIE", "PERF", "FURB",  # simpler / faster idioms
     "C90",        # mccabe cyclomatic complexity

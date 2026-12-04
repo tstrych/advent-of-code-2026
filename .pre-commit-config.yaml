@@ -31,6 +31,29 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+      - id: typos
+        name: spelling of the whole repository, docs included (typos)
+        entry: uv run typos
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: actionlint
+        name: GitHub workflows are valid (actionlint, runs shellcheck on run blocks)
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/
+        pass_filenames: false
+      - id: zizmor
+        name: GitHub workflows are safe (zizmor)
+        entry: uv run zizmor --no-progress .github
+        language: system
+        files: ^\.github/
+        pass_filenames: false
+      - id: shellcheck
+        name: shell scripts (shellcheck)
+        entry: shellcheck
+        language: system
+        types: [shell]
       - id: aoc-lint
         name: quality gate (aoc-lint, whole repo)
         entry: uv run aoc-lint
