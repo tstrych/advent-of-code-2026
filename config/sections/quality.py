@@ -10,7 +10,11 @@ from config.sections.solving import Section
 def manual_tool_purposes() -> dict[str, str]:
     """Dev tools run by hand, not by the gate, the tests, the hooks or CI: name -> one-line purpose."""
     return {
-        "rope": "refactoring: move and rename modules with every import rewritten (IDE or python -m rope)",
+        "rope": (
+            "refactoring: move and rename modules with every import rewritten; a library with no command line,"
+            " driven from an editor plugin or uv run python (rope.base.project.Project, rope.refactor.rename.Rename,"
+            " rope.refactor.move.create_move)"
+        ),
         "wily": "trends: maintainability and complexity per commit (uv run wily build lib tools; wily report)",
         "pip-licenses": "licence audit of every locked dependency (uv run pip-licenses --order=license)",
     }
