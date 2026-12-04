@@ -13,6 +13,9 @@ max-imports = 15
 max-returns = 5
 max-arguments = 6
 max-string-usages = 5
+# WPS110 already forbids data, result, info, tmp, temp, val, obj, item, handle, handler, value, content, ...;
+# these join them (see the "Naming" section of README.md)
+forbidden-domain-names = helper, helpers, manager, managers, process, processor, util, utils, misc, stuff, thing, things
 per-file-ignores =
     # puzzle constants are fine as literals; solutions are pure functions, no classes needed
     days/*: WPS111
