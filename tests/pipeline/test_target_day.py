@@ -10,7 +10,7 @@ from whenever import Instant, TimeDelta, hours, minutes
 
 from config.settings import settings
 from tools.clock import unlock
-from tools.pipeline import auto
+from tools.pipeline.dispatch import event_days
 
 pytestmark = pytest.mark.unit
 
@@ -44,19 +44,19 @@ class TestTargetDay:
     def test_waits_out_the_grace_period(self) -> None:
         """A day becomes the target once its human head start is over, not a minute earlier."""
         pipeline = settings().pipeline
-        assert auto.target_day(pipeline, ready(FIRST_RUN_DAY)) == FIRST_RUN_DAY
-        assert auto.target_day(pipeline, ready(FIRST_RUN_DAY) - ONE_MINUTE) == FIRST_RUN_DAY - 1
+        assert event_days.target_day(pipeline, ready(FIRST_RUN_DAY)) == FIRST_RUN_DAY
+        assert event_days.target_day(pipeline, ready(FIRST_RUN_DAY) - ONE_MINUTE) == FIRST_RUN_DAY - 1
 
     def test_custom_grace(self) -> None:
         """grace_hours from the settings replaces the default."""
         pipeline = settings().pipeline.model_copy(update={"grace_hours": CUSTOM_GRACE_HOURS})
         moment = unlock(FIRST_RUN_DAY) + hours(CUSTOM_GRACE_HOURS)
-        assert auto.target_day(pipeline, moment) == FIRST_RUN_DAY
+        assert event_days.target_day(pipeline, moment) == FIRST_RUN_DAY
 
     def test_nothing_before_the_event(self) -> None:
         """Before day 1's head start is over it is still November."""
-        with pytest.raises(auto.OutsideEventError, match="outside days"):
-            auto.target_day(settings().pipeline, ready(1) - ONE_MINUTE)
+        with pytest.raises(event_days.OutsideEventError, match="outside days"):
+            event_days.target_day(settings().pipeline, ready(1) - ONE_MINUTE)
 
     @pytest.mark.usefixtures("fresh_settings")
     def test_nothing_after_the_last_day(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,11 +64,11 @@ class TestTargetDay:
         monkeypatch.setenv("AOC_AOC__LAST_DAY", str(LAST_DAY))
         settings.cache_clear()
         pipeline = settings().pipeline
-        assert auto.target_day(pipeline, ready(LAST_DAY)) == LAST_DAY
-        with pytest.raises(auto.OutsideEventError, match=f"outside days 1-{LAST_DAY}"):
-            auto.target_day(pipeline, ready(LAST_DAY + 1))
+        assert event_days.target_day(pipeline, ready(LAST_DAY)) == LAST_DAY
+        with pytest.raises(event_days.OutsideEventError, match=f"outside days 1-{LAST_DAY}"):
+            event_days.target_day(pipeline, ready(LAST_DAY + 1))
 
     def test_frozen_clock_schedules_the_released_day(self) -> None:
         """With the wall clock frozen, Instant.now() (what the CLI passes) schedules exactly that day."""
         with time_machine.travel(ready(FIRST_RUN_DAY).timestamp(), tick=False):
-            assert auto.scheduled_days(settings().pipeline, Instant.now(), catch_up=False) == [FIRST_RUN_DAY]
+            assert event_days.scheduled_days(settings().pipeline, Instant.now(), catch_up=False) == [FIRST_RUN_DAY]
