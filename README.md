@@ -86,17 +86,22 @@ Every kind from the classic "pre-production" testing list was considered for two
 the reason, rather than filled with empty tests. Every test declares exactly one kind with a pytest marker (the
 `kind_report` plugin refuses any other test), so results are reported per kind. Repo tests are grouped by subject
 (`tests/lib`, `tests/tools`, `tests/pipeline`, `tests/cli`); each day's are in `days/dayNN/tests/test_<kind>.py`.
-A policy test fails if a solved day lacks a green suite with the required kinds (smoke, unit, functional,
-acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
+A day's acceptance (examples) and regression (accepted answers) tests are not written per day: `tests/test_days.py`
+is their one implementation, parametrised per day, and `aoc-test N` runs it with `--answers-day N`, so they count
+towards day N's kinds and coverage. A policy test (`tests/test_day_suites.py`) runs the suite of every day whose
+`solve.py` is no longer the scaffold, exactly as `aoc-test N` judges it, and fails on any red reason (a failing
+test, a missing required kind: smoke, unit, functional, acceptance, property, fuzz; coverage under 90 %). Where the
+private puzzle files are absent (CI) the tests that need them skip and a kind whose tests all skipped still counts;
+the committed `tests.json` is never trusted. Status: ✅ in place · 🔜 not yet.
 
 | Kind | Per day | Repo | Why | Status |
 |---|---|---|---|---|
 | Unit | each helper function in `solution/` | each function in `lib/` and `tools/` | the cheapest place to pin down behaviour and catch a bug | ✅ |
 | Component | one module as a whole (e.g. the parser on the example text) | one package (e.g. attempts + answers file round-trip) | catches mistakes in how functions fit together inside a module | ✅ repo · days when the plan names one |
 | Functional | `part1`/`part2` on hand-made cases from the plan | each CLI command's behaviour (`aoc-check`, `aoc-scale`, …) | checks what the code does, not how, so refactors stay safe | ✅ |
-| Acceptance | the puzzle's own examples with their expected answers | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days · ✅ repo (toy days) |
+| Acceptance | the puzzle's own examples with their expected answers (`tests/test_days.py`, per day) | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days · ✅ repo (toy days) |
 | Regression | the AoC-accepted answer, and never again an answer AoC rejected (`attempts.json`) | a test for every bug fixed so far | a fixed bug or a solved day can never silently break again | ✅ accepted answers (`tests/test_days.py`), 3 bug tests |
-| Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
+| Smoke | every example runs end to end (`parse` then each answered part) in under a second; correctness is acceptance's job | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
 | Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ |
 | Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | ✅ |
 | Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions where an invariant is crisp (optional kind in `/testplan`) | postconditions on `bfs`, `dijkstra`, `find_cycle`, `merge_intervals` (`tests/lib/test_contracts.py`) | assumptions are written into the code and checked on every call in tests | ✅ repo · days when the plan names one |

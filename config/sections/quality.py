@@ -97,7 +97,8 @@ class TestingSettings(Section):
     report_plugin: str = "tools.verify.kind_report"
     random_order_plugin: str = "randomly"
     day_test_files: str = "test_*.py"
-    day_coverage_omit: tuple[str, ...] = ("explore.py", "test_*.py")
+    answers_tests: str = "tests/test_days.py"
+    answers_day_option: str = "--answers-day"
     max_listed_failures: PositiveInt = 5
     scratch_prefix: str = ".aoc-test-"
     scratch_root: str = ".pytest-tmp"

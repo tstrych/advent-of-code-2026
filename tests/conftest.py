@@ -14,8 +14,9 @@ import pytest
 from hypothesis import HealthCheck
 from hypothesis import settings as hypothesis_settings
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tests.isolation import IsolatedProject
+from tools.verify.testing import scratch_root
 
 hypothesis_settings.register_profile(
     "mutation",
@@ -24,11 +25,15 @@ hypothesis_settings.register_profile(
 )
 
 
-def scratch_root() -> Path:
-    """settings().testing.scratch_root inside the project, created when missing."""
-    root = project_root() / settings().testing.scratch_root
-    root.mkdir(exist_ok=True)
-    return root
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """--answers-day N (repeatable): tests/test_days.py checks only these days; `aoc-test N` passes its day."""
+    parser.addoption(
+        settings().testing.answers_day_option,
+        action="append",
+        type=int,
+        default=[],
+        help="check only this day's answers in tests/test_days.py (repeatable; default: every day)",
+    )
 
 
 @pytest.fixture

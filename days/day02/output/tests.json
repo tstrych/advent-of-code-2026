@@ -2,7 +2,7 @@
   "green": true,
   "kinds": {
     "unit": {
-      "passed": 39,
+      "passed": 31,
       "failed": 0,
       "skipped": 0
     },
@@ -22,7 +22,7 @@
       "skipped": 0
     },
     "smoke": {
-      "passed": 2,
+      "passed": 1,
       "failed": 0,
       "skipped": 0
     },

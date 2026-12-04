@@ -184,13 +184,17 @@ markers = [
     "functional: observable behaviour of a part or a CLI command",
     "acceptance: the puzzle's examples, or an end-to-end flow, against the expected result",
     "regression: a bug fixed or an answer accepted, pinned forever",
-    "smoke: imports and starts quickly; the first thing to break",
+    "smoke: runs end to end quickly (a day: every example through parse and its parts in under a second; a tool: starts)",
     "property: hypothesis invariants over generated inputs",
     "fuzz: random or malformed input fails loudly and predictably",
     "contract: deal pre/post-conditions checked at runtime",
     "performance: stays within its time budget",
     "penetration: the safety nets are attacked on purpose",
 ]
+
+[tool.coverage.run]
+# A day's coverage (aoc-test N) counts its solution modules only: not the planner's explore.py, not its tests.
+omit = ["*/solution/explore.py", "*/solution/test_*.py"]
 
 [tool.mypy]
 python_version = "3.15"

@@ -7,16 +7,22 @@ from pathlib import Path
 from typing import Literal
 
 import pytest
+from pydantic import ValidationError
 
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, TestKind, red_reasons, summary_line
 from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
 from tools.verify import testing
-from tools.verify.kind_report import KindReport, TestOutcome, next_outcome, registered_kinds
+from tools.verify.kind_report import KindReport, TestOutcome, registered_kinds
 
 type Phase = Literal["setup", "call", "teardown"]
 type PhaseOutcome = Literal["passed", "failed", "skipped"]
+
+PASSED_PHASE: PhaseOutcome = "passed"
+FAILED_PHASE: PhaseOutcome = "failed"
+SKIPPED_PHASE: PhaseOutcome = "skipped"
+NODE = "x.py::t"
 
 UNIT = TestKind.UNIT.value
 PASSING = KindTally(passed=3, failed=0, skipped=0)
@@ -47,18 +53,15 @@ def test_with_two_kinds() -> None:
 """
 
 
-def coverage_files() -> dict[str, object]:
-    """A coverage.py JSON `files` table: solve.py 9/10 covered, explore.py and a test module not run at all."""
-    return {
-        "days/day05/solution/solve.py": {"summary": {"covered_lines": 9, "num_statements": 10}},
-        "days/day05/solution/explore.py": {"summary": {"covered_lines": 0, "num_statements": 50}},
-        "days/day05/solution/test_model.py": {"summary": {"covered_lines": 0, "num_statements": 5}},
-    }
+def coverage_report() -> dict[str, object]:
+    """A coverage.py JSON report: the totals aoc-test reads, plus per-file detail it ignores."""
+    files = {"days/day05/solution/solve.py": {"summary": {"covered_lines": 9, "num_statements": 10}}}
+    return {"totals": {"percent_covered": SOLVE_COVERAGE, "covered_lines": 9}, "files": files}
 
 
 def phase(when: Phase, outcome: PhaseOutcome) -> pytest.TestReport:
     """A report of one test phase."""
-    return pytest.TestReport("x.py::t", ("x.py", 0, "t"), {}, outcome, "", when)
+    return pytest.TestReport(NODE, ("x.py", 0, "t"), {}, outcome, "", when)
 
 
 def all_kinds_passing() -> SuiteSummary:
@@ -80,19 +83,26 @@ class TestOutcomes:
     """Folding setup / call / teardown into one outcome, and tallying per kind."""
 
     @pytest.mark.parametrize(
-        ("current", "when", "outcome", "folded"),
+        ("phases", "folded"),
         [
-            ("", "setup", TestOutcome.PASSED, ""),
-            ("", "call", TestOutcome.PASSED, TestOutcome.PASSED),
-            ("", "setup", TestOutcome.SKIPPED, TestOutcome.SKIPPED),
-            (TestOutcome.PASSED, "teardown", TestOutcome.FAILED, TestOutcome.FAILED),
-            (TestOutcome.FAILED, "teardown", TestOutcome.PASSED, TestOutcome.FAILED),
-            (TestOutcome.SKIPPED, "teardown", TestOutcome.PASSED, TestOutcome.SKIPPED),
+            ((("setup", PASSED_PHASE),), {}),
+            ((("setup", PASSED_PHASE), ("call", PASSED_PHASE)), {NODE: TestOutcome.PASSED}),
+            ((("setup", SKIPPED_PHASE), ("teardown", PASSED_PHASE)), {NODE: TestOutcome.SKIPPED}),
+            ((("call", PASSED_PHASE), ("teardown", FAILED_PHASE)), {NODE: TestOutcome.FAILED}),
+            ((("setup", FAILED_PHASE), ("teardown", PASSED_PHASE)), {NODE: TestOutcome.FAILED}),
+            ((("call", SKIPPED_PHASE), ("teardown", PASSED_PHASE)), {NODE: TestOutcome.SKIPPED}),
         ],
     )
-    def test_next_outcome(self, current: str, when: Phase, outcome: PhaseOutcome, folded: str) -> None:
-        """A failure in any phase wins; otherwise the first skip or passing call decides."""
-        assert next_outcome(current, phase(when, outcome)) == folded
+    def test_phases_fold_into_one_outcome(
+        self,
+        phases: tuple[tuple[Phase, PhaseOutcome], ...],
+        folded: dict[str, TestOutcome],
+    ) -> None:
+        """Any failing phase wins, else the first skip or passing call; a passing setup alone decides nothing."""
+        report = KindReport(summary_paths=(), known=tuple(TestKind))
+        for when, outcome in phases:
+            report.pytest_runtest_logreport(phase(when, outcome))
+        assert report.outcome_by_test == folded
 
     def test_registered_markers_are_the_kinds(self, pytestconfig: pytest.Config) -> None:
         """pyproject.toml registers exactly the TestKind names, in order: the plugin's vocabulary."""
@@ -100,7 +110,7 @@ class TestOutcomes:
 
     def test_tallies_and_failures(self) -> None:
         """Counts per kind in TestKind order, kinds that never ran left out, failures in run order."""
-        report = KindReport(summary_path="", known=tuple(TestKind))
+        report = KindReport(summary_paths=(), known=tuple(TestKind))
         report.kind_by_test = {"a": TestKind.SMOKE, "b": UNIT, "c": UNIT, "d": UNIT}
         report.outcome_by_test = {
             "b": TestOutcome.FAILED,
@@ -143,15 +153,18 @@ class TestDayVerdict:
         """Passing and failing runs are not broken (failures are listed by id); other exits are named."""
         assert not testing.PytestExit.is_broken(pytest.ExitCode.TESTS_FAILED)
         assert testing.PytestExit.is_broken(pytest.ExitCode.USAGE_ERROR)
-        assert testing.pytest_problem(pytest.ExitCode.USAGE_ERROR) == "pytest usage error"
-        assert testing.pytest_problem(-1) == "pytest exit -1"
+        assert testing.PytestExit.problem(pytest.ExitCode.USAGE_ERROR) == "pytest usage error"
+        assert testing.PytestExit.problem(-1) == "pytest exit -1"
 
-    def test_coverage_leaves_out_explore_and_tests(self, project_scratch: Path) -> None:
-        """Only solution modules count; a missing report is 0%."""
+    def test_coverage_is_the_reports_total(self, project_scratch: Path) -> None:
+        """coverage.py's total (explore.py, tests omitted by pyproject); no report is 0%; no totals is refused."""
         report_path = project_scratch / settings().testing.coverage_file
         assert not testing.day_coverage(report_path)
-        report_path.write_text(json.dumps({"files": coverage_files()}))
+        report_path.write_text(json.dumps(coverage_report()))
         assert testing.day_coverage(report_path) == pytest.approx(SOLVE_COVERAGE)
+        report_path.write_text(json.dumps({"files": {}}))
+        with pytest.raises(ValidationError, match="totals"):
+            testing.day_coverage(report_path)
 
 
 @pytest.mark.functional

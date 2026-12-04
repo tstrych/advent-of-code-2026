@@ -2,7 +2,8 @@
 
 The toy day lives in an isolated project copy (tests/isolation.py), and aoc-test runs inside that copy.
 The toy suite reads its example through the `day_files` fixture of days/conftest.py, and also asks for input.txt,
-which the toy day does not have: that test is skipped (as on CI), not failed.
+which the toy day does not have: that test is skipped (as on CI), not failed. tests/test_days.py runs with the toy's
+suite: its example answer adds one acceptance test, and with no accepted answer its regression test is skipped.
 """
 
 from __future__ import annotations
@@ -100,7 +101,9 @@ def test_full_suite_is_green(isolated_project: IsolatedProject) -> None:
     completed = aoc_test(isolated_project, day)
     verdict = completed.stdout.strip().splitlines()[-1]
     assert completed.succeeded, completed.stdout
-    assert verdict.startswith(f"{day_dir(day).name} tests GREEN | unit 1 · functional 1 · acceptance 1/2")
+    assert verdict.startswith(
+        f"{day_dir(day).name} tests GREEN | unit 1 · functional 1 · acceptance 2/3 · regression 0/1"
+    )
     assert verdict.endswith("| coverage 100%")
     assert load_summary(day)["green"]
 

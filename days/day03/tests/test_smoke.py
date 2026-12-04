@@ -1,38 +1,18 @@
-"""Smoke tests: the day imports and parses."""
-
-from typing import Final
+"""Smoke test for day 03: every example runs end to end, parse then each answered part, in under a second."""
 
 import pytest
 
-from days.day03.solution import constants, rotated, solve, squares
+from days.conftest import DayFiles
+from days.day03.solution import solve
 
 pytestmark = pytest.mark.smoke
 
-LATTICE: Final = "#.#.#\n.....\n#.#.#\n.....\n#.#.#\n"
-LATTICE_TREES: Final = 9
+SMOKE_BUDGET_S = 1.0
 
 
-def test_modules_and_entry_points_exist() -> None:
-    """All modules import and the entry points are callable."""
-    assert constants.TREE
-    entry_points = (
-        rotated.count_rotated_squares,
-        squares.count_squares,
-        solve.parse,
-        solve.part1,
-        solve.part2,
-        solve.brute2,
-        solve.gen,
-    )
-    assert all(callable(entry_point) for entry_point in entry_points)
-
-
-def test_parse_returns_tree_points() -> None:
-    """Parsing gives a frozen set of integer pairs."""
-    trees = solve.parse(LATTICE)
-    assert isinstance(trees, frozenset)
-    assert len(trees) == LATTICE_TREES
-    for point in trees:
-        assert isinstance(point, tuple)
-        assert [type(coordinate) for coordinate in point] == [int, int]
-    assert trees >= {(0, 0), (2, 4), (4, 2)}
+def test_examples_run_end_to_end(day_files: DayFiles) -> None:
+    """Each example with an expected answer goes through parse and its parts quickly; acceptance checks values."""
+    seconds = day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})
+    assert seconds, "no example with an expected answer in output/answers.json"
+    slow = {name: elapsed for name, elapsed in seconds.items() if elapsed >= SMOKE_BUDGET_S}
+    assert not slow, f"examples over {SMOKE_BUDGET_S}s: {slow}"
