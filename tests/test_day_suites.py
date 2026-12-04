@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from config.settings import project_root, settings
-from tools.day_files import day_dir, load_answers, output_dir
+from tools.answers import load_answers
+from tools.day_files import day_dir, output_dir
 from tools.kinds import load_summary
 
 pytestmark = pytest.mark.acceptance

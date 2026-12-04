@@ -19,12 +19,16 @@ path = "tools.day_files"
 depends_on = ["config"]
 
 [[modules]]
+path = "tools.answers"
+depends_on = ["config", "tools.day_files"]
+
+[[modules]]
 path = "tools.aoc"
-depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.process"]
+depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process"]
+depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.lint"
@@ -40,7 +44,7 @@ depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files"
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["config", "tools.clock", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process"]
+depends_on = ["config", "tools.clock", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.clock"

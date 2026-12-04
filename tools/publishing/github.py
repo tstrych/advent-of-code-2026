@@ -57,6 +57,11 @@ def archive_email(day: int, subject: str, body: str) -> Path:
     return archived
 
 
+def has_archived_email(day: int) -> bool:
+    """True once an unattended run of the day finished: every such run archives an e-mail in output/emails."""
+    return any((output_dir(day) / settings().paths.emails_dir).glob("*.md"))
+
+
 def _is_name(text: str) -> bool:
     letters = "".join(char for char in text if char not in "_.-")
     return bool(text) and (not letters or letters.isalnum())

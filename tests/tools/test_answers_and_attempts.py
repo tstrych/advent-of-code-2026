@@ -7,8 +7,9 @@ from whenever import Instant
 
 from config.settings import settings
 from tests.conftest import DayReservations
+from tools.answers import Answers, AnswersFormatError, load_answers, save_answers
 from tools.aoc.attempts import Attempt, AttemptLog, Outcome, Verdict
-from tools.day_files import Answers, AnswersFormatError, load_answers, output_dir, save_answers
+from tools.day_files import output_dir
 
 pytestmark = pytest.mark.component
 
@@ -21,7 +22,7 @@ def sample_answers() -> Answers:
 
 
 class TestAnswersFile:
-    """tools.day_files.save_answers / load_answers."""
+    """tools.answers.save_answers / load_answers."""
 
     def test_round_trip(self, throwaway_day: DayReservations) -> None:
         """What is saved is what is loaded, ints stay ints and strings stay strings."""

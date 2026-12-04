@@ -28,15 +28,15 @@ from whenever import Instant, hours
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from tools.answers import load_answers
 from tools.clock import aoc_time
-from tools.day_files import load_answers, output_dir
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger, usage
 from tools.pipeline.report import DayReport
 from tools.pipeline.review.phase import ReviewAgents, review_for
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
-from tools.publishing import pull_request
+from tools.publishing import github, pull_request
 from tools.runtime import exit_with
 
 
@@ -54,11 +54,6 @@ def target_day(pipeline: PipelineSettings, now: Instant) -> int:
     return head_start_over.day
 
 
-def was_attempted(day: int) -> bool:
-    """True once an unattended run of the day finished: every such run archives an e-mail in output/emails."""
-    return any((output_dir(day) / settings().paths.emails_dir).glob("*.md"))
-
-
 def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) -> list[int]:
     """Days to run at `now` without an explicit day: never-run days up to target_day (catch-up), else target_day."""
     try:
@@ -69,7 +64,7 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     if not catch_up:
         return [latest]
     first = settings().aoc.first_day
-    pending = [day for day in range(first, latest + 1) if not was_attempted(day)]
+    pending = [day for day in range(first, latest + 1) if not github.has_archived_email(day)]
     if not pending:
         journal.log(f"days {first}-{latest} were all run already, nothing to do")
     return pending

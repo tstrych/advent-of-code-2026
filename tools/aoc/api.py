@@ -19,11 +19,12 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from config.settings import settings
+from tools.answers import load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
-from tools.day_files import input_dir, load_answers, output_dir, save_answers
+from tools.day_files import input_dir, output_dir
 
 
 def _url(path: str) -> str:

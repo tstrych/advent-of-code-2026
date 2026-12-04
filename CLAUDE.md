@@ -47,7 +47,7 @@
 
 ## Architecture (enforced by tach, see `tach.toml`)
 - `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user) sit under everything.
-- `tools/` layers: `day_files` / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
+- `tools/` layers: `day_files` (a day's paths) / `answers` (answers.json) / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
   gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `day_files` and `lib`; `lib` is the one home of text parsing. `days` may import
   only `lib`. An import against these arrows fails the gate.

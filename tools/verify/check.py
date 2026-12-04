@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from config.settings import project_root, settings
-from tools.day_files import Answer, PartAnswers, input_dir, load_answers, solution_dir
+from tools.answers import Answer, PartAnswers, load_answers
+from tools.day_files import input_dir, solution_dir
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
