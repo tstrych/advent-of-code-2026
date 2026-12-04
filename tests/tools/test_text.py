@@ -14,10 +14,11 @@ from tools.verify import explore
 pytestmark = pytest.mark.unit
 
 GITHUB_HOST = "github.com"
+PACKAGE_MARKER = "__init__.py"
 
 
 class TestTextHelpers:
-    """agent_log.scrub, explore.capped, metrics.format_duration."""
+    """agent_log.scrub, explore.capped, metrics.format_duration, metrics.is_code."""
 
     def test_scrub_rewrites_machine_paths(self) -> None:
         """The project becomes `.`, the rest of home becomes `~`."""
@@ -51,6 +52,19 @@ class TestTextHelpers:
     def test_format_duration(self, seconds: float, shown: str) -> None:
         """Seconds alone under a minute, then minutes and zero-padded seconds."""
         assert metrics.format_duration(seconds) == shown
+
+    @pytest.mark.parametrize(
+        ("filename", "source", "counted"),
+        [
+            (PACKAGE_MARKER, "", False),
+            (PACKAGE_MARKER, '"""Day 01 solution package."""\n', False),
+            (PACKAGE_MARKER, '"""Re-exports."""\n\nfrom math import gcd\n', True),
+            ("solve.py", "", True),
+        ],
+    )
+    def test_counted_modules(self, filename: str, source: str, *, counted: bool) -> None:
+        """An `__init__.py` with nothing but a docstring is a package marker, not solution code."""
+        assert metrics.is_code(filename, source) is counted
 
 
 class TestPublishingText:
