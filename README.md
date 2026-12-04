@@ -136,7 +136,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
 | GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
-| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN` or `REVIEW: CHANGES`; never on fork PRs. |
+| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN <sha>` or `REVIEW: CHANGES <sha>` for the head commit it reviewed (`review-verdict.sh` ignores a verdict for any other commit, so a stale CLEAN never merges new code); never on fork PRs. |
 | `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments and pushes a `review-fix:` commit (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. |
 
 **Agent workflow**
