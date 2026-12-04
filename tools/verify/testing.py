@@ -57,7 +57,10 @@ class DayRun:
 
 
 def checked_pytest() -> list[str]:
-    """The pytest command line with the beartype and kind plugins loaded."""
+    """The pytest command line with the beartype, kind and random-order plugins loaded.
+
+    A later `-p no:randomly` still turns random order off.
+    """
     testing = settings().testing
     return [
         python_executable(),
@@ -68,6 +71,8 @@ def checked_pytest() -> list[str]:
         f"--beartype-packages={testing.type_checked_packages}",
         "-p",
         testing.report_plugin,
+        "-p",
+        testing.random_order_plugin,
     ]
 
 

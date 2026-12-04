@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from pydantic import PositiveFloat, PositiveInt
+from pydantic import Field, PositiveFloat, PositiveInt
 
 from config.sections.solving import Section
+
+
+def manual_tool_purposes() -> dict[str, str]:
+    """Dev tools run by hand, not by the gate, the tests, the hooks or CI: name -> one-line purpose."""
+    return {
+        "rope": "refactoring: move and rename modules with every import rewritten (IDE or python -m rope)",
+        "wily": "trends: maintainability and complexity per commit (uv run wily build lib tools; wily report)",
+        "pip-licenses": "licence audit of every locked dependency (uv run pip-licenses --order=license)",
+    }
 
 
 class LintSettings(Section):
@@ -47,6 +56,7 @@ class LintSettings(Section):
         "pytest_*",
     )
     name_namespaces: tuple[str, ...] = ("days/*",)
+    manual_tools: dict[str, str] = Field(default_factory=manual_tool_purposes)
     check_command: str = "check"
     mypy_no_files: str = "There are no .py[i] files"
     python_location: str = ".py:"
@@ -85,6 +95,7 @@ class TestingSettings(Section):
     repo_coverage_floor: PositiveFloat = 50
     fix_rounds: PositiveInt = 2
     report_plugin: str = "tools.verify.kind_report"
+    random_order_plugin: str = "randomly"
     day_test_files: str = "test_*.py"
     day_coverage_omit: tuple[str, ...] = ("explore.py", "test_*.py")
     max_listed_failures: PositiveInt = 5
