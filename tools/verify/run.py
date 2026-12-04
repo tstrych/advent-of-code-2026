@@ -20,6 +20,7 @@ from enum import StrEnum
 from types import ModuleType
 
 from config.settings import settings
+from lib.parsing import lines
 from tools.common import input_dir, solution_module
 from tools.runtime import allow_deep_recursion
 
@@ -117,7 +118,7 @@ def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases
 def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, KwValue]) -> None:
     text = (input_dir(args.day) / args.file).read_text()
     if args.lines:
-        kept = "\n".join(text.strip("\n").split("\n")[: args.lines])
+        kept = "\n".join(lines(text)[: args.lines])
         text = f"{kept}\n"
     solve: Solver = getattr(solution, f"part{args.part}")
     started = time.perf_counter()

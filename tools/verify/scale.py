@@ -17,6 +17,7 @@ from enum import StrEnum
 from typing import ClassVar
 
 from config.settings import settings
+from lib.parsing import lines
 from tools.common import input_dir
 from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
 from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating
@@ -53,7 +54,7 @@ class Probe:
     def full_line_count(self) -> int:
         """Line count of the whole input file (the default --lines target)."""
         text = (input_dir(self.day) / self.filename).read_text()
-        return len(text.strip("\n").split("\n"))
+        return len(lines(text))
 
     def seconds(self, size: int) -> float:
         """Runtime at this size, infinite on timeout; exits on a crash."""
