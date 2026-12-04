@@ -9,14 +9,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Annotated
 
+from pydantic import BaseModel, ConfigDict, PlainSerializer, PlainValidator, TypeAdapter, ValidationError
 from whenever import Instant
 
 from tools.answers import Part
-from tools.clock import iso_seconds, parse_attempt_time
+from tools.clock import iso_seconds, parse_instant
 from tools.day_files import output_files
-
-type AttemptRow = dict[str, str | int]
 
 
 class Verdict(StrEnum):
@@ -71,29 +71,29 @@ class Refused:
 type Clearance = Allowed | Refused
 
 
-@dataclass(frozen=True)
-class Attempt:
-    """One answer given to AoC; stored as {"part", "answer", "result", "at"} with `at` in ISO 8601 UTC."""
+def _moment(stored: Instant | str) -> Instant:
+    """A moment given as an Instant, or as the ISO 8601 UTC text attempts.json holds (TimestampError if garbled)."""
+    return stored if isinstance(stored, Instant) else parse_instant(stored)
+
+
+type StoredInstant = Annotated[Instant, PlainValidator(_moment), PlainSerializer(iso_seconds)]
+
+
+class Attempt(BaseModel):
+    """One answer given to AoC: an attempts.json row {"part", "answer", "verdict", ["detail",] "at"}, `at` ISO UTC."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     part: Part
     answer: str
-    verdict: str
-    at: Instant
+    verdict: Verdict
+    detail: str = ""
+    at: StoredInstant
 
-    @classmethod
-    def from_row(cls, row: AttemptRow) -> Attempt:
-        """Parse one attempts.json row; `at` may be the legacy local-time shape, garbled raises TimestampError."""
-        return cls(
-            part=Part(int(row["part"])),
-            answer=str(row["answer"]),
-            verdict=str(row["result"]),
-            at=parse_attempt_time(str(row["at"])),
-        )
-
-    def to_row(self) -> AttemptRow:
-        """The attempts.json row (key order and the "result" key kept for existing files)."""
-        answered_at = iso_seconds(self.at)
-        return {"part": self.part.value, "answer": self.answer, "result": self.verdict, "at": answered_at}
+    @property
+    def outcome(self) -> Outcome:
+        """The verdict with its detail."""
+        return Outcome(self.verdict, self.detail)
 
     def rules_out(self, answer: str) -> bool:
         """True if this earlier "too high"/"too low" verdict makes `answer` impossible."""
@@ -101,9 +101,18 @@ class Attempt:
         if not all(number.isdigit() for number in numbers):
             return False
         guess, previous = int(answer), int(self.answer)
-        if self.verdict == Verdict.TOO_HIGH:
+        if self.verdict is Verdict.TOO_HIGH:
             return guess >= previous
-        return self.verdict == Verdict.TOO_LOW and guess <= previous
+        return self.verdict is Verdict.TOO_LOW and guess <= previous
+
+
+def attempts_format() -> TypeAdapter[list[Attempt]]:
+    """attempts.json: a list of Attempt rows."""
+    return TypeAdapter(list[Attempt])
+
+
+class AttemptsFormatError(ValueError):
+    """attempts.json is not a list of attempt rows; the message names the file and what is wrong where."""
 
 
 class AttemptLog:
@@ -112,8 +121,11 @@ class AttemptLog:
     def __init__(self, day: int) -> None:
         """Load the day's attempts.json (no file: no attempts yet)."""
         self.path = output_files(day).attempts
-        stored = json.loads(self.path.read_text()) if self.path.exists() else []
-        self.attempts = [Attempt.from_row(row) for row in stored]
+        stored = self.path.read_text() if self.path.exists() else "[]"
+        try:
+            self.attempts = attempts_format().validate_json(stored)
+        except ValidationError as error:
+            raise AttemptsFormatError(f"{self.path}: {error}") from error
 
     def for_part(self, part: Part) -> list[Attempt]:
         """Earlier attempts for one part, oldest first."""
@@ -123,14 +135,14 @@ class AttemptLog:
         """Refused (repeated or impossible guess, with the reason) or Allowed."""
         for earlier in self.for_part(part):
             if earlier.answer == answer:
-                return Refused(f"already tried {answer} ({earlier.verdict})")
+                return Refused(f"already tried {answer} ({earlier.outcome})")
             if earlier.rules_out(answer):
-                return Refused(f"{answer} impossible, {earlier.answer} was {earlier.verdict}")
+                return Refused(f"{answer} impossible, {earlier.answer} was {earlier.outcome}")
         return Allowed()
 
     def offline_verdict(self, part: Part, answer: str) -> Outcome:
         """Re-run verdict without AoC: compare with the answer AoC accepted earlier."""
-        accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict == Verdict.RIGHT]
+        accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict is Verdict.RIGHT]
         if not accepted:
             return Outcome(Verdict.REJECTED, "no accepted answer on record to compare with")
         if answer == accepted[-1]:
@@ -138,9 +150,10 @@ class AttemptLog:
         return Outcome(Verdict.WRONG, "differs from the answer AoC accepted")
 
     def record(self, part: Part, answer: str, outcome: Outcome) -> None:
-        """Append an outcome (stored as its text), stamped now to the second (what the file keeps), and save."""
+        """Append an outcome (verdict and detail), stamped now to the second (what the file keeps), and save."""
         answered_at = Instant.now().round("second", mode="floor")
-        self.attempts.append(Attempt(part, answer, str(outcome), answered_at))
-        rows = [attempt.to_row() for attempt in self.attempts]
+        attempt = Attempt(part=part, answer=answer, verdict=outcome.verdict, detail=outcome.detail, at=answered_at)
+        self.attempts.append(attempt)
+        rows = attempts_format().dump_python(self.attempts, mode="json", exclude_defaults=True)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(f"{json.dumps(rows, indent=1)}\n")

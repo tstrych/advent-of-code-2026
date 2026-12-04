@@ -99,4 +99,3 @@ class ClockSettings(Section):
 
     log_pattern: str = "YYYY-MM-DD HH:mm:ssXXX"
     file_pattern: str = "YYYYMMDD-HHmmss"
-    legacy_attempt_pattern: str = "YYYY-MM-DD HH:mm:ss"

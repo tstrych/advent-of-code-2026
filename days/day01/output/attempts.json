@@ -2,37 +2,37 @@
  {
   "part": 1,
   "answer": "26547168",
-  "result": "right",
-  "at": "2026-12-04 00:29:17"
+  "verdict": "right",
+  "at": "2026-12-03T23:29:17Z"
  },
  {
   "part": 2,
   "answer": "44242704",
-  "result": "right",
-  "at": "2026-12-04 00:30:45"
+  "verdict": "right",
+  "at": "2026-12-03T23:30:45Z"
  },
  {
   "part": 1,
   "answer": "26547168",
-  "result": "right",
-  "at": "2026-12-04 00:56:52"
+  "verdict": "right",
+  "at": "2026-12-03T23:56:52Z"
  },
  {
   "part": 2,
   "answer": "44242704",
-  "result": "right",
-  "at": "2026-12-04 00:57:36"
+  "verdict": "right",
+  "at": "2026-12-03T23:57:36Z"
  },
  {
   "part": 1,
   "answer": "26547168",
-  "result": "right",
-  "at": "2026-12-04 02:19:36"
+  "verdict": "right",
+  "at": "2026-12-04T01:19:36Z"
  },
  {
   "part": 2,
   "answer": "44242704",
-  "result": "right",
-  "at": "2026-12-04 02:20:05"
+  "verdict": "right",
+  "at": "2026-12-04T01:20:05Z"
  }
 ]
