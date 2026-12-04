@@ -9,7 +9,7 @@ import pytest
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.common import Answers
-from tools.pipeline import auto
+from tools.pipeline import auto, journal
 from tools.pipeline.ledger import NotMeasured, RunMode, Solved, SolvedEarlier
 from tools.pipeline.suite.roles import Spend
 
@@ -51,7 +51,7 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> SolverSpy:
     solver_spy = SolverSpy()
     monkeypatch.setattr(auto, "load_answers", accepted_answers)
     monkeypatch.setattr(auto, "PartSolver", solver_spy)
-    monkeypatch.setattr(auto, "log", ignore_log)
+    monkeypatch.setattr(journal, "log", ignore_log)
     return solver_spy
 
 

@@ -1,4 +1,4 @@
-"""Cost and tokens split four ways: plan · implement · test plan · test implement."""
+"""Cost and tokens split six ways: plan · implement · test plan · test implement · review · fix."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ CENTS_PER_DOLLAR = 100
 
 
 def tokens_for(role: Role) -> int:
-    """Distinct token counts per role: plan 100, implement 200, test plan 300, test implement 400."""
+    """Distinct token counts per role: plan 100, implement 200, … fix 600."""
     return (list(Role).index(role) + 1) * TOKENS_STEP
 
 
@@ -33,14 +33,14 @@ def reply_for(role: Role, model: str) -> ClaudeResult:
 
 
 def model_for(role: Role) -> str:
-    """Opus plans, Sonnet implements, for the parts and for the tests alike."""
+    """Opus plans; Sonnet implements, writes tests, reviews and fixes."""
     pipeline = settings().pipeline
     return pipeline.plan_model if role in {Role.PLAN, Role.TEST_PLAN} else pipeline.impl_model
 
 
 @pytest.fixture
 def ledger() -> PartLedger:
-    """One run under each of the four roles."""
+    """One run under each of the six roles."""
     part_ledger = PartLedger()
     for role in Role:
         model = model_for(role)
@@ -48,7 +48,7 @@ def ledger() -> PartLedger:
     return part_ledger
 
 
-def test_cost_is_keyed_by_the_four_roles(ledger: PartLedger) -> None:
+def test_cost_is_keyed_by_the_six_roles(ledger: PartLedger) -> None:
     """Every role keeps its own dollars."""
     assert ledger.cost == {role: dollars_for(role) for role in Role}
 
@@ -62,12 +62,14 @@ def test_role_tokens_stay_per_model(ledger: PartLedger) -> None:
 def test_model_totals_sum_every_role(ledger: PartLedger) -> None:
     """The per-model usage still adds the part and test roles together."""
     sonnet = settings().pipeline.impl_model
-    expected = tokens_for(Role.IMPLEMENT) + tokens_for(Role.TEST_IMPLEMENT)
+    sonnet_roles = (Role.IMPLEMENT, Role.TEST_IMPLEMENT, Role.REVIEW, Role.FIX)
+    expected = sum(tokens_for(role) for role in sonnet_roles)
     assert ledger.tokens[sonnet].output_tokens == expected
 
 
 def test_split_lines_name_every_role(ledger: PartLedger) -> None:
-    """One e-mail line per role and model, in plan → test-implement order, with tokens and dollars."""
+    """One e-mail line per role and model, in plan → fix order, with tokens and dollars."""
     role_lines = split_lines(ledger.role_tokens)[1:]
-    assert [line.split()[0] for line in role_lines] == ["plan", "implement", "test", "test"]
-    assert "400 tokens · $4.00" in role_lines[-1]
+    first_words = [line.split()[0] for line in role_lines]
+    assert first_words == ["plan", "implement", "test", "test", "review", "fix"]
+    assert "600 tokens · $6.00" in role_lines[-1]

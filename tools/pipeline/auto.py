@@ -11,7 +11,9 @@
 
 Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus
 plans the tests, Sonnet writes them until `aoc-test N` is green; not on --no-submit or with a stuck part),
-reported, recorded in usage, published (only with a green suite) and e-mailed. Submissions are made by the
+reviewed (tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to
+pipeline.review_rounds fix rounds; not on --no-submit), reported, recorded in usage, published (only with a green
+suite and a clean review) and e-mailed. Submissions are made by the
 runner, not by Claude, so the LLM can never spam AoC. The email reports the round each part was solved in, or
 the reason plus history. Exit 1 when any processed day has a stuck part.
 Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().aoc` (event days and timezone),
@@ -29,9 +31,9 @@ from config.settings import settings
 from tools.clock import aoc_time
 from tools.common import load_answers, output_dir
 from tools.ops import new_day, notify
-from tools.pipeline import ledger, usage
-from tools.pipeline.journal import log
+from tools.pipeline import journal, ledger, usage
 from tools.pipeline.report import DayReport
+from tools.pipeline.review.phase import ReviewAgents, review_for
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
 from tools.publishing import pull_request
@@ -62,14 +64,14 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     try:
         latest = target_day(pipeline, now)
     except OutsideEventError:
-        log("outside the event, nothing to do")
+        journal.log("outside the event, nothing to do")
         return []
     if not catch_up:
         return [latest]
     first = settings().aoc.first_day
     pending = [day for day in range(first, latest + 1) if not was_attempted(day)]
     if not pending:
-        log(f"days {first}-{latest} were all run already, nothing to do")
+        journal.log(f"days {first}-{latest} were all run already, nothing to do")
     return pending
 
 
@@ -89,17 +91,18 @@ def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dic
         outcome = PartSolver(day, part, pipeline, mode).solve()
         outcomes[part] = outcome
         if isinstance(outcome, ledger.Stuck):
-            log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
+            journal.log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
             break
-        log(f"day{day:02d} p{part} OK round {outcome.round_no}")
+        journal.log(f"day{day:02d} p{part} OK round {outcome.round_no}")
     return outcomes
 
 
 def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayReport:
-    """Scaffold, solve, test, report, record usage, publish and e-mail one day; returns the day's report."""
+    """Scaffold, solve, test, review, report, record usage, publish and e-mail one day; returns the day's report."""
     new_day.scaffold(day)
     outcomes = solve_day(day, pipeline, mode)
     suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
+    review = review_for(day, pipeline, suite, mode, ReviewAgents())
     part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
     report = DayReport(
         day,
@@ -107,12 +110,13 @@ def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayRe
         pipeline,
         mode,
         suite=suite,
-        tokens=usage.combine([*part_tokens, suite.spend.tokens]),
+        review=review,
+        tokens=usage.combine([*part_tokens, suite.spend.tokens, review.spend.tokens]),
     )
     usage.record(day, report.tokens)
     published = report.publish()
     if mode is ledger.RunMode.RERUN:
-        log(f"{report.subject()} | {published}")
+        journal.log(f"{report.subject()} | {published}")
     else:
         notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
     return report
@@ -135,7 +139,7 @@ def main() -> None:
     args = parser.parse_args()
     mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
     pipeline = settings().pipeline
-    log(pull_request.sync_base())
+    journal.log(pull_request.sync_base())
     catch_up = mode is ledger.RunMode.SUBMIT
     days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
     reports = [run_day(day, pipeline, mode) for day in days]

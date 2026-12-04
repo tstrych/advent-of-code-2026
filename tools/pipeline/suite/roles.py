@@ -1,7 +1,8 @@
 """Who a headless Claude run worked as, and the day's spend keyed by that role.
 
-A day has four roles: Opus plans and Sonnet implements each part, then Opus plans the day's tests and Sonnet
-writes them. Dollars come from each run's `total_cost_usd`; tokens stay per model inside each role.
+A day has six roles: Opus plans and Sonnet implements each part, Opus plans the day's tests and Sonnet writes
+them, then a reviewer checks the day's diff and a separate fixer resolves the findings. Dollars come from each
+run's `total_cost_usd`; tokens stay per model inside each role.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ class Role(StrEnum):
     IMPLEMENT = "implement"
     TEST_PLAN = "test plan"
     TEST_IMPLEMENT = "test implement"
+    REVIEW = "review"
+    FIX = "fix"
 
 
 type Cost = dict[Role, float]
@@ -73,8 +76,8 @@ def _role_line(role: Role, model: str, model_usage: usage.ModelUsage) -> str:
 
 
 def split_lines(role_usage: RoleUsage) -> list[str]:
-    """E-mail section: tokens and list-price dollars per role and model, in plan → test-implement order."""
-    lines = ["Spend by role (plan · implement · test plan · test implement), API list price:"]
+    """E-mail section: tokens and list-price dollars per role and model, in plan → fix order."""
+    lines = ["Spend by role (plan · implement · test plan · test implement · review · fix), API list price:"]
     for role in Role:
         per_model = role_usage.get(role, {})
         if not per_model:

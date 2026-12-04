@@ -16,6 +16,7 @@ class PipelineSettings(Section):
 
     plan_model: str = "claude-opus-5-5"
     impl_model: str = "claude-sonnet-5-5"
+    review_model: str = "claude-sonnet-5-5"
     claude_bin: Path = Path("~/.local/bin/claude")
     budget_usd: PositiveFloat = 3
     claude_timeout_s: PositiveFloat = 2400
@@ -34,6 +35,14 @@ class PipelineSettings(Section):
     test_command: str = "/tests {day}"
     suite_timeout_s: PositiveFloat = 900
     suite_failures_shown: PositiveInt = 5
+    review_rounds: PositiveInt = 2
+    gate_command: tuple[str, ...] = ("prek", "run", "--all-files")
+    gate_timeout_s: PositiveFloat = 1800
+    gate_output_chars: PositiveInt = 4000
+    findings_shown: PositiveInt = 10
+    review_retry: str = 'That was not the JSON asked for. Reply with only {"findings": [...]} and nothing else.'
+    review_tools: tuple[str, ...] = ("Read", "Glob", "Grep")
+    review_denied_tools: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash")
     need_package_marker: str = "NEED PACKAGE:"
     package_request_prefix: str = "PACKAGE REQUEST: "
     usage_model_column_width: PositiveInt = 18

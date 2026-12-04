@@ -12,6 +12,7 @@ from tools.kinds import SuiteSummary
 from tools.pipeline import metrics
 from tools.pipeline.ledger import PartResult, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
+from tools.pipeline.review.outcome import skipped
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.verdict import SuiteResult
 from tools.publishing import github
@@ -68,7 +69,15 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
 def day_report(suite: SuiteResult) -> DayReport:
     """A submit-mode report for a solved day with the given suite."""
     outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
-    return DayReport(DAY, outcomes, settings().pipeline, RunMode.SUBMIT, suite=suite, tokens=suite.spend.tokens)
+    return DayReport(
+        DAY,
+        outcomes,
+        settings().pipeline,
+        RunMode.SUBMIT,
+        suite=suite,
+        review=skipped("not under test"),
+        tokens=suite.spend.tokens,
+    )
 
 
 def suite_with(*summaries: SuiteSummary) -> SuiteResult:

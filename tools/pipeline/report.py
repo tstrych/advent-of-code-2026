@@ -1,7 +1,7 @@
-"""The daily status report: the e-mail (subject + body) built from the parts' outcomes and the test phase.
+"""The daily status report: the e-mail (subject + body) built from the parts' outcomes, tests and review.
 
-A day is pushed to GitHub only when its parts are solved and its test suite is green; a red suite keeps the
-e-mail in output/emails locally and pushes nothing.
+A day is pushed to GitHub only when its parts are solved, its test suite is green and its review is not open; a red
+suite or an open review keeps the e-mail in output/emails locally and pushes nothing.
 """
 
 from __future__ import annotations
@@ -12,20 +12,23 @@ from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
 from tools.pipeline import metrics, usage
 from tools.pipeline.ledger import PartResult, RunMode, Seconds, Solved, SolvedEarlier, Stuck
+from tools.pipeline.review import outcome as review_outcome
+from tools.pipeline.review.outcome import ReviewResult, ReviewStatus
 from tools.pipeline.suite.roles import Role, RoleUsage, combine, split_lines, total_cost
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, red_digest, section_lines, subject_tag
 from tools.publishing import github
 
 
-def day_role_tokens(outcomes: dict[int, PartResult], suite: SuiteResult) -> RoleUsage:
-    """The day's tokens per role and model: every part plus the test phase."""
-    return combine([*(outcome.spend.role_tokens for outcome in outcomes.values()), suite.spend.role_tokens])
+def day_role_tokens(outcomes: dict[int, PartResult], suite: SuiteResult, review: ReviewResult) -> RoleUsage:
+    """The day's tokens per role and model: every part, the test phase and the review loop."""
+    part_tokens = [outcome.spend.role_tokens for outcome in outcomes.values()]
+    return combine([*part_tokens, suite.spend.role_tokens, review.spend.role_tokens])
 
 
-def day_cost(outcomes: dict[int, PartResult], suite: SuiteResult) -> float:
-    """The day's dollars over all four roles."""
+def day_cost(outcomes: dict[int, PartResult], suite: SuiteResult, review: ReviewResult) -> float:
+    """The day's dollars over all six roles."""
     part_costs = [outcome.spend.cost for outcome in outcomes.values()]
-    return sum(total_cost([*part_costs, suite.spend.cost]).values())
+    return sum(total_cost([*part_costs, suite.spend.cost, review.spend.cost]).values())
 
 
 def solved_rounds(outcomes: dict[int, PartResult]) -> str:
@@ -53,6 +56,12 @@ def part_heading(part: int, outcome: PartResult, max_rounds: int) -> str:
             return f"Part {part}: STUCK in round {round_no} of {max_rounds}\n  Reason: {reason}"
 
 
+def keep_locally(day: int, subject: str, body: str, digest: str) -> str:
+    """Archive the e-mail without pushing anything; the status line says why (`digest`)."""
+    archived = github.archive_email(day, subject, body)
+    return f"NOT published ({digest}); e-mail kept locally in {archived}"
+
+
 @dataclass(frozen=True)
 class DayReport:
     """The status email for one day's run."""
@@ -62,6 +71,7 @@ class DayReport:
     pipeline: PipelineSettings
     mode: RunMode
     suite: SuiteResult
+    review: ReviewResult
     tokens: usage.Usage = field(default_factory=dict)
 
     @property
@@ -81,7 +91,8 @@ class DayReport:
             return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
         rerun = self.mode is RunMode.RERUN
         verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
-        tags = " · ".join(filter(None, (subject_tag(self.suite), cost_tag)))
+        review_tag = review_outcome.subject_tag(self.review)
+        tags = " · ".join(filter(None, (subject_tag(self.suite), review_tag, cost_tag)))
         return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
     def body(self) -> str:
@@ -95,21 +106,24 @@ class DayReport:
             resume = f"/day {self.day}" if first_stuck == 1 else f"/part2 {self.day}"
             lines.append(f"Resume manually: cd {project_root()} && claude, then {resume}")
         lines.extend(section_lines(self.suite))
+        lines.extend(review_outcome.section_lines(self.review))
         lines.append(self._footer())
         lines.extend(metrics.code_stats(self.day).describe())
         lines.extend(usage.report_lines(self.tokens))
-        lines.extend(split_lines(day_role_tokens(self.outcomes, self.suite)))
+        lines.extend(split_lines(day_role_tokens(self.outcomes, self.suite, self.review)))
         return "\n".join(lines)
 
     def publish(self) -> str:
-        """Push the day (when solved and green) and this e-mail to GitHub; dry runs and red suites push nothing."""
+        """Push the day (solved, green, reviewed) and this e-mail; dry, red or open-review days push nothing."""
         if self.mode is RunMode.DRY:
             return "dry run, not published"
         if self.suite.status is SuiteStatus.RED:
-            archived = github.archive_email(self.day, self.subject(), self.body())
-            return f"NOT published ({red_digest(self.suite)}); e-mail kept locally in {archived}"
+            return keep_locally(self.day, self.subject(), self.body(), red_digest(self.suite))
+        if self.review.status is ReviewStatus.OPEN:
+            return keep_locally(self.day, self.subject(), self.body(), review_outcome.open_digest(self.review))
         runs = [run for outcome in self.outcomes.values() for run in outcome.spend.runs]
         runs.extend(self.suite.spend.runs)
+        runs.extend(self.review.spend.runs)
         solved = not self.stuck_parts
         return github.publish_day(self.day, self.subject(), self.body(), runs, solved=solved)
 
@@ -124,8 +138,9 @@ class DayReport:
     def _footer(self) -> str:
         """Total cost and the models used."""
         part_seconds = sum(outcome.spend.seconds for outcome in self.outcomes.values())
-        elapsed = metrics.format_duration(part_seconds + self.suite.spend.seconds)
-        dollars = day_cost(self.outcomes, self.suite)
+        phase_seconds = self.suite.spend.seconds + self.review.spend.seconds
+        elapsed = metrics.format_duration(part_seconds + phase_seconds)
+        dollars = day_cost(self.outcomes, self.suite, self.review)
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         return f"Day total: {elapsed} · ${dollars:.2f} · models: {plan_model} (plan) → {impl_model} (implement)\n"
 
