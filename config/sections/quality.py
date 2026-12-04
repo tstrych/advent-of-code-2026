@@ -40,6 +40,7 @@ class HookSettings(Section):
     max_blocks: PositiveInt = 3
     block_exit_code: PositiveInt = 2
     ruff_timeout_s: PositiveFloat = 20
+    tach_timeout_s: PositiveFloat = 30
     examples_timeout_s: PositiveFloat = 60
     check_timeout_s: PositiveFloat = 200
     quality_timeout_s: PositiveFloat = 100

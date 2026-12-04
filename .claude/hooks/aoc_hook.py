@@ -108,14 +108,21 @@ def day_problems(days: list[int]) -> list[str]:
     return failures(checks, 0) + failures(suites, hook.report_chars)
 
 
+def quality_gate(files: list[str]) -> Check:
+    """The quality gate on the edited repo files that still exist; the whole-repo gate when all were deleted."""
+    hook = settings().hook
+    existing = [path for path in files if (project_root() / path).exists()]
+    command = [python_executable(), "-m", "tools.lint.quality", *existing]
+    return Check(command, hook.quality_timeout_s, hook.quality_hint)
+
+
 def repo_problems(files: list[str]) -> list[str]:
     """Quality gate on edited repo files, the declared architecture (tach.toml), and the test suite."""
     hook = settings().hook
     python = python_executable()
-    existing = [path for path in files if (project_root() / path).exists()] or ["tools"]
     checks = (
-        Check([python, "-m", "tools.lint.quality", *existing], hook.quality_timeout_s, hook.quality_hint),
-        Check([python, "-m", "tach", "check"], hook.ruff_timeout_s, hook.architecture_hint),
+        quality_gate(files),
+        Check([python, "-m", "tach", "check"], hook.tach_timeout_s, hook.architecture_hint),
         Check(
             [python, "-m", "pytest", "-p", settings().testing.report_plugin, "-q", "-x", "tests"],
             hook.tests_timeout_s,
