@@ -2,8 +2,8 @@
 
 `claude()` runs `claude -p --output-format json` (resuming a session when given) and returns the parts the
 runner uses as a ClaudeRun. The allowed and denied tools come from `settings().pipeline`: an agent may read
-and edit files, run the `uv run aoc-*` commands, head and wc; installing packages and editing
-pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
+and edit files and run the `uv run aoc-*` commands (no head/wc: they would read input.txt past its Read deny);
+installing packages and editing pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
 """
 
 from __future__ import annotations

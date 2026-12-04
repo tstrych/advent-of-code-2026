@@ -56,8 +56,6 @@ class PipelineSettings(Section):
         "Bash(uv run aoc-explore:*)",
         "Bash(uv run aoc-lint:*)",
         "Bash(uv run aoc-test:*)",
-        "Bash(head:*)",
-        "Bash(wc:*)",
     )
     denied_tools: tuple[str, ...] = (
         "Bash(uv add:*)",
