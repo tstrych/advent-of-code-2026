@@ -44,7 +44,7 @@
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
 
 ## Architecture (enforced by tach, see `tach.toml`)
-- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) sit under everything.
+- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user) sit under everything.
 - `tools/` layers: `common` / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
   gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `common` and `lib`; `lib` is the one home of text parsing. `days` may import
