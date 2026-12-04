@@ -9,7 +9,9 @@ from __future__ import annotations
 import heapq
 import itertools
 from collections import deque
-from collections.abc import Callable, Hashable, Iterable, Iterator
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
+
+import deal
 
 type StepCost = int
 type WeightedEdges[State] = Iterable[tuple[State, StepCost]]
@@ -25,6 +27,19 @@ def _unseen[State](candidates: Iterable[State], distances: dict[State, int]) -> 
     return [candidate for candidate in candidates if candidate not in distances]
 
 
+def starts_at_zero(start: Hashable, *_search: object, **call: object) -> bool:
+    """The postcondition of bfs and dijkstra: the start is at distance 0 and no distance is negative.
+
+    deal hands an `ensure` validator the call's own arguments plus the returned distances as `result=`.
+    """
+    distances = call["result"]
+    if not isinstance(distances, Mapping):
+        return False
+    lengths = distances.values()
+    return distances[start] == 0 and all(length >= 0 for length in lengths)
+
+
+@deal.ensure(starts_at_zero)
 def bfs[State: Hashable](
     start: State,
     neighbors: Callable[[State], Iterable[State]],
@@ -54,6 +69,7 @@ def _fresh_pops[State](
             yield cost, current
 
 
+@deal.ensure(starts_at_zero)
 def dijkstra[State: Hashable](
     start: State,
     neighbors: Callable[[State], WeightedEdges[State]],

@@ -169,7 +169,7 @@ extend_exclude = ["tests", "days/.*/tests", "days/.*/solution/test_.*\\.py", "da
 DEP004 = ["pytest"]
 # Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.
 DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pandas", "scipy",
-          "more-itertools", "sortedcontainers", "parse", "joblib", "numba", "deal"]
+          "more-itertools", "sortedcontainers", "parse", "joblib", "numba"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "days"]

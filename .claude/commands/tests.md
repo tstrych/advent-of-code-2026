@@ -19,6 +19,9 @@ Day $0 — TEST IMPLEMENTATION phase.
      only `lib`). Only `acceptance`, `regression` and `performance` read puzzle files at all; every other kind
      uses literal inputs written in the test. Never print `input.txt`. Annotate the fixture argument as
      `day_files: DayFiles` (`from days.conftest import DayFiles`);
+   - `contract` tests (if planned) call the solution's deal-decorated functions and catch
+     `deal.PreContractError` / `deal.PostContractError` with `pytest.raises`; add a contract to `solution/` only
+     where the plan names it;
    - module constants are fine in tests; no `#` comments, full type hints, docstrings on every test.
 3. Run `uv run aoc-test $0` until it prints `day.. tests GREEN`. Then `uv run aoc-lint days/dayNN/tests` must
    print `quality: clean`.
