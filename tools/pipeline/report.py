@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
 from tools.answers import Part
-from tools.pipeline import metrics, usage
+from tools.pipeline import metrics
+from tools.pipeline.accounting import usage
+from tools.pipeline.accounting.spend import Role, RoleUsage, merge_role_usages, split_lines, total_cost
 from tools.pipeline.ledger import PartOutcome, RunMode, Seconds, Solved, SolvedEarlier, Stuck
 from tools.pipeline.review.outcome import (
     ReviewOutcome,
@@ -22,8 +24,13 @@ from tools.pipeline.review.outcome import (
 )
 from tools.pipeline.solver import plan_command
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
-from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split_lines, total_cost
 from tools.publishing import github
+
+
+def day_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> usage.Usage:
+    """The day's tokens per model: every part, the test phase and the review loop."""
+    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
+    return usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens])
 
 
 def day_role_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
@@ -163,3 +170,8 @@ class DayReport:
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         lines.append(f"  cost: plan ({plan_model}) ${plan_cost:.2f} + implement ({impl_model}) ${impl_cost:.2f}\n")
         return lines
+
+
+def record_usage(report: DayReport) -> None:
+    """Append the day's tokens to the usage log."""
+    usage.record(report.day, report.tokens)

@@ -10,8 +10,8 @@ from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.answers import Answers
 from tools.pipeline import auto
+from tools.pipeline.accounting.spend import Spend
 from tools.pipeline.ledger import NotMeasured, RunMode, Solved, SolvedEarlier
-from tools.pipeline.suite.roles import Spend
 
 pytestmark = pytest.mark.regression
 

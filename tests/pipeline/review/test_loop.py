@@ -16,11 +16,11 @@ from tests.pipeline.review.fakes import (
     fixed_day_changes,
     red_then_green,
 )
+from tools.pipeline.accounting.spend import Role
 from tools.pipeline.ledger import RunMode
 from tools.pipeline.review import phase
 from tools.pipeline.review.outcome import ReviewOutcome, ReviewStatus
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary
-from tools.pipeline.suite.roles import Role
 
 pytestmark = pytest.mark.functional
 

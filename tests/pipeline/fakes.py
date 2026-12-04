@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary
+from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
-from tools.pipeline.usage import ModelUsage
 
 TESTS_PER_KIND = 2
 RUN_COST_USD = 0.5

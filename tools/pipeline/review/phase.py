@@ -17,9 +17,10 @@ from pydantic import ValidationError
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
+from tools.pipeline.accounting.spend import Phase, Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import PartLedger, RunMode, RunStart
+from tools.pipeline.ledger import RunLedger, RunMode, RunStart
 from tools.pipeline.review.findings import (
     Finding,
     Rejection,
@@ -31,7 +32,6 @@ from tools.pipeline.review.findings import (
 from tools.pipeline.review.gate import GateRun, day_changes, run_gate
 from tools.pipeline.review.outcome import ReviewOutcome, ReviewRound, ReviewStatus, skipped_review
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
-from tools.pipeline.suite.roles import Phase, Role
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunGate = Callable[[], GateRun]
@@ -80,7 +80,7 @@ class ReviewPhase:
         self._pipeline = pipeline
         self._agents = agents
         self._fixer_session: Session = NewSession()
-        self._ledger = PartLedger()
+        self._ledger = RunLedger()
         self._rounds: list[ReviewRound] = []
         self._rejected: list[str] = []
 

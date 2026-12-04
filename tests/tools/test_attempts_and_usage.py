@@ -16,7 +16,7 @@ from tools.answers import Part
 from tools.aoc import attempts
 from tools.clock import TimestampError
 from tools.day_files import OutputFiles
-from tools.pipeline import usage
+from tools.pipeline.accounting import usage
 
 LOG_DAY = 3
 OPUS = "claude-opus"

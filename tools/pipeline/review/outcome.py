@@ -11,9 +11,9 @@ from enum import StrEnum
 
 from config.settings import settings
 from tools.pipeline import metrics
+from tools.pipeline.accounting.spend import Role, Spend
 from tools.pipeline.review.findings import Finding, Rejection
 from tools.pipeline.review.gate import GateRun
-from tools.pipeline.suite.roles import Role, Spend
 
 
 class ReviewStatus(StrEnum):

@@ -13,7 +13,7 @@ from enum import StrEnum
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, missing_kinds
 from tools.pipeline import metrics
-from tools.pipeline.suite.roles import Role, Spend
+from tools.pipeline.accounting.spend import Role, Spend
 
 
 class SuiteStatus(StrEnum):

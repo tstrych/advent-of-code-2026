@@ -31,8 +31,8 @@ from config.settings import settings
 from tools.answers import Part, load_answers
 from tools.clock import aoc_time
 from tools.ops import new_day, notify
-from tools.pipeline import journal, ledger, usage
-from tools.pipeline.report import DayReport
+from tools.pipeline import journal, ledger
+from tools.pipeline.report import DayReport, day_tokens, record_usage
 from tools.pipeline.review.phase import ReviewAgents, review_for
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
@@ -98,17 +98,10 @@ def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayRe
     outcomes = solve_day(day, pipeline, mode)
     suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
     review = review_for(day, pipeline, suite, mode, ReviewAgents())
-    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
     report = DayReport(
-        day,
-        outcomes,
-        pipeline,
-        mode,
-        suite=suite,
-        review=review,
-        tokens=usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens]),
+        day, outcomes, pipeline, mode, suite=suite, review=review, tokens=day_tokens(outcomes, suite, review)
     )
-    usage.record(day, report.tokens)
+    record_usage(report)
     published = report.publish()
     if mode is ledger.RunMode.RERUN:
         journal.log(f"{report.subject()} | {published}")
