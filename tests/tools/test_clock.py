@@ -6,7 +6,7 @@ import pytest
 import time_machine
 from hypothesis import given
 from hypothesis import strategies as st
-from whenever import SYSTEM_TZ, Instant, PlainDateTime, TimeDelta, seconds
+from whenever import Instant, TimeDelta, seconds
 
 from tools import clock
 
@@ -17,7 +17,6 @@ DAY_FIVE_UNLOCK = Instant.parse_iso("2026-12-05T05:00:00Z")
 ONE_SECOND = seconds(1)
 QUARTER_SECOND = TimeDelta.parse_iso("PT0.25S")
 MAX_FUZZ_CHARS = 30
-LEGACY_ATTEMPT = "2026-12-04 00:29:17"
 DAY = 5
 
 moments = st.integers(min_value=FIRST_SECOND, max_value=LAST_SECOND).map(Instant.from_timestamp)
@@ -84,20 +83,11 @@ class TestTimestampParsing:
         with pytest.raises(clock.TimestampError, match="2026-12-05T05:30:12"):
             clock.parse_instant("2026-12-05T05:30:12")
 
-    def test_legacy_attempt_time_is_machine_local(self) -> None:
-        """attempts.json rows written before whenever (`YYYY-MM-DD HH:MM:SS`, local time) still load."""
-        expected = PlainDateTime.parse_iso(LEGACY_ATTEMPT.replace(" ", "T")).assume_tz(SYSTEM_TZ).to_instant()
-        assert clock.parse_attempt_time(LEGACY_ATTEMPT) == expected
-
-    def test_new_attempt_time_is_iso(self) -> None:
-        """attempts.json rows written now are ISO 8601 UTC."""
-        assert clock.parse_attempt_time("2026-12-05T05:30:12Z") == PUBLISHED_AT
-
-    @pytest.mark.parametrize("garbled", ["", "yesterday", "2026-12-04 00:29", "2026-13-04 00:29:17"])
-    def test_garbled_attempt_time_is_refused(self, garbled: str) -> None:
-        """Anything else fails loudly with the offending value."""
-        with pytest.raises(clock.TimestampError, match="attempt time"):
-            clock.parse_attempt_time(garbled)
+    @pytest.mark.parametrize("garbled", ["", "yesterday", "2026-12-04 00:29:17", "2026-13-04T00:29:17Z"])
+    def test_garbled_time_is_refused(self, garbled: str) -> None:
+        """Anything but ISO 8601 with an offset fails loudly naming the value."""
+        with pytest.raises(clock.TimestampError, match="not ISO 8601"):
+            clock.parse_instant(garbled)
 
 
 @pytest.mark.property
@@ -109,11 +99,6 @@ class TestRoundTrips:
         """parse_instant(iso_seconds(m)) == m for whole-second moments."""
         assert clock.parse_instant(clock.iso_seconds(moment)) == moment
 
-    @given(moments)
-    def test_attempt_time_round_trip(self, moment: Instant) -> None:
-        """New attempts.json timestamps read back unchanged."""
-        assert clock.parse_attempt_time(clock.iso_seconds(moment)) == moment
-
     @given(moments, moments)
     def test_file_stamps_sort_like_moments(self, earlier: Instant, later: Instant) -> None:
         """Archived e-mail names sort in time order (fixed-width UTC stamps)."""
@@ -124,7 +109,7 @@ class TestRoundTrips:
 def parse_outcome(text: str) -> str:
     """The TimestampError message for `text`, or its repr when it parsed."""
     try:
-        clock.parse_attempt_time(text)
+        clock.parse_instant(text)
     except clock.TimestampError as error:
         return str(error)
     return repr(text)

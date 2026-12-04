@@ -4,15 +4,14 @@ from collections.abc import Sequence
 from itertools import combinations
 
 from days.day03.solution.constants import TREE
-from lib.grid import Point, grid, grid_find
+from lib.grid import Point, grid_cells, grid_find
 
 type Trees = frozenset[Point]
 
 
 def tree_positions(text: str) -> Trees:
     """Positions of every tree in the map."""
-    cells, _, _ = grid(text)
-    return frozenset(grid_find(cells, TREE))
+    return frozenset(grid_find(grid_cells(text), TREE))
 
 
 def rows_of(trees: Trees) -> dict[int, tuple[int, ...]]:

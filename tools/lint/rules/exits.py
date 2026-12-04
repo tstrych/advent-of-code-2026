@@ -10,9 +10,8 @@ import ast
 from collections.abc import Iterator
 
 from config.settings import settings
+from tools.lint.rules.scoped import Line
 from tools.lint.sources import checked_files
-
-type Line = int
 
 
 def _ways_out(node: ast.expr) -> Iterator[str]:

@@ -4,10 +4,9 @@ Directions are (d_row, d_col) offsets with the row growing downwards: `Direction
 clockwise from north, `Direction.with_diagonals()` adds the four diagonals after them.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from enum import Enum
+from typing import NamedTuple
 
 from lib.parsing import lines
 
@@ -51,13 +50,52 @@ class Direction(Enum):
         return row + d_row * distance, col + d_col * distance
 
 
-def grid(text: str) -> tuple[Grid, int, int]:
-    """Return ({(row, col): char}, height, width)."""
-    rows = lines(text)
+class EmptyGridError(ValueError):
+    """The text holds no grid: it is empty or only blank lines."""
+
+
+class ParsedGrid(NamedTuple):
+    """A parsed grid: its cells by (row, col), its height (rows) and its width (the first row's length)."""
+
+    cells: Grid
+    height: int
+    width: int
+
+
+def grid_cells(text: str) -> Grid:
+    """{(row, col): char} for every character of the text's lines; text without rows has no cells."""
     cells: Grid = {}
-    for row, line in enumerate(rows):
+    for row, line in enumerate(lines(text)):
         cells.update({(row, col): char for col, char in enumerate(line)})
-    return cells, len(rows), len(rows[0])
+    return cells
+
+
+def grid(text: str) -> ParsedGrid:
+    """Return ({(row, col): char}, height, width); EmptyGridError for text without a single row."""
+    if not text.strip("\n"):
+        raise EmptyGridError(f"expected at least one row of cells, got {text!r}")
+    rows = lines(text)
+    return ParsedGrid(grid_cells(text), len(rows), len(rows[0]))
+
+
+def moved(point: Point, offset: Point) -> Point:
+    """`point` shifted by the (d_row, d_col) `offset`."""
+    row, col = point
+    d_row, d_col = offset
+    return row + d_row, col + d_col
+
+
+def offset_between(start: Point, end: Point) -> Point:
+    """The (d_row, d_col) offset leading from `start` to `end`."""
+    start_row, start_col = start
+    end_row, end_col = end
+    return end_row - start_row, end_col - start_col
+
+
+def negated(offset: Point) -> Point:
+    """The opposite offset (a half turn)."""
+    d_row, d_col = offset
+    return -d_row, -d_col
 
 
 def grid_find(cells: Mapping[Point, str], char: str) -> list[Point]:

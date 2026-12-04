@@ -15,12 +15,12 @@ from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
 from tools.answers import Part
 from tools.kinds import SuiteSummary, missing_kinds
+from tools.pipeline.accounting.spend import Phase, Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import PartLedger, PartOutcome, RunMode, RunStart, Stuck
+from tools.pipeline.ledger import PartOutcome, RunLedger, RunMode, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary, passes, skipped_suite
-from tools.pipeline.suite.roles import Phase, Role
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunSuite = Callable[[int], SuiteSummary]
@@ -43,7 +43,7 @@ class SuitePhase:
         self._pipeline = pipeline
         self._agents = agents
         self._session: Session = NewSession()
-        self._ledger = PartLedger()
+        self._ledger = RunLedger()
 
     def run(self) -> SuiteOutcome:
         """Plan and write the tests, then fix them while red and fix rounds remain."""

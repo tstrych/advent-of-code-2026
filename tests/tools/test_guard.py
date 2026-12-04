@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import pytest
 
 from config.settings import settings
+from tools.process import Completed
 from tools.publishing import guard
 
 pytestmark = pytest.mark.penetration
@@ -34,9 +35,11 @@ class FakeGit:
 
     staged: dict[str, str]
 
-    def __call__(self, *arguments: str) -> str:
+    def __call__(self, *arguments: str) -> Completed:
         """Answer `diff --cached --name-only` and `show :path`; nothing else."""
-        command, *rest = arguments
+        return Completed(arguments, 0, self._stdout(*arguments), "")
+
+    def _stdout(self, command: str, *rest: str) -> str:
         if command == "diff":
             return "\n".join(self.staged)
         if command == "show":
@@ -46,7 +49,7 @@ class FakeGit:
 
 def scan_staged(monkeypatch: pytest.MonkeyPatch, staged: dict[str, str], secrets: list[str]) -> list[str]:
     """The guard's findings, as text, for these staged files and this machine's known secret values."""
-    monkeypatch.setattr(guard, "_git", FakeGit(staged))
+    monkeypatch.setattr(guard, "git", FakeGit(staged))
     monkeypatch.setattr(guard, "known_secrets", lambda: secrets)
     return [str(finding) for finding in guard.scan()[0]]
 
@@ -81,7 +84,7 @@ class TestGuard:
     )
     def test_line_rules(self, monkeypatch: pytest.MonkeyPatch, path: str, line: str, rules: list[str]) -> None:
         """Each rule fires on its own shape and names file and line, never the text."""
-        monkeypatch.setattr(guard, "_git", FakeGit({path: f"first line\n{line}\n"}))
+        monkeypatch.setattr(guard, "git", FakeGit({path: f"first line\n{line}\n"}))
         monkeypatch.setattr(guard, "known_secrets", lambda: [PLANTED_VALUE])
         findings, checked = guard.scan()
         assert checked == 1

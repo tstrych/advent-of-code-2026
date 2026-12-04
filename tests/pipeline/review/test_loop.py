@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from config.settings import settings
+from config.settings import prompt, settings
 from tests.pipeline.fakes import green_summary
 from tests.pipeline.review.fakes import (
     CLEAN_REVIEW,
@@ -16,11 +16,11 @@ from tests.pipeline.review.fakes import (
     fixed_day_changes,
     red_then_green,
 )
+from tools.pipeline.accounting.spend import Role
 from tools.pipeline.ledger import RunMode
 from tools.pipeline.review import phase
 from tools.pipeline.review.outcome import ReviewOutcome, ReviewStatus
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary
-from tools.pipeline.suite.roles import Role
 
 pytestmark = pytest.mark.functional
 
@@ -86,7 +86,7 @@ def test_unreadable_review_retried_then_finding() -> None:
     claude = ScriptedReview([UNREADABLE_REVIEW])
     review = run_loop(claude, always_green())
     first_round = review.rounds[0]
-    assert claude.review_calls[1] == settings().pipeline.review_retry
+    assert claude.review_calls[1] == prompt("review_retry")
     assert first_round.findings[0].problem.startswith("review output unreadable")
     assert review.status is ReviewStatus.OPEN
 

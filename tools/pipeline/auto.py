@@ -24,66 +24,42 @@ from __future__ import annotations
 
 import argparse
 
-from whenever import Instant, hours
-
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.answers import Part, load_answers
-from tools.clock import aoc_time
 from tools.ops import new_day, notify
-from tools.pipeline import journal, ledger, usage
-from tools.pipeline.report import DayReport
-from tools.pipeline.review.phase import ReviewAgents, review_for
-from tools.pipeline.solver import PartSolver
-from tools.pipeline.suite.phase import SuiteAgents, suite_for
-from tools.publishing import github, pull_request
+from tools.pipeline import journal, ledger
+from tools.pipeline.dispatch.agents import DayAgents
+from tools.pipeline.dispatch.event_days import Scheduled, requested_days
+from tools.pipeline.report import DayReport, day_tokens, record_usage
+from tools.pipeline.review.phase import review_for
+from tools.pipeline.suite.phase import suite_for
+from tools.publishing import pull_request
 from tools.runtime import exit_with
 
 
-class OutsideEventError(LookupError):
-    """No AoC day has finished its human head start right now (before or after the event)."""
+def accepted_parts(day: int, mode: ledger.RunMode) -> dict[Part, ledger.SolvedEarlier]:
+    """On a submit run, the real-input answers on record (any value, 0 included) by part; none otherwise."""
+    if mode is not ledger.RunMode.SUBMIT:
+        return {}
+    recorded = load_answers(day).get(settings().paths.input_file, {})
+    earlier = {Part.from_text(key): str(answer) for key, answer in recorded.items()}
+    return {part: ledger.SolvedEarlier(answer) for part, answer in earlier.items()}
 
 
-def target_day(pipeline: PipelineSettings, now: Instant) -> int:
-    """Latest AoC day whose human head start (grace_hours) is over at `now`; OutsideEventError outside the event."""
-    event = settings().aoc
-    head_start_over = aoc_time(now - hours(pipeline.grace_hours))
-    in_month = head_start_over.month == event.month
-    if not (in_month and event.first_day <= head_start_over.day <= event.last_day):
-        raise OutsideEventError(f"{head_start_over} AoC time is outside days {event.first_day}-{event.last_day}")
-    return head_start_over.day
-
-
-def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) -> list[int]:
-    """Days to run at `now` without an explicit day: never-run days up to target_day (catch-up), else target_day."""
-    try:
-        latest = target_day(pipeline, now)
-    except OutsideEventError:
-        journal.log("outside the event, nothing to do")
-        return []
-    if not catch_up:
-        return [latest]
-    first = settings().aoc.first_day
-    pending = [day for day in range(first, latest + 1) if not github.has_archived_email(day)]
-    if not pending:
-        journal.log(f"days {first}-{latest} were all run already, nothing to do")
-    return pending
-
-
-def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[Part, ledger.PartOutcome]:
-    """Solve the mode's parts in order; stop at the first unsolved part.
+def solve_day(
+    day: int, pipeline: PipelineSettings, mode: ledger.RunMode, agents: DayAgents
+) -> dict[Part, ledger.PartOutcome]:
+    """Solve the mode's parts in order with `agents.solve_part`; stop at the first unsolved part.
 
     On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
-    submitting = mode is ledger.RunMode.SUBMIT
-    solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
-    outcomes: dict[Part, ledger.PartOutcome] = {}
+    accepted = accepted_parts(day, mode).items()
+    outcomes: dict[Part, ledger.PartOutcome] = {part: earlier for part, earlier in accepted if part in mode.parts}
     for part in mode.parts:
-        earlier = solved.get(part.key)
-        if earlier:
-            outcomes[part] = ledger.SolvedEarlier(str(earlier))
+        if part in outcomes:
             continue
-        outcome = PartSolver(day, part, pipeline, mode).solve()
+        outcome = agents.solve_part(day, part, pipeline, mode)
         outcomes[part] = outcome
         if isinstance(outcome, ledger.Stuck):
             journal.log(f"day{day:02d} {part.key} STUCK: {outcome.reason}")
@@ -92,23 +68,16 @@ def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dic
     return outcomes
 
 
-def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayReport:
+def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode, agents: DayAgents) -> DayReport:
     """Scaffold, solve, test, review, report, record usage, publish and e-mail one day; returns the day's report."""
     new_day.scaffold(day)
-    outcomes = solve_day(day, pipeline, mode)
-    suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
-    review = review_for(day, pipeline, suite, mode, ReviewAgents())
-    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
+    outcomes = solve_day(day, pipeline, mode, agents)
+    suite = suite_for(day, pipeline, outcomes, mode, agents.suite)
+    review = review_for(day, pipeline, suite, mode, agents.review)
     report = DayReport(
-        day,
-        outcomes,
-        pipeline,
-        mode,
-        suite=suite,
-        review=review,
-        tokens=usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens]),
+        day, outcomes, pipeline, mode, suite=suite, review=review, tokens=day_tokens(outcomes, suite, review)
     )
-    usage.record(day, report.tokens)
+    record_usage(report)
     published = report.publish()
     if mode is ledger.RunMode.RERUN:
         journal.log(f"{report.subject()} | {published}")
@@ -124,19 +93,10 @@ def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
     return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
 
 
-def requested_days(given: dict[str, int], pipeline: PipelineSettings, mode: ledger.RunMode) -> list[int]:
-    """The day named on the command line, else the scheduled days (catching up only when submitting)."""
-    match given:
-        case {"day": int() as day}:
-            return [day]
-        case _:
-            return scheduled_days(pipeline, Instant.now(), catch_up=mode is ledger.RunMode.SUBMIT)
-
-
 def main() -> None:
     """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
-    parser.add_argument("day", nargs="?", type=int, default=argparse.SUPPRESS, help="one day only; default: catch up")
+    parser.add_argument("day", nargs="?", type=int, default=Scheduled(), help="one day only; default: catch up")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--no-submit", action="store_true")
     modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
@@ -144,8 +104,9 @@ def main() -> None:
     mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
     pipeline = settings().pipeline
     journal.log(pull_request.sync_base())
-    days = requested_days(vars(args), pipeline, mode)
-    reports = [run_day(day, pipeline, mode) for day in days]
+    days = requested_days(args.day, pipeline, mode)
+    agents = DayAgents()
+    reports = [run_day(day, pipeline, mode, agents) for day in days]
     if any(report.stuck_parts for report in reports):
         exit_with(1)
 

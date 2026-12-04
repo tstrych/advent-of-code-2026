@@ -1,0 +1,41 @@
+"""No AoC session cookie: the library raises NoSessionError, only the `aoc` CLI turns it into an exit."""
+
+from __future__ import annotations
+
+import pytest
+
+from tools.aoc import api, cookie
+
+MESSAGE = "no AoC session: set it up"
+
+
+def missing_session() -> str:
+    """Stands in for find_session when nothing is configured."""
+    raise cookie.NoSessionError(MESSAGE)
+
+
+@pytest.mark.unit
+def test_library_call_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fetching a page raises NoSessionError instead of exiting the process."""
+    monkeypatch.setattr(api, "find_session", missing_session)
+    with pytest.raises(cookie.NoSessionError, match=MESSAGE):
+        api.get_page("day/1")
+
+
+class StoppedError(Exception):
+    """Raised by the stand-in for tools.runtime.fail, carrying its message."""
+
+
+def stop(message: str) -> None:
+    """Stands in for fail(message): records the message without ending the test process."""
+    raise StoppedError(message)
+
+
+@pytest.mark.unit
+def test_cli_fails_with_the_setup_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`aoc puzzle 1` without a session stops through fail() with how to set one up."""
+    monkeypatch.setattr(api, "find_session", missing_session)
+    monkeypatch.setattr(api, "fail", stop)
+    monkeypatch.setattr("sys.argv", ["aoc", "puzzle", "1"])
+    with pytest.raises(StoppedError, match=MESSAGE):
+        api.main()

@@ -12,9 +12,9 @@ from enum import IntEnum
 from pathlib import Path
 from typing import TypeIs
 
+from lib.answer import Answer
 from tools.day_files import output_dir, output_files
 
-type Answer = str | int
 type PartAnswers = dict[str, Answer]
 type Answers = dict[str, PartAnswers]
 

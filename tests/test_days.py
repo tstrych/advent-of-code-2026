@@ -14,8 +14,10 @@ from typing import NamedTuple
 import pytest
 
 from config.settings import project_root, settings
-from tools.answers import Answer, Part, load_answers
-from tools.day_files import day_dir, input_dir, solution_module
+from lib.answer import Answer
+from tools.answers import Part, load_answers
+from tools.day_files import day_dir, input_dir
+from tools.runner.launch import solution_module
 
 
 class AnswerCase(NamedTuple):

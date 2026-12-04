@@ -11,7 +11,7 @@ import pytest
 
 from config.settings import project_root, settings
 from tools.pipeline import metrics
-from tools.publishing import agent_log, github, transcripts
+from tools.publishing import agent_log, transcripts
 from tools.verify import explore
 
 pytestmark = pytest.mark.unit
@@ -82,20 +82,3 @@ class TestPublishingText:
         key = transcripts.project_key()
         assert len(key) == len(str(project_root()))
         assert all(char == "-" or char.isalnum() for char in key)
-
-    @pytest.mark.parametrize(
-        ("remote", "repo"),
-        [
-            ("git@github.com:someone/aoc-2026.git", "someone/aoc-2026"),
-            ("https://github.com/someone/aoc.py", "someone/aoc.py"),
-        ],
-    )
-    def test_github_repo(self, remote: str, repo: str) -> None:
-        """owner/name of a GitHub remote."""
-        assert github.github_repo(remote) == repo
-
-    @pytest.mark.parametrize("remote", ["https://gitlab.com/someone/aoc", "https://github.com/someone/aoc/extra"])
-    def test_other_remotes_raise(self, remote: str) -> None:
-        """Anything but a GitHub owner/name remote raises NotGitHubRemoteError naming the URL."""
-        with pytest.raises(github.NotGitHubRemoteError, match=remote):
-            github.github_repo(remote)

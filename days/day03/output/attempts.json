@@ -2,13 +2,13 @@
  {
   "part": 1,
   "answer": "327",
-  "result": "right",
-  "at": "2026-12-04 05:32:03"
+  "verdict": "right",
+  "at": "2026-12-04T04:32:03Z"
  },
  {
   "part": 2,
   "answer": "1242",
-  "result": "right",
-  "at": "2026-12-04 05:34:47"
+  "verdict": "right",
+  "at": "2026-12-04T04:34:47Z"
  }
 ]

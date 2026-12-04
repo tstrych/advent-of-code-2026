@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from config.settings import settings
 from tools.process import run_in_root
-from tools.runtime import fail
 
 
 class NoSessionError(LookupError):
@@ -21,14 +20,6 @@ def find_session() -> str:
     if cookie_file.exists():
         return cookie_file.read_text().strip()
     return keychain_session(aoc.keychain_service)
-
-
-def session() -> str:
-    """The session cookie, or exit with setup instructions."""
-    try:
-        return find_session()
-    except NoSessionError as missing:
-        fail(str(missing))
 
 
 def keychain_session(service: str) -> str:

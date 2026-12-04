@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
 from tests.pipeline.fakes import RUN_COST_USD, RUN_TOKENS
+from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.review.gate import GateRun
-from tools.pipeline.usage import ModelUsage
 
 CLEAN_REVIEW = '{"findings": []}'
 NAMING_FINDING = (

@@ -6,9 +6,9 @@ from days.day02.solution.colors import (
     greedy_order,
     total_distance,
 )
+from lib.answer import Answer
 
 type Puzzle = tuple[Color, ...]
-type Answer = int | str
 
 
 def parse(text: str) -> Puzzle:

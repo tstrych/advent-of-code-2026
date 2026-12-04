@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
-from config.settings import project_root, settings
+from config.settings import project_root, repo_relative, settings
 
 
 def _kept(candidate: Path) -> bool:
@@ -25,15 +25,10 @@ def python_files(paths: list[str]) -> list[Path]:
     return found
 
 
-def relative(path: Path) -> str:
-    """The file's path from the project root, with forward slashes."""
-    return path.relative_to(project_root()).as_posix()
-
-
 def _in_homes(relative_path: str, patterns: Iterable[str]) -> bool:
     return any(PurePosixPath(relative_path).full_match(pattern) for pattern in patterns)
 
 
 def checked_files(paths: list[str], homes: Iterable[str]) -> list[Path]:
     """The Python files under `paths` that are not inside one of the `homes` glob patterns."""
-    return [path for path in python_files(paths) if not _in_homes(relative(path), homes)]
+    return [path for path in python_files(paths) if not _in_homes(repo_relative(path), homes)]

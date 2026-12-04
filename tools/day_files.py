@@ -1,4 +1,4 @@
-"""A day's folders and files: days/dayNN/{input,solution,output,tests} and the import path of its solution.
+"""A day's folders and files: days/dayNN/{input,solution,output,tests}, and which days exist.
 
 Every folder and file name comes from settings().paths; nothing else in tools/ spells them out.
 """
@@ -42,6 +42,12 @@ class OutputFiles:
 def day_dir(day: int) -> Path:
     """Folder of one day, e.g. days/day05 (holds input/, solution/, output/, tests/)."""
     return project_root() / settings().paths.days / f"day{day:02d}"
+
+
+def existing_days() -> list[int]:
+    """Every day that has a days/dayNN folder, in order."""
+    days_root = project_root() / settings().paths.days
+    return sorted(int(folder.name.removeprefix("day")) for folder in days_root.glob("day[0-9][0-9]"))
 
 
 def input_dir(day: int) -> Path:
@@ -88,8 +94,3 @@ def output_files(day: int) -> OutputFiles:
         tests_summary=folder / paths.tests_summary,
         emails=folder / paths.emails_dir,
     )
-
-
-def solution_module(day: int, name: str = "solve") -> str:
-    """Import path of a module in the day's solution package."""
-    return f"days.day{day:02d}.solution.{name}"

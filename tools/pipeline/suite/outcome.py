@@ -13,7 +13,7 @@ from enum import StrEnum
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, missing_kinds
 from tools.pipeline import metrics
-from tools.pipeline.suite.roles import Role, Spend
+from tools.pipeline.accounting.spend import Role, Spend
 
 
 class SuiteStatus(StrEnum):
@@ -56,12 +56,15 @@ def passed_count(summary: SuiteSummary) -> int:
     return sum(tally["passed"] for tally in summary["kinds"].values())
 
 
-def suite_subject_tag(suite: SuiteOutcome) -> str:
-    """The subject's tests part: "tests 23✓", "TESTS RED", or "" when the phase was skipped."""
-    status = suite.status
-    if status is SuiteStatus.GREEN:
-        return f"tests {passed_count(suite.summary)}✓"
-    return "TESTS RED" if status is SuiteStatus.RED else ""
+def suite_subject_tags(suite: SuiteOutcome) -> tuple[str, ...]:
+    """The subject's tests part: "tests 23✓" or "TESTS RED"; none when the phase was skipped."""
+    match suite.status:
+        case SuiteStatus.GREEN:
+            return (f"tests {passed_count(suite.summary)}✓",)
+        case SuiteStatus.RED:
+            return ("TESTS RED",)
+        case SuiteStatus.SKIPPED:
+            return ()
 
 
 def red_digest(suite: SuiteOutcome) -> str:
@@ -76,7 +79,7 @@ def red_digest(suite: SuiteOutcome) -> str:
 
 
 def _kind_line(kind: str, tally: KindTally) -> str:
-    width = settings().pipeline.kind_column_width
+    width = settings().formats.kind_column_width
     counts = f"{tally['passed']} passed · {tally['failed']} failed · {tally['skipped']} skipped"
     return f"  {kind:<{width}} {counts}"
 

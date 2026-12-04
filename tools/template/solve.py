@@ -15,10 +15,10 @@ Reshape `Puzzle` to the parsed structure, e.g. list[tuple[int, int]] or tuple[Gr
 A part raising NotImplementedError is reported by the tools as TODO ("not done yet").
 """
 
+from lib.answer import Answer
 from lib.parsing import lines
 
 type Puzzle = list[str]
-type Answer = int | str
 
 
 def parse(text: str) -> Puzzle:

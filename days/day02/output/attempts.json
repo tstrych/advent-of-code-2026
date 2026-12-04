@@ -2,61 +2,61 @@
  {
   "part": 1,
   "answer": "3585",
-  "result": "right",
-  "at": "2026-12-04 00:46:22"
+  "verdict": "right",
+  "at": "2026-12-03T23:46:22Z"
  },
  {
   "part": 2,
   "answer": "5977",
-  "result": "right",
-  "at": "2026-12-04 00:47:38"
+  "verdict": "right",
+  "at": "2026-12-03T23:47:38Z"
  },
  {
   "part": 1,
   "answer": "3585",
-  "result": "right",
-  "at": "2026-12-04 00:59:10"
+  "verdict": "right",
+  "at": "2026-12-03T23:59:10Z"
  },
  {
   "part": 2,
   "answer": "5977",
-  "result": "right",
-  "at": "2026-12-04 01:00:01"
+  "verdict": "right",
+  "at": "2026-12-04T00:00:01Z"
  },
  {
   "part": 1,
   "answer": "3585",
-  "result": "right",
-  "at": "2026-12-04 01:22:39"
+  "verdict": "right",
+  "at": "2026-12-04T00:22:39Z"
  },
  {
   "part": 2,
   "answer": "5977",
-  "result": "right",
-  "at": "2026-12-04 01:23:33"
+  "verdict": "right",
+  "at": "2026-12-04T00:23:33Z"
  },
  {
   "part": 1,
   "answer": "3585",
-  "result": "right",
-  "at": "2026-12-04 01:51:26"
+  "verdict": "right",
+  "at": "2026-12-04T00:51:26Z"
  },
  {
   "part": 2,
   "answer": "5977",
-  "result": "right",
-  "at": "2026-12-04 01:52:02"
+  "verdict": "right",
+  "at": "2026-12-04T00:52:02Z"
  },
  {
   "part": 1,
   "answer": "3585",
-  "result": "right",
-  "at": "2026-12-04 02:23:15"
+  "verdict": "right",
+  "at": "2026-12-04T01:23:15Z"
  },
  {
   "part": 2,
   "answer": "5977",
-  "result": "right",
-  "at": "2026-12-04 02:23:49"
+  "verdict": "right",
+  "at": "2026-12-04T01:23:49Z"
  }
 ]

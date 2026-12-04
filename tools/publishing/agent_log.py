@@ -18,6 +18,13 @@ from config.settings import project_root
 from tools.clock import parse_instant
 from tools.publishing import transcripts
 
+type Entry = dict[str, object]
+
+
+@dataclass(frozen=True)
+class NoTranscript:
+    """The run left no session (it failed before starting one), so there is no transcript to curate."""
+
 
 @dataclass(frozen=True)
 class RunRecord:
@@ -31,7 +38,7 @@ class RunRecord:
     round_number: int
     role_name: str
     model: str
-    session_id: str
+    session_id: str | NoTranscript
     started_at: Instant
     cost_usd: float
     turns: int
@@ -55,6 +62,19 @@ def _open_end() -> Instant:
     return Instant.MAX
 
 
+def _decoded(raw_lines: list[str]) -> tuple[list[Entry], int]:
+    """The transcript's JSON objects and how many lines were not one (e.g. a last line still being written)."""
+    entries: list[Entry] = []
+    for raw_line in raw_lines:
+        try:
+            entry: object = json.loads(raw_line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries, len(raw_lines) - len(entries)
+
+
 def _heading(run: RunRecord) -> str:
     where = f"{run.stage} · round {run.round_number}"
     who = f"{run.role_name} ({run.model})"
@@ -64,15 +84,19 @@ def _heading(run: RunRecord) -> str:
 def run_lines(run: RunRecord, until: Instant) -> list[str]:
     """Markdown for one run (entries from its start until `until`): prompt, messages, tool calls."""
     heading = _heading(run)
+    unavailable = [heading, "", "_transcript not available_", ""]
+    if isinstance(run.session_id, NoTranscript):
+        return unavailable
     transcript = transcripts.transcripts_dir() / f"{run.session_id}.jsonl"
-    if not run.session_id or not transcript.exists():
-        return [heading, "", "_transcript not available_", ""]
-    started = run.started_at
+    if not transcript.exists():
+        return unavailable
+    entries, unreadable = _decoded(transcript.read_text().splitlines())
     lines = [heading, ""]
-    for raw_line in transcript.read_text().splitlines():
-        entry = json.loads(raw_line)
-        if entry.get("type") in {"user", "assistant"} and _within(entry, started, until):
+    for entry in entries:
+        if entry.get("type") in {"user", "assistant"} and _within(entry, run.started_at, until):
             lines.extend(transcripts.entry_lines(entry))
+    if unreadable:
+        lines.append(f"_{unreadable} transcript line(s) could not be decoded and were skipped_")
     lines.append("")
     return lines
 

@@ -61,13 +61,18 @@ class TestAttemptsFile:
         verdicts = [(attempt.answer, attempt.verdict) for attempt in reread]
         assert verdicts == [("100", Verdict.TOO_HIGH), ("42", Verdict.RIGHT)]
 
-    def test_row_keeps_the_result_key(self) -> None:
-        """The stored row uses "result" for the verdict, as the existing files do."""
+    def test_row_stores_verdict_and_detail(self) -> None:
+        """The stored row keeps the verdict and its detail apart and reads back as the same attempt."""
         attempt = Attempt(
-            part=Part.TWO, answer="7", verdict=Verdict.WRONG, at=Instant.parse_iso("2026-12-01T06:00:00Z")
+            part=Part.TWO,
+            answer="7",
+            verdict=Verdict.WRONG,
+            detail="remark",
+            at=Instant.parse_iso("2026-12-01T06:00:00Z"),
         )
-        assert attempt.to_row()["result"] == Verdict.WRONG
-        assert Attempt.from_row(attempt.to_row()) == attempt
+        row = attempt.model_dump(mode="json")
+        assert (row["verdict"], row["detail"]) == (Verdict.WRONG, "remark")
+        assert Attempt.model_validate(row) == attempt
 
 
 class TestPart:

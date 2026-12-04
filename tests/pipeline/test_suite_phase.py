@@ -7,11 +7,11 @@ import pytest
 from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
 from tools.answers import Part
+from tools.pipeline.accounting.spend import Role, Spend
 from tools.pipeline.headless import Resume
 from tools.pipeline.ledger import NotMeasured, PartOutcome, RunMode, SolvedEarlier, Stuck
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
-from tools.pipeline.suite.roles import Role, Spend
 
 pytestmark = pytest.mark.functional
 

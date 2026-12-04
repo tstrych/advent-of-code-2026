@@ -14,9 +14,8 @@ from whenever import Instant
 
 from tools.answers import Part
 from tools.aoc import attempts
-from tools.clock import TimestampError
 from tools.day_files import OutputFiles
-from tools.pipeline import usage
+from tools.pipeline.accounting import usage
 
 LOG_DAY = 3
 OPUS = "claude-opus"
@@ -47,9 +46,9 @@ def output_files_in(folder: Path) -> OutputFiles:
     return OutputFiles(*(folder / field.name for field in fields(OutputFiles)))
 
 
-def stored_row(at: str) -> attempts.AttemptRow:
+def stored_row(at: str) -> dict[str, str | int]:
     """An attempts.json row for part 1 as a file on disk holds it, answered `at`."""
-    return {"part": 1, "answer": UPPER, "result": attempts.Verdict.TOO_HIGH, "at": at}
+    return {"part": 1, "answer": UPPER, "verdict": attempts.Verdict.TOO_HIGH, "at": at}
 
 
 @pytest.fixture(name="attempt_log")
@@ -80,7 +79,7 @@ class TestAttempt:
             (attempts.Verdict.TOO_HIGH, UPPER, "abc", False),
         ],
     )
-    def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:
+    def test_rules_out(self, verdict: attempts.Verdict, previous: str, guess: str, *, impossible: bool) -> None:
         """Only numeric guesses on the wrong side of a too high/low bound are ruled out."""
         earlier = attempts.Attempt(part=Part.ONE, answer=previous, verdict=verdict, at=ANSWERED_AT)
         assert earlier.rules_out(guess) is impossible
@@ -121,19 +120,18 @@ class TestAttemptLog:
         """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
         with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
             attempt_log.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
-        assert attempt_log.attempts[-1].to_row()["at"] == "2026-12-01T06:00:00Z"
+        assert json.loads(attempt_log.path.read_text())[-1]["at"] == "2026-12-01T06:00:00Z"
 
-    def test_legacy_rows_still_load(self, attempt_log: attempts.AttemptLog) -> None:
-        """Rows written before whenever (local `YYYY-MM-DD HH:MM:SS`) load and re-save as ISO UTC."""
+    def test_legacy_local_time_rows_are_refused(self, attempt_log: attempts.AttemptLog) -> None:
+        """Rows in the old local `YYYY-MM-DD HH:MM:SS` shape name no moment: none remain, so they fail loudly."""
         attempt_log.path.write_text(json.dumps([stored_row(LEGACY_AT)]))
-        reloaded = attempts.AttemptLog(LOG_DAY)
-        assert [attempt.answer for attempt in reloaded.attempts] == [UPPER]
-        assert str(reloaded.attempts[0].to_row()["at"]).endswith("Z")
+        with pytest.raises(attempts.AttemptsFormatError, match=LEGACY_AT):
+            attempts.AttemptLog(LOG_DAY)
 
     def test_garbled_row_fails_loudly(self, attempt_log: attempts.AttemptLog) -> None:
-        """A row whose `at` names no moment raises TimestampError with the value."""
+        """A row whose `at` names no moment raises AttemptsFormatError with the value."""
         attempt_log.path.write_text(json.dumps([stored_row("sometime")]))
-        with pytest.raises(TimestampError, match="sometime"):
+        with pytest.raises(attempts.AttemptsFormatError, match="sometime"):
             attempts.AttemptLog(LOG_DAY)
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:

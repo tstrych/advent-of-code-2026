@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from typing import TypeIs
 
 from config.settings import settings
-from tools.lint.rules.scoped import ScopedFinding, kept_findings, scoped_issue
+from tools.lint.rules.scoped import ScopedFinding, kept_findings, qualify, scoped_issue, scoped_statements
 
 
 def _is_none(node: object) -> TypeIs[ast.Constant]:
@@ -67,41 +67,22 @@ def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualnam
     return findings
 
 
-def _qualify(scope: str, name: str) -> str:
-    return f"{scope}.{name}" if scope else name
-
-
-def _nested_statements(node: ast.AST) -> Iterator[ast.stmt]:
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.stmt):
-            yield child
-        elif isinstance(child, ast.excepthandler | ast.match_case):
-            yield from _nested_statements(child)
-
-
-def _statement_findings(statement: ast.stmt, scope: str) -> Iterator[ScopedFinding]:
+def _statement_findings(scope: str, statement: ast.stmt) -> Iterator[ScopedFinding]:
     match statement:
         case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
-            yield from _function_findings(statement, _qualify(scope, name))
-            yield from _scope_findings(statement, _qualify(scope, name))
-        case ast.ClassDef(name=name):
-            yield from _scope_findings(statement, _qualify(scope, name))
+            yield from _function_findings(statement, qualify(scope, name))
         case ast.AnnAssign(target=target, annotation=annotation):
-            yield from _annotation_findings(annotation, _qualify(scope, ast.unparse(target)))
+            yield from _annotation_findings(annotation, qualify(scope, ast.unparse(target)))
         case ast.TypeAlias(name=ast.Name(id=name), value=aliased):
-            yield from _annotation_findings(aliased, _qualify(scope, name))
+            yield from _annotation_findings(aliased, qualify(scope, name))
         case _:
-            yield from _scope_findings(statement, scope)
-
-
-def _scope_findings(node: ast.AST, scope: str) -> Iterator[ScopedFinding]:
-    for statement in _nested_statements(node):
-        yield from _statement_findings(statement, scope)
+            return
 
 
 def none_findings(source: str) -> list[ScopedFinding]:
     """Every None used as a value in annotations, type aliases and parameter defaults."""
-    return list(_scope_findings(ast.parse(source), ""))
+    statements = scoped_statements(ast.parse(source), "")
+    return [finding for scope, statement in statements for finding in _statement_findings(scope, statement)]
 
 
 def none_issues(paths: list[str]) -> list[str]:

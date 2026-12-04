@@ -157,7 +157,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 **Refactoring and insight (manual)**
 | Tool | Impact over time |
 |---|---|
-| [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. |
+| [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. rope is a library with no command line (`python -m rope` fails): drive it from an editor plugin, or from `uv run python` with `rope.base.project.Project(".")` and `rope.refactor.rename.Rename` / `rope.refactor.move.create_move`. |
 | [wily](https://github.com/tonybaloney/wily) | Maintainability and complexity are tracked per commit, so slow decay is visible as a trend. |
 | pyreverse (from [pylint](https://github.com/pylint-dev/pylint)) | Package and class diagrams (Mermaid) show tangles that file-level metrics miss. |
 | [pip-licenses](https://github.com/raimon49/pip-licenses) | `uv run pip-licenses --order=license` audits the licences of every locked dependency. |
