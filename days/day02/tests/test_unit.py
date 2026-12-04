@@ -13,13 +13,13 @@ from days.day02.solution.colors import (
     greedy_order,
     total_distance,
 )
-from days.day02.solution.constants import COLOR_LETTERS
 
 pytestmark = pytest.mark.unit
 
 WORKED_PROGRAM: Final = "obbvb"
 WORKED_DISTANCE: Final = 16
 SHORT_PROGRAM: Final = "ob"
+STRIP_LETTERS: Final = "roygbv"
 
 
 def program_of(letters: str) -> tuple[Color, ...]:
@@ -32,7 +32,7 @@ class TestColorOf:
 
     @pytest.mark.parametrize(
         ("letter", "color"),
-        list(zip(COLOR_LETTERS, Color, strict=True)),
+        list(zip(STRIP_LETTERS, Color, strict=True)),
     )
     def test_each_letter(self, letter: str, color: Color) -> None:
         """Every letter maps to its colour."""
@@ -40,7 +40,7 @@ class TestColorOf:
 
     def test_reports_unknown_letter(self) -> None:
         """The error names the letter and the allowed ones."""
-        with pytest.raises(ValueError, match=f"'x'.*{COLOR_LETTERS}"):
+        with pytest.raises(ValueError, match=f"'x'.*{STRIP_LETTERS}"):
             color_of("x")
 
     def test_is_case_sensitive(self) -> None:

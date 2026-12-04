@@ -15,19 +15,20 @@ from days.day02.solution.colors import (
     greedy_order,
     total_distance,
 )
-from days.day02.solution.constants import COLOR_LETTERS, CYCLE_LENGTH
 
 pytestmark = pytest.mark.property
 
 EXAMPLES: Final = 50
 MAX_LENGTH: Final = 12
+STRIP_LETTERS: Final = "roygbv"
+CYCLE_LENGTH: Final = len(STRIP_LETTERS)
 
 colors = st.sampled_from(Color)
 programs = st.lists(colors, max_size=MAX_LENGTH).map(tuple)
 non_empty_programs = st.lists(colors, min_size=1, max_size=MAX_LENGTH).map(
     tuple,
 )
-letters = st.text(alphabet=COLOR_LETTERS, max_size=MAX_LENGTH)
+letters = st.text(alphabet=STRIP_LETTERS, max_size=MAX_LENGTH)
 color_counts = st.dictionaries(colors, st.integers(1, 3), min_size=1).map(
     Counter,
 )
@@ -37,7 +38,7 @@ color_counts = st.dictionaries(colors, st.integers(1, 3), min_size=1).map(
 @given(letters)
 def test_parse_round_trip(text: str) -> None:
     """Parsed colours spell the original letters."""
-    spelled = "".join(COLOR_LETTERS[color] for color in solve.parse(text))
+    spelled = "".join(STRIP_LETTERS[color] for color in solve.parse(text))
     assert spelled == text
 
 
@@ -54,7 +55,7 @@ def test_distance_lands_on_target(current: Color, target: Color) -> None:
 @given(letters)
 def test_part1_matches_strip_walk(text: str) -> None:
     """Walking an explicit strip gives the same distance."""
-    strip = COLOR_LETTERS * (CYCLE_LENGTH * (len(text) + 1))
+    strip = STRIP_LETTERS * (CYCLE_LENGTH * (len(text) + 1))
     position = 0
     for letter in text:
         position = strip.index(letter, position + 1)

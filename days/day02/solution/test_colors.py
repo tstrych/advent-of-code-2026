@@ -13,7 +13,6 @@ from days.day02.solution.colors import (
     greedy_order,
     total_distance,
 )
-from days.day02.solution.constants import CYCLE_LENGTH
 
 pytestmark = pytest.mark.unit
 
@@ -21,6 +20,7 @@ WORKED_PROGRAM: Final = "obbvb"
 WORKED_DISTANCE: Final = 16
 GREEDY_PROGRAM: Final = "vrvbvg"
 GREEDY_ORDER: Final = "rvvvbg"
+STRIP_LETTERS: Final = "roygbv"
 
 
 class TestColors:
@@ -28,7 +28,7 @@ class TestColors:
 
     def test_color_of_follows_strip_order(self) -> None:
         """Letters map to colours in the order of the strip."""
-        colors = tuple(color_of(letter) for letter in "roygbv")
+        colors = tuple(color_of(letter) for letter in STRIP_LETTERS)
         assert colors == tuple(Color)
 
     def test_color_of_rejects_unknown_letter(self) -> None:
@@ -38,11 +38,11 @@ class TestColors:
 
     def test_same_color_is_a_full_cycle_away(self) -> None:
         """The next waypoint of the same colour is strictly ahead."""
-        assert distance(Color.VIOLET, Color.VIOLET) == CYCLE_LENGTH
+        assert distance(Color.VIOLET, Color.VIOLET) == len(Color)
 
     def test_distance_wraps_around(self) -> None:
         """Moving to an earlier colour wraps past the end of the cycle."""
-        assert distance(Color.VIOLET, Color.BLUE) == CYCLE_LENGTH - 1
+        assert distance(Color.VIOLET, Color.BLUE) == len(Color) - 1
 
     def test_total_distance_of_worked_example(self) -> None:
         """The robot starts on red and sums every move."""

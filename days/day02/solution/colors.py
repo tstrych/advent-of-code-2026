@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from enum import IntEnum
 from itertools import pairwise
 
-from days.day02.solution.constants import COLOR_LETTERS, CYCLE_LENGTH
+from days.day02.solution.constants import COLOR_LETTERS
 
 
 class Color(IntEnum):
@@ -24,17 +24,17 @@ type ColorCounts = Counter[Color]
 
 def color_of(letter: str) -> Color:
     """Translate a program letter into its colour."""
-    position = COLOR_LETTERS.find(letter)
-    if position < 0:
+    colors = dict(zip(COLOR_LETTERS, Color, strict=True))
+    if letter not in colors:
         raise ValueError(
             f"unknown colour letter {letter!r}, expected one of {COLOR_LETTERS!r}",
         )
-    return Color(position)
+    return colors[letter]
 
 
 def distance(current: Color, target: Color) -> int:
     """Steps to the next waypoint of the target colour, strictly ahead."""
-    return (target - current - 1) % CYCLE_LENGTH + 1
+    return (target - current - 1) % len(Color) + 1
 
 
 def farthest_available(current: Color, remaining: ColorCounts) -> Color:

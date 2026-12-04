@@ -3,4 +3,3 @@
 from typing import Final
 
 COLOR_LETTERS: Final = "roygbv"
-CYCLE_LENGTH: Final = len(COLOR_LETTERS)
