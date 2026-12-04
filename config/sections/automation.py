@@ -103,13 +103,14 @@ class ScheduleSettings(Section):
 class SmtpFile(BaseSettings):
     """The optional external dotenv file (and process environment) with unprefixed SMTP_* / MAIL_* keys.
 
-    Only the keys actually set count (`model_fields_set`); a missing file sets nothing.
+    Only the keys actually set count (`model_fields_set`), so the defaults are never read; a missing file sets
+    nothing. A port that is set must be a valid one.
     """
 
     model_config = SettingsConfigDict(env_prefix="", extra="ignore", frozen=True)
 
     smtp_host: str = ""
-    smtp_port: int = 0
+    smtp_port: PositiveInt = 465
     smtp_user: str = ""
     smtp_password: SecretStr = SecretStr("")
     mail_to: str = ""

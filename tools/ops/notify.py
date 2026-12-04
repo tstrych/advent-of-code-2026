@@ -22,22 +22,22 @@ from config.settings import settings
 from tools.runtime import warn
 
 
-def _filled(setting: object) -> bool:
-    """A setting that carries a value: non-empty text, a non-empty secret, a non-zero number."""
+def _blank(setting: object) -> bool:
+    """Text or a secret written but left empty (`SMTP_USER=`): it counts as not set."""
     if isinstance(setting, SecretStr):
-        return bool(setting.get_secret_value())
-    return bool(setting)
+        return not setting.get_secret_value()
+    return setting == ""
 
 
 def mail_settings() -> MailSettings:
     """The SMTP settings: explicit non-empty AOC_MAIL__* values, else the external env file, else the defaults."""
     configured = settings().mail
     smtp_file = SmtpFile(configured.env_file.expanduser())
-    explicit = {name for name in configured.model_fields_set if _filled(getattr(configured, name))}
+    explicit = {name for name in configured.model_fields_set if not _blank(getattr(configured, name))}
     from_file = {
         name: getattr(smtp_file, name)
         for name in smtp_file.model_fields_set
-        if name not in explicit and _filled(getattr(smtp_file, name))
+        if name not in explicit and not _blank(getattr(smtp_file, name))
     }
     return MailSettings.model_validate({**configured.model_dump(), **from_file})
 
