@@ -2,7 +2,8 @@
 
 post  (PostToolUse Edit|Write): ruff format + fix the edited .py file silently and report what ruff still finds;
       for a days/dayNN/* file also run that day's examples. Marks the day (or the repo file) dirty.
-stop  (Stop): dirty days get the full check and the quality gate; dirty repo files (settings().hook.repo_code_dirs)
+stop  (Stop): dirty days get the full check, the quality gate and, once days/dayNN/tests/ has test modules,
+      `aoc-test N` (kinds, coverage, failures); dirty repo files (settings().hook.repo_code_dirs)
       get the gate, the declared architecture (tach) and the test suite. Blocks "done" up to
       settings().hook.max_blocks times, then lets go so Claude can report the failure honestly.
 Run as: uv run --project "$CLAUDE_PROJECT_DIR" "$CLAUDE_PROJECT_DIR"/.claude/hooks/aoc_hook.py post|stop
@@ -14,80 +15,14 @@ import argparse
 import json
 import shutil
 import subprocess
-from dataclasses import dataclass, field
-from pathlib import Path
 
 from config.settings import project_root, settings
 from tools.common import day_dir
+from tools.ops.hook_state import EditedFile, HookState
+from tools.ops.new_day import day_tests_dir
 from tools.runtime import python_executable, read_stdin, warn
 
 type Check = tuple[list[str], float, str]
-
-
-@dataclass
-class HookState:
-    """Days edited since the last clean Stop, and how often Stop was blocked for them."""
-
-    dirty: list[int] = field(default_factory=list)
-    files: list[str] = field(default_factory=list)
-    blocks: int = 0
-
-    @classmethod
-    def path(cls) -> Path:
-        """Where the hook remembers dirty days and files between events (settings().paths.hook_state)."""
-        return project_root() / settings().paths.hook_state
-
-    @classmethod
-    def load(cls) -> HookState:
-        """Read the state file (fresh state if missing)."""
-        if not cls.path().exists():
-            return cls()
-        stored = json.loads(cls.path().read_text())
-        dirty_days = [int(day) for day in stored["dirty"]]
-        dirty_files = [str(path) for path in stored.get("files", [])]
-        return cls(dirty=dirty_days, files=dirty_files, blocks=int(stored["blocks"]))
-
-    def save(self) -> None:
-        """Write the state file."""
-        snapshot = {"dirty": self.dirty, "files": self.files, "blocks": self.blocks}
-        self.path().write_text(json.dumps(snapshot))
-
-    def track(self, edited: EditedFile) -> None:
-        """Remember an edited day / repo file until the next clean Stop, and save."""
-        days = edited.day_numbers()
-        if days:
-            self.dirty = sorted({*self.dirty, *days})
-        else:
-            root = project_root()
-            self.files = sorted({*self.files, edited.path.removeprefix(f"{root}/")})
-        self.save()
-
-
-@dataclass(frozen=True)
-class EditedFile:
-    """The file an Edit/Write tool call touched, as given by Claude Code (absolute or repo-relative)."""
-
-    path: str
-
-    @classmethod
-    def of(cls, event: dict[str, object]) -> EditedFile:
-        """The file_path of the tool call ("" if none)."""
-        tool_input = event.get("tool_input")
-        return cls(str(tool_input.get("file_path", "")) if isinstance(tool_input, dict) else "")
-
-    def day_numbers(self) -> list[int]:
-        """[NN] for a file inside a days/dayNN/ folder, [] otherwise."""
-        days_folder = settings().paths.days
-        _, found, rest = self.path.partition(f"{days_folder}/day")
-        digits, separator = rest[:2], rest[2:3]
-        is_day = len(digits) == len("NN") and digits.isdecimal() and separator == "/"
-        return [int(digits)] if found and is_day else []
-
-    def is_repo_code(self) -> bool:
-        """A .py file under one of settings().hook.repo_code_dirs."""
-        anchored = f"/{self.path}"
-        in_code_dir = any(f"/{folder}/" in anchored for folder in settings().hook.repo_code_dirs)
-        return in_code_dir and self.path.endswith(".py")
 
 
 def run(command: list[str], timeout: float) -> tuple[int, str]:
@@ -144,8 +79,13 @@ def post(event: dict[str, object]) -> int:
     return hook.block_exit_code
 
 
+def has_day_tests(day: int) -> bool:
+    """The day's tests/ folder holds at least one test module."""
+    return any(day_tests_dir(day).glob(settings().testing.day_test_files))
+
+
 def day_problems(days: list[int]) -> list[str]:
-    """Failures of the full check and the quality gate for these days (empty when both are clean)."""
+    """Failures of the full check, the quality gate and (once written) the day's tests, for these days."""
     hook = settings().hook
     python = python_executable()
     day_paths = [str(day_dir(day)) for day in days]
@@ -153,7 +93,12 @@ def day_problems(days: list[int]) -> list[str]:
         ([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
         ([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
     )
-    return failures(checks, 0)
+    suites = tuple(
+        ([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
+        for day in days
+        if has_day_tests(day)
+    )
+    return failures(checks, 0) + failures(suites, hook.report_chars)
 
 
 def repo_problems(files: list[str]) -> list[str]:
@@ -164,7 +109,11 @@ def repo_problems(files: list[str]) -> list[str]:
     checks = (
         ([python, "-m", "tools.lint.quality", *existing], hook.quality_timeout_s, hook.quality_hint),
         ([python, "-m", "tach", "check"], hook.ruff_timeout_s, hook.architecture_hint),
-        ([python, "-m", "pytest", "-q", "-x", "tests"], hook.tests_timeout_s, hook.tests_hint),
+        (
+            [python, "-m", "pytest", "-p", settings().testing.report_plugin, "-q", "-x", "tests"],
+            hook.tests_timeout_s,
+            hook.tests_hint,
+        ),
     )
     return failures(checks, hook.report_chars)
 

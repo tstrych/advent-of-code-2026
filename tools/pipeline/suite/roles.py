@@ -1,0 +1,68 @@
+"""Who a headless Claude run worked as, and the day's spend keyed by that role.
+
+A day has four roles: Opus plans and Sonnet implements each part, then Opus plans the day's tests and Sonnet
+writes them. Dollars come from each run's `total_cost_usd`; tokens stay per model inside each role.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from enum import StrEnum
+
+from config.settings import settings
+from tools.pipeline import usage
+
+
+class Role(StrEnum):
+    """Who a headless Claude run worked as (also the agent-log `role`)."""
+
+    PLAN = "plan"
+    IMPLEMENT = "implement"
+    TEST_PLAN = "test plan"
+    TEST_IMPLEMENT = "test implement"
+
+
+type Cost = dict[Role, float]
+type RoleUsage = dict[Role, usage.Usage]
+
+
+def no_cost() -> Cost:
+    """Zero dollars for every role."""
+    return dict.fromkeys(Role, 0)
+
+
+def total_cost(costs: Iterable[Cost]) -> Cost:
+    """Per-role sum of any number of costs."""
+    summed = no_cost()
+    for cost in costs:
+        for role, dollars in cost.items():
+            summed[role] += dollars
+    return summed
+
+
+def combine(role_usages: Iterable[RoleUsage]) -> RoleUsage:
+    """Per-role, per-model sum of any number of role usages."""
+    summed: RoleUsage = {}
+    for role_usage in role_usages:
+        for role, model_usage in role_usage.items():
+            summed[role] = usage.merge(summed.get(role, {}), model_usage)
+    return summed
+
+
+def _role_line(role: Role, model: str, model_usage: usage.ModelUsage) -> str:
+    pipeline = settings().pipeline
+    role_width, model_width = pipeline.role_column_width, pipeline.usage_model_column_width
+    tokens = f"{model_usage.total_tokens:>{pipeline.token_column_width},}"
+    return f"  {role:<{role_width}} {model:<{model_width}} {tokens} tokens · ${model_usage.cost_usd:.2f}"
+
+
+def split_lines(role_usage: RoleUsage) -> list[str]:
+    """E-mail section: tokens and list-price dollars per role and model, in plan → test-implement order."""
+    lines = ["Spend by role (plan · implement · test plan · test implement), API list price:"]
+    for role in Role:
+        per_model = role_usage.get(role, {})
+        if not per_model:
+            width = settings().pipeline.role_column_width
+            lines.append(f"  {role:<{width}} -")
+        lines.extend(_role_line(role, model, per_model[model]) for model in sorted(per_model))
+    return lines

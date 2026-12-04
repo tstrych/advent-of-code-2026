@@ -13,6 +13,8 @@ from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.pipeline import auto
 
+pytestmark = pytest.mark.unit
+
 EVENT_YEAR = 2026
 DECEMBER = 12
 FIRST_RUN_DAY = 5

@@ -14,7 +14,6 @@ claude            # in this folder
 /impl 4 1         # Sonnet: implement part 1 from the plan
 /part2 4          # Opus: complexity-first plan for part 2
 /impl 4 2         # Sonnet: implement part 2
-/retro 4 $0.40 cmd
 ```
 
 ## How this repo resists decay
@@ -54,8 +53,9 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 
 Every kind from the classic "pre-production" testing list was considered for two targets: each day's solution
 (`days/dayNN/tests/`) and the repository's own code (`tests/<kind>/`). Kinds that don't fit are marked n/a with
-the reason, rather than filled with empty tests. Each test file declares its kind with a pytest marker, so
-results are reported per kind. Status: ✅ in place · 🔜 being built (test phase of the pipeline).
+the reason, rather than filled with empty tests. Target: each test file declares its kind with a pytest marker,
+so results are reported per kind (🔜: today repo tests are grouped by subject in `tests/lib`, `tests/tools`,
+`tests/pipeline`). Status: ✅ in place · 🔜 being built (test phase of the pipeline).
 
 | Kind | Per day | Repo | Why | Status |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ results are reported per kind. Status: ✅ in place · 🔜 being built (test ph
 | Formal verification | [CrossHair](https://github.com/pschanely/CrossHair) tries to prove the contracts (bounded) | same, for `lib/` | finds counterexamples to a contract by symbolic search, not sampling | 🔜 (needs `crosshair-tool`) |
 | Performance | the real input within the 60 s budget | the gate and the checks stay fast | slow algorithms are rejected by measurement | ✅ days (`aoc-check`, `aoc-scale`) · 🔜 repo |
 | Benchmark | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) timings, kept per day | timings for `lib/` helpers | speed changes become visible as numbers over time | 🔜 (needs `pytest-benchmark`) |
-| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ measured (`lib` 100 %, repo 45 %) · 🔜 thresholds |
+| Coverage | ≥ 90 % of the day's `solution/` | ≥ 85 % of `lib/` and `tools/` | shows what no test exercises, so gaps are visible | ✅ measured (`lib` 100 %, repo 54 %) · 🔜 thresholds |
 | Mutation | [mutmut](https://github.com/boxed/mutmut) score on `solution/`, reported (takes minutes) | `lib/`, on demand | finds tests that would pass no matter what the code does | 🔜 |
 | Static analysis / lint | `aoc-lint` | `aoc-lint` (whole repo) | see "How this repo resists decay" | ✅ |
 | Runtime type checks | [beartype](https://github.com/beartype/beartype) during every test run | same | annotations are verified at runtime, so they can't silently lie | ✅ |

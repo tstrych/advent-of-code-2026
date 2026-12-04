@@ -12,6 +12,8 @@ from tools.common import Answers
 from tools.pipeline import auto
 from tools.pipeline.report import PartResult, solved_earlier
 
+pytestmark = pytest.mark.regression
+
 DAY = 2
 
 

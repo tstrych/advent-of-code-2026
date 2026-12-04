@@ -18,7 +18,7 @@ from tools.publishing import transcripts
 
 
 class RunRecord(TypedDict):
-    """One headless Claude run made by the daily runner."""
+    """One headless Claude run made by the daily runner; `part` 0 is the day's test phase."""
 
     part: int
     round: int
@@ -49,7 +49,8 @@ def _open_end() -> dt.datetime:
 
 
 def _heading(run: RunRecord) -> str:
-    where = f"Part {run['part']} · round {run['round']}"
+    stage = f"Part {run['part']}" if run["part"] else "Tests"
+    where = f"{stage} · round {run['round']}"
     who = f"{run['role']} ({run['model']})"
     return f"## {where} · {who} · {run['turns']} turns · ${run['cost_usd']:.2f}"
 

@@ -1,0 +1,82 @@
+"""Random and malformed text into the parsers of outside input: AoC pages, AoC replies and hook events."""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given
+from hypothesis import settings as hypothesis_settings
+from hypothesis import strategies as st
+
+from config.settings import project_root
+from tools.aoc import reply
+from tools.aoc.article import Article2Md
+from tools.aoc.attempts import Verdict
+from tools.common import day_dir
+from tools.ops.hook_state import EditedFile
+
+pytestmark = pytest.mark.fuzz
+
+FUZZ_EXAMPLES = 150
+SHORT_TEXT = 20
+MANY_PIECES = 30
+LAST_DAY_FOLDER = 99
+HTML_PIECES = ("<article>", "</article>", "<pre>", "</pre>", "<code>", "</code>", "<em>", "</em>", "<p>", "<", ">")
+REPLY_PIECES = ("<article>", "</article>", "<p>", "That's the right answer", "too high", "You have ", " left")
+PATH_PIECES = ("days/day", "/", "0", "7", "12", "x", ".py", "tests/", "")
+EVENT_KEYS = ("tool_input", "tool_name", "file_path")
+
+
+def joined(pieces: tuple[str, ...]) -> st.SearchStrategy[str]:
+    """Text built from known fragments mixed with arbitrary short text."""
+    fragment = st.sampled_from(pieces) | st.text(max_size=SHORT_TEXT)
+    return st.lists(fragment, max_size=MANY_PIECES).map("".join)
+
+
+def nested(children: st.SearchStrategy[object]) -> st.SearchStrategy[object]:
+    """Small lists and objects of JSON values."""
+    keys = st.text(max_size=SHORT_TEXT)
+    return st.lists(children, max_size=3) | st.dictionaries(keys, children, max_size=3)
+
+
+short_texts = st.text(max_size=SHORT_TEXT)
+json_scalars = st.one_of(st.none(), st.booleans(), st.integers(), short_texts)
+hook_events = st.dictionaries(st.sampled_from(EVENT_KEYS), st.recursive(json_scalars, nested, max_leaves=10))
+
+
+@hypothesis_settings(max_examples=FUZZ_EXAMPLES)
+@given(joined(HTML_PIECES))
+def test_article_to_markdown_never_raises(page: str) -> None:
+    """Any text converts to markdown ending in exactly one newline."""
+    converter = Article2Md()
+    converter.feed(page)
+    converter.close()
+    markdown = converter.markdown()
+    assert markdown.endswith("\n")
+    assert not markdown.endswith("\n\n")
+
+
+@hypothesis_settings(max_examples=FUZZ_EXAMPLES)
+@given(joined(REPLY_PIECES))
+def test_reply_verdict_is_always_a_known_verdict(page: str) -> None:
+    """Any page gives one of the Verdict values, or `rate limited: <wait>`."""
+    found = reply.verdict(page)
+    assert found in set(Verdict) or found.startswith(f"{Verdict.RATE_LIMITED}: ")
+
+
+@hypothesis_settings(max_examples=FUZZ_EXAMPLES)
+@given(hook_events)
+def test_hook_event_file_path_never_raises(event: dict[str, object]) -> None:
+    """Any event JSON yields a file path (maybe empty) without raising."""
+    edited = EditedFile.of(event)
+    assert isinstance(edited.path, str)
+    assert len(edited.day_numbers()) <= 1
+
+
+@hypothesis_settings(max_examples=FUZZ_EXAMPLES)
+@given(joined(PATH_PIECES))
+def test_hook_day_numbers_are_two_digit_days(path: str) -> None:
+    """A path names at most one day, always 0..99, and only inside a days/dayNN/ folder."""
+    days = EditedFile(path).day_numbers()
+    assert all(0 <= day <= LAST_DAY_FOLDER for day in days)
+    folders = (day_dir(day).relative_to(project_root()) for day in days)
+    assert all(f"{folder}/" in path for folder in folders)

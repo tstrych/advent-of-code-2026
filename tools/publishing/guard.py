@@ -97,7 +97,8 @@ def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> lis
 
 def _pattern_hits(path: str, text: str) -> list[str]:
     guard = settings().guard
-    exempt = {"hex token"} if path in guard.hash_files else set()
+    hashes_expected = any(fnmatch.fnmatch(path, pattern) for pattern in guard.hash_files)
+    exempt = {"hex token"} if hashes_expected else set()
     checked = [(rule, pattern) for rule, pattern in guard.patterns if rule not in exempt]
     return [rule for rule, pattern in checked if re.search(pattern, text)]
 

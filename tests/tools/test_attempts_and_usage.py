@@ -1,4 +1,4 @@
-"""Unit tests for tools/ bookkeeping: the AoC attempts log and token usage accounting."""
+"""Unit, component and property tests for tools/ bookkeeping: the AoC attempts log and token usage accounting."""
 
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> atte
     return attempts.AttemptLog(LOG_DAY)
 
 
+@pytest.mark.unit
 class TestAttempt:
     """Which guesses an earlier verdict makes impossible."""
 
@@ -68,6 +69,7 @@ class TestAttempt:
         assert earlier.rules_out(guess) is impossible
 
 
+@pytest.mark.component
 class TestAttemptLog:
     """Refusing doomed guesses and judging re-runs offline."""
 
@@ -103,6 +105,7 @@ class TestAttemptLog:
         assert attempt_log.offline_verdict(1, "70").startswith("rejected: no accepted answer")
 
 
+@pytest.mark.unit
 class TestUsage:
     """Per-model token usage: parsing, merging, totals."""
 
@@ -140,6 +143,11 @@ class TestUsage:
     def test_empty_cost_is_a_float(self) -> None:
         """An empty usage (and a sum of two) is a valid float under PEP 484, where int is accepted."""
         assert usage.ModelUsage().plus(usage.ModelUsage()).cost_usd == 0
+
+
+@pytest.mark.property
+class TestUsageProperties:
+    """Token accounting invariants over generated runs."""
 
     @given(st.lists(usages))
     def test_combining_keeps_every_token(self, runs: list[usage.Usage]) -> None:

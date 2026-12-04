@@ -1,21 +1,58 @@
-"""Run the test suite with runtime type checking and coverage.
+"""Run the tests with runtime type checking (beartype), one kind per test (kind_report) and coverage.
 
 usage: aoc-test [PYTEST_ARGS ...]
-  runs pytest with every annotation in the packages of settings().testing checked at runtime (beartype) and a
-  coverage report; extra arguments go to pytest unchanged, its exit code is ours.
+  the whole suite; coverage of config, lib and tools below settings().testing.repo_coverage_floor fails the run.
+usage: aoc-test DAY [PYTEST_ARGS ...]
+  days/dayNN/tests/ and days/dayNN/solution/test_*.py, coverage of that day's solution package only (explore.py
+  and test modules left out). Writes days/dayNN/output/tests.json and prints one line:
+    day02 tests GREEN | unit 4 · functional 3 · smoke 1 | coverage 96%
+    day02 tests RED | unit 3/4 | coverage 71% | missing fuzz, property; coverage 71% < 90%; failing a, b (+3 more)
+  Green means pytest passed, coverage reached settings().testing.day_coverage_floor and every required kind has
+  a passing test. Exit 0 only when green; on a failed run pytest's own report is printed first.
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import json
 import subprocess
+import tempfile
+from dataclasses import dataclass
+from enum import IntEnum
+from pathlib import Path
 
 from config.settings import project_root, settings
+from tools.common import day_dir, solution_dir
+from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
 from tools.runtime import python_executable
 
+type CoverageReport = dict[str, dict[str, dict[str, dict[str, float]]]]
 
-def pytest_command(extra: list[str]) -> list[str]:
-    """The full pytest command line for the given extra arguments."""
+
+class PytestExit(IntEnum):
+    """pytest's exit statuses (pytest.ExitCode), named here so aoc-test runs pytest without importing it."""
+
+    OK = 0
+    TESTS_FAILED = 1
+    INTERRUPTED = 2
+    INTERNAL_ERROR = 3
+    USAGE_ERROR = 4
+    NO_TESTS_COLLECTED = 5
+
+
+@dataclass(frozen=True)
+class DayRun:
+    """What one pytest run of a day's tests produced."""
+
+    exit_code: int
+    report: str
+    kinds: KindRun
+    coverage: float
+
+
+def checked_pytest() -> list[str]:
+    """pytest with the beartype and kind plugins loaded."""
     testing = settings().testing
     return [
         python_executable(),
@@ -24,15 +61,100 @@ def pytest_command(extra: list[str]) -> list[str]:
         "-p",
         testing.beartype_plugin,
         f"--beartype-packages={testing.type_checked_packages}",
-        *testing.coverage_options,
-        *extra,
+        "-p",
+        testing.report_plugin,
     ]
 
 
+def pytest_command(extra: list[str]) -> list[str]:
+    """The whole-suite command line for the given extra arguments."""
+    testing = settings().testing
+    return [*checked_pytest(), *testing.coverage_options, f"--cov-fail-under={testing.repo_coverage_floor}", *extra]
+
+
+def day_test_paths(day: int) -> list[str]:
+    """The day's test folder (when it exists) and the test modules next to its solution, repo-relative."""
+    tests_dir = day_dir(day) / settings().paths.day_tests
+    modules = sorted(solution_dir(day).glob(settings().testing.day_test_files))
+    found = (tests_dir, *modules) if tests_dir.is_dir() else tuple(modules)
+    return [str(path.relative_to(project_root())) for path in found]
+
+
+def day_command(day: int, scratch: Path, extra: list[str]) -> list[str]:
+    """The command line of one day's tests, writing kind tallies and coverage JSON into `scratch`."""
+    testing = settings().testing
+    package = solution_dir(day).relative_to(project_root())
+    reports = (
+        f"--kind-summary={scratch / testing.kind_summary_file}",
+        f"--cov={package}",
+        f"--cov-report=json:{scratch / testing.coverage_file}",
+    )
+    return [*checked_pytest(), *reports, "-q", *day_test_paths(day), *extra]
+
+
+def is_solution_code(filename: str) -> bool:
+    """A module that counts towards day coverage (not explore.py, not a test module)."""
+    name = Path(filename).name
+    return not any(fnmatch.fnmatch(name, pattern) for pattern in settings().testing.day_coverage_omit)
+
+
+def day_coverage(report_path: Path) -> float:
+    """Percent of the day's solution statements run (0 without a report)."""
+    if not report_path.exists():
+        return 0
+    report: CoverageReport = json.loads(report_path.read_text())
+    files = report["files"]
+    summaries = [entry["summary"] for filename, entry in files.items() if is_solution_code(filename)]
+    statements = sum(summary["num_statements"] for summary in summaries)
+    covered = sum(summary["covered_lines"] for summary in summaries)
+    return 100 * covered / statements if statements else 0
+
+
+def pytest_problem(exit_code: int) -> str:
+    """Empty when pytest passed or only tests failed (those are listed by id), else its exit status by name."""
+    if exit_code in {PytestExit.OK, PytestExit.TESTS_FAILED}:
+        return ""
+    names = {status.value: status.name.lower().replace("_", " ") for status in PytestExit}
+    return f"pytest {names.get(exit_code, f'exit {exit_code}')}"
+
+
+def run_pytest(day: int, extra: list[str]) -> DayRun:
+    """Run the day's tests with the JSON reports in a scratch folder inside the project, removed afterwards."""
+    if not day_test_paths(day):
+        return DayRun(PytestExit.NO_TESTS_COLLECTED, "", KindRun(kinds={}, failures=[]), 0)
+    testing = settings().testing
+    with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=project_root()) as scratch_dir:
+        scratch = Path(scratch_dir)
+        command = day_command(day, scratch, extra)
+        completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
+        report = (completed.stdout + completed.stderr).strip()
+        kinds = read_kind_run(scratch / testing.kind_summary_file)
+        return DayRun(completed.returncode, report, kinds, day_coverage(scratch / testing.coverage_file))
+
+
+def run_day(day: int, extra: list[str]) -> bool:
+    """Run one day's tests, save output/tests.json, print pytest's report on failure and the one-line verdict."""
+    day_run = run_pytest(day, extra)
+    tallies, failures = day_run.kinds["kinds"], day_run.kinds["failures"]
+    summary = SuiteSummary(green=False, kinds=tallies, coverage=day_run.coverage, failures=failures)
+    problem = pytest_problem(day_run.exit_code)
+    reasons = [problem, *red_reasons(summary)] if problem else red_reasons(summary)
+    summary["green"] = not reasons
+    save_summary(day, summary)
+    if day_run.exit_code and day_run.report:
+        print(day_run.report)
+    print(summary_line(day, summary, reasons))
+    return summary["green"]
+
+
 def main() -> None:
-    """CLI entry point: pytest's output goes straight to the terminal, its exit code becomes ours."""
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    """CLI entry point: the whole suite, or one day's tests when the first argument is a day number."""
+    parser = argparse.ArgumentParser(prog="aoc-test", description=__doc__, allow_abbrev=False)
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
     _, pytest_args = parser.parse_known_args()
+    if pytest_args and pytest_args[0].isdecimal():
+        green = run_day(int(pytest_args[0]), pytest_args[1:])
+        parser.exit(0 if green else 1)
     completed = subprocess.run(pytest_command(pytest_args), cwd=project_root(), check=False)
     parser.exit(completed.returncode)
 

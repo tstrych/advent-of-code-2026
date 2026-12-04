@@ -8,6 +8,8 @@ import pytest
 
 from tools.publishing import guard
 
+pytestmark = pytest.mark.penetration
+
 NOTES = "notes.md"
 DASHES = "-" * 5
 PLANTED_VALUE = "planted-known-value"
@@ -45,6 +47,8 @@ class TestGuard:
             (NOTES, "plain text, nothing to see", []),
             (NOTES, HEX_LIKE, ["hex token"]),
             ("uv.lock", HEX_LIKE, []),
+            (".github/workflows/gate.yml", f"uses: owner/action@{HEX_LIKE}", []),
+            (".github/workflows/gate.yml", "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
             (NOTES, "".join((DASHES, "BEGIN OPENSSH PRIVATE KEY", DASHES)), ["private key"]),
             (NOTES, "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
             (NOTES, "/".join(("", "Users", "someone", NOTES)), ["home path"]),

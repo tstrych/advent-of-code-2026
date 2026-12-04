@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from operator import itemgetter
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -40,6 +41,7 @@ def walk(successor: Sequence[int], total: int) -> int:
 step_functions = st.lists(st.integers(0, MAX_NODES - 1), min_size=MAX_NODES, max_size=MAX_NODES)
 
 
+@pytest.mark.unit
 class TestFindCycle:
     """Cycle detection and the jump to a huge step count."""
 
@@ -69,6 +71,11 @@ class TestFindCycle:
     def test_zero_total_is_the_start(self) -> None:
         """Zero steps leave the start state unchanged."""
         assert sequences.state_after(0, rho_step, 0) == 0
+
+
+@pytest.mark.property
+class TestStateAfterProperties:
+    """The jump agrees with brute force for generated step functions."""
 
     @given(step_functions, st.integers(min_value=1, max_value=MAX_TOTAL))
     def test_total_matches_brute_force(self, successor: list[int], total: int) -> None:

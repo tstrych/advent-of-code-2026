@@ -27,7 +27,8 @@ def _in_homes(relative: str, patterns: Iterable[str]) -> bool:
     return any(PurePosixPath(relative).full_match(pattern) for pattern in patterns)
 
 
-def _checked_files(paths: list[str], homes: Iterable[str]) -> list[Path]:
+def checked_files(paths: list[str], homes: Iterable[str]) -> list[Path]:
+    """The Python files under `paths` that are not inside one of the `homes` glob patterns."""
     return [path for path in python_files(paths) if not _in_homes(_relative(path), homes)]
 
 
@@ -64,7 +65,7 @@ def const_issue(path: str, line: Line, name: str) -> str:
 
 def const_issues(paths: list[str]) -> list[str]:
     """Module constants outside their homes."""
-    files = _checked_files(paths, settings().lint.constant_homes)
+    files = checked_files(paths, settings().lint.constant_homes)
     found = ((str(path), constant_findings(path.read_text())) for path in files)
     return [const_issue(path, line, name) for path, findings in found for line, name in findings]
 
@@ -84,7 +85,7 @@ def none_issues(paths: list[str]) -> list[str]:
     """None used as a value outside its homes and the allowed scopes."""
     lint = settings().lint
     issues: list[str] = []
-    for path in _checked_files(paths, lint.none_homes):
+    for path in checked_files(paths, lint.none_homes):
         findings = none_findings(path.read_text())
         kept = [finding for finding in findings if not is_allowed(_relative(path), finding, lint.none_allowed)]
         issues.extend(none_issue(str(path), finding) for finding in kept)

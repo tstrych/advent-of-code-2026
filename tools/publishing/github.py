@@ -1,6 +1,9 @@
-"""Publish a day to GitHub: solution, plan and agent log on success, the status e-mail always.
+"""Publish a day to GitHub as a pull request: solution, plan and agent log on success, the status e-mail always.
 
 usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits)
+
+Each publish commits locally, pushes a fresh day/NN-<timestamp> branch and opens a PR whose body is the e-mail;
+CI runs the gate on it and merges it when green (see tools/publishing/pull_request.py).
 
 Everything lives in the day folder: solution/ (code), output/ (PLAN.md, AGENT_LOG.md, answers,
 attempts, emails/). input/ is git-ignored, so puzzle text, examples and the input never leave the
@@ -13,10 +16,12 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import subprocess
+from pathlib import Path
 
 from config.settings import project_root, settings
 from tools.common import day_dir, output_dir
 from tools.publishing import agent_log, guard
+from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
 from tools.runtime import python_executable
 
 
@@ -45,13 +50,13 @@ def verification(day: int) -> str:
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 
-def archive_email(day: int, subject: str, body: str) -> str:
-    """Save subject + body + verification (no sender/recipient) in output/emails; returns the repo path."""
+def archive_email(day: int, subject: str, body: str) -> Path:
+    """Save subject + body + verification (no sender/recipient) in output/emails; returns the file."""
     emails = output_dir(day) / settings().paths.emails_dir
     emails.mkdir(parents=True, exist_ok=True)
     archived = emails / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
     archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
-    return _relative(archived)
+    return archived
 
 
 def _is_name(text: str) -> bool:
@@ -69,14 +74,8 @@ def github_repo(remote_url: str) -> str:
     return f"{owner}/{name}" if slash and _is_name(owner) and _is_name(name) else ""
 
 
-def _commit_link() -> str:
-    sha = _git("rev-parse", "HEAD").stdout.strip()
-    repo = github_repo(_git("remote", "get-url", "origin").stdout.strip())
-    return f"https://github.com/{repo}/commit/{sha}" if repo else sha
-
-
-def commit_and_push(paths: list[str], message: str) -> str:
-    """Stage `paths`, guard them, commit and push; returns a one-line status for the email."""
+def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -> str:
+    """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
     _git("add", "--", *paths)
     findings, _checked = guard.scan()
@@ -87,19 +86,21 @@ def commit_and_push(paths: list[str], message: str) -> str:
     committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
     if committed.returncode:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
-    pushed = _git("push", "-q", "origin", "HEAD")
-    if pushed.returncode:
-        return f"committed locally, push failed: {pushed.stderr.strip()[: publishing.push_error_chars]}"
-    return f"published: {_commit_link()}"
+    try:
+        url = open_pull_request(branch_name(day, dt.datetime.now()), message, body_file)
+    except PublishError as error:
+        return f"committed locally, pull request not opened: {error}"
+    return f"published: {url}"
 
 
 def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecord], *, solved: bool) -> str:
     """Archive the e-mail; on success also the day's solution and outputs. Returns the status line."""
     archived = archive_email(day, subject, body)
+    message = f"day {day:02d}: {subject}"
     if not solved:
-        return commit_and_push([archived], f"day {day:02d}: {subject}")
+        return commit_and_push(day, [_relative(archived)], message, archived)
     (output_dir(day) / "AGENT_LOG.md").write_text(agent_log.render(day, runs))
-    return commit_and_push([_relative(day_dir(day))], f"day {day:02d}: {subject}")
+    return commit_and_push(day, [_relative(day_dir(day))], message, archived)
 
 
 def main() -> None:
@@ -107,7 +108,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
-    print(commit_and_push([_relative(day_dir(day))], f"day {day:02d}: manual update"))
+    plan = output_dir(day) / "PLAN.md"
+    print(commit_and_push(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
 
 
 if __name__ == "__main__":

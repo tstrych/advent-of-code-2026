@@ -4,13 +4,15 @@ usage: aoc-new DAY
 
   days/dayNN/input/      puzzle.md, input.txt, example*.txt     private, git-ignored
   days/dayNN/solution/   solve.py (+ helper modules)            the published Python package
-  days/dayNN/output/     PLAN.md, answers.json, later AGENT_LOG.md, attempts.json, emails/
+  days/dayNN/output/     PLAN.md, answers.json, later AGENT_LOG.md, attempts.json, emails/, tests.json
+  days/dayNN/tests/      the day's pytest suite (test_<kind>.py), written after the solution
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 from config.settings import project_root, settings
 from tools.aoc import api
@@ -30,14 +32,20 @@ def _write_answers_skeleton(day: int) -> None:
     (output_dir(day) / settings().paths.answers_file).write_text(f"{serialized}\n")
 
 
-def scaffold(day: int) -> None:
-    """Create the day folders and files (idempotent) and fetch what AoC offers."""
-    for folder in (input_dir(day), solution_dir(day), output_dir(day)):
+def day_tests_dir(day: int) -> Path:
+    """days/dayNN/tests/: the day's pytest suite, one module per test kind."""
+    return day_dir(day) / settings().paths.day_tests
+
+
+def create_files(day: int) -> list[str]:
+    """Create the day folders and starter files that are missing (idempotent); their day-relative paths."""
+    for folder in (input_dir(day), solution_dir(day), output_dir(day), day_tests_dir(day)):
         folder.mkdir(parents=True, exist_ok=True)
     planned = {
         day_dir(day) / "__init__.py": "",
         solution_dir(day) / "__init__.py": "",
         solution_dir(day) / "solve.py": _from_template("solve.py", day),
+        day_tests_dir(day) / "__init__.py": f'"""Day {day:02d} tests: one module per test kind."""\n',
         output_dir(day) / "PLAN.md": _from_template("PLAN.md", day),
         input_dir(day) / "example1.txt": "",
     }
@@ -48,6 +56,12 @@ def scaffold(day: int) -> None:
     if not (output_dir(day) / settings().paths.answers_file).exists():
         _write_answers_skeleton(day)
         created.append(f"output/{settings().paths.answers_file}")
+    return created
+
+
+def scaffold(day: int) -> None:
+    """Create the day folders and files (idempotent) and fetch what AoC offers."""
+    created = create_files(day)
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
     if not api.find_session():

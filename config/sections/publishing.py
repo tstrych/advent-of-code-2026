@@ -10,9 +10,13 @@ from config.sections.runtime import Section
 
 
 class PublishingSettings(Section):
-    """Commits made by the pipeline."""
+    """Commits made by the pipeline: one branch and pull request per published run, merged by CI when green."""
 
     git: str = "git"
+    gh: str = "gh"
+    remote: str = "origin"
+    base_branch: str = "master"
+    branch_prefix: str = "day/"
     trailer: str = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     shown_findings: PositiveInt = 3
     push_error_chars: PositiveInt = 200
@@ -36,7 +40,7 @@ class GuardSettings(Section):
         "*.key",
     )
     committable_paths: tuple[str, ...] = (".env.example",)
-    hash_files: tuple[str, ...] = ("uv.lock",)
+    hash_files: tuple[str, ...] = ("uv.lock", ".github/workflows/*.yml")
     min_secret_length: PositiveInt = 6
     allowed_mail_domains: tuple[str, ...] = ("users.noreply.github.com", "anthropic.com", "example.com")
     patterns: tuple[tuple[str, str], ...] = (

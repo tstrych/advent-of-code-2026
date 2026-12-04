@@ -11,6 +11,8 @@ from tools.pipeline import metrics
 from tools.publishing import agent_log, github, transcripts
 from tools.verify import explore
 
+pytestmark = pytest.mark.unit
+
 
 class TestTextHelpers:
     """agent_log.scrub, explore.capped, metrics.format_duration."""

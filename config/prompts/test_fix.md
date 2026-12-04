@@ -1,0 +1,4 @@
+`uv run aoc-test {day}` is still red. Missing kinds (no passing test): {missing}. Coverage of days/day{day:02d}/solution: {coverage:.1f}% (floor {floor:.0f}%). Failing tests:
+{failures}
+
+Fix the tests in days/day{day:02d}/tests (or add the missing kinds) following the `## Test plan` in output/PLAN.md, then run `uv run aoc-test {day}` until it exits 0. Never weaken an assertion to make it pass and never edit the solution: if a test exposes a real bug in the solution, reply `STUCK: <the bug>`.

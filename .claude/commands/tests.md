@@ -1,0 +1,31 @@
+---
+description: IMPLEMENT the day's test suite (Sonnet) strictly from the `## Test plan` in output/PLAN.md
+argument-hint: <day number>
+model: claude-sonnet-5-5
+allowed-tools: Bash(uv run aoc-test:*), Bash(uv run aoc-check:*), Bash(uv run aoc-lint:*)
+---
+Day $0 — TEST IMPLEMENTATION phase.
+
+1. Read the `## Test plan` section of `days/dayNN/output/PLAN.md` and the modules in `days/dayNN/solution/`.
+2. Write `days/dayNN/tests/test_<kind>.py`, one file per kind the plan names, exactly the planned cases:
+   - each file declares its kind once, at module level: `pytestmark = pytest.mark.<kind>` (no other kind marker
+     in the file; aoc-test refuses a test with zero or several kinds);
+   - import the solution absolutely (`from days.dayNN.solution.solve import parse, part1`);
+   - `property` and `fuzz` use hypothesis with `@settings(max_examples=...)` as planned (≤ 50);
+   - puzzle files (`input/` is private and git-ignored, so absent on CI) are read ONLY through the `day_files`
+     fixture of `days/conftest.py`: `day_files.text("example1.txt")` returns the text or SKIPS the test with the
+     reason when the file is missing; `day_files.answers()` gives `output/answers.json` (nulls dropped). Never
+     `open()` / `read_text()` a puzzle file yourself and never import `tools` from a day test (days may import
+     only `lib`). Only `acceptance`, `regression` and `performance` read puzzle files at all; every other kind
+     uses literal inputs written in the test. Never print `input.txt`. Annotate the fixture argument as
+     `day_files: DayFiles` (`from days.conftest import DayFiles`);
+   - module constants are fine in tests; no `#` comments, full type hints, docstrings on every test.
+3. Run `uv run aoc-test $0` until it prints `day.. tests GREEN`. Then `uv run aoc-lint days/dayNN/tests` must
+   print `quality: clean`.
+   - A test that fails because the solution is wrong is a real bug: fix it in `solution/` (smallest fix, root
+     cause first), re-run `uv run aoc-check $0`, and state the bug in your reply.
+   - Never weaken, skip or delete a planned test to get green. Coverage below 90%: add the cases the plan's
+     coverage notes call for, not assertion-free calls.
+   - If you cannot get green (the plan is wrong, or a fix would change the planned algorithm), reply
+     `STUCK: <why>`.
+4. Reply with ONLY the `aoc-test` line, the `aoc-lint` line, and any bug fixed in one line.

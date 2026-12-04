@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
+
+from config.settings import project_root, settings
 from tools.lint import optionals, rules
+
+pytestmark = pytest.mark.unit
 
 CONSTANTS_SOURCE = textwrap.dedent(
     """
@@ -110,8 +115,12 @@ class TestNone:
         assert [finding.qualname for finding in findings] == ["take"]
 
     def test_homes_are_exempt(self) -> None:
-        """Tests may use None freely."""
-        assert not rules.none_issues(["tests/test_lint_rules.py"])
+        """Files inside the None homes are skipped, files outside them are checked."""
+        homes = settings().lint.none_homes
+        this_test, checked_module = "tests/tools/test_lint_rules.py", "tools/lint/rules.py"
+        assert (project_root() / this_test).is_file()
+        assert not rules.checked_files([this_test], homes)
+        assert rules.checked_files([checked_module], homes)
 
     def test_allowed_names_are_skipped(self) -> None:
         """A `path::QualifiedName` entry silences exactly that scope."""

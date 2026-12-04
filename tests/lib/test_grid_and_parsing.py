@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from itertools import pairwise, product
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -55,6 +56,7 @@ interval_lists = st.lists(
 )
 
 
+@pytest.mark.unit
 class TestParsing:
     """ints, lines, blocks."""
 
@@ -75,6 +77,7 @@ class TestParsing:
         assert parsing.blocks("a\nb\n\nc\n") == ["a\nb", "c"]
 
 
+@pytest.mark.unit
 class TestGrid:
     """grid, grid_find, Direction, nbrs4, nbrs8."""
 
@@ -114,6 +117,7 @@ class TestGrid:
         assert neighbours[: len(orthogonal)] == orthogonal
 
 
+@pytest.mark.unit
 class TestMergeIntervals:
     """Inclusive interval union."""
 
@@ -130,6 +134,11 @@ class TestMergeIntervals:
         """Nothing in, nothing out."""
         assert not sequences.merge_intervals([])
 
+
+@pytest.mark.property
+class TestMergeIntervalsProperties:
+    """Invariants of the union over generated interval lists."""
+
     @given(interval_lists)
     def test_sorted_disjoint_and_same_cover(self, intervals: list[sequences.Interval]) -> None:
         """Output is sorted, separated by a gap, and covers exactly the input's integers."""
@@ -140,6 +149,7 @@ class TestMergeIntervals:
         assert covered(merged) == covered(intervals)
 
 
+@pytest.mark.unit
 class TestPmap:
     """Process-parallel map."""
 

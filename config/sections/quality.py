@@ -44,12 +44,27 @@ class HookSettings(Section):
     repo_code_dirs: tuple[str, ...] = ("config", "lib", "tools", "tests", ".claude/hooks")
     architecture_hint: str = "Architecture: imports must follow the layers declared in tach.toml."
     tests_hint: str = "Tests: fix the code (or the test, if the behaviour change was intended)."
+    day_tests_hint: str = (
+        "Day tests: fix a real bug in the solution; add the missing kinds or cases for coverage; never weaken a test."
+    )
     slow_hint: str = "If SLOW: change the algorithm (see CLAUDE.md escape routes), don't micro-optimise."
     quality_hint: str = "Quality: fix the reported lines properly (types, names, config, small functions)."
 
 
 class TestingSettings(Section):
-    """aoc-test: runtime type checking and coverage."""
+    """aoc-test: runtime type checking, coverage floors and the per-day test phase."""
+
+    required_day_kinds: tuple[str, ...] = ("smoke", "unit", "functional", "acceptance", "property", "fuzz")
+    day_coverage_floor: PositiveFloat = 90
+    repo_coverage_floor: PositiveFloat = 50
+    fix_rounds: PositiveInt = 2
+    report_plugin: str = "tools.verify.kind_report"
+    day_test_files: str = "test_*.py"
+    day_coverage_omit: tuple[str, ...] = ("explore.py", "test_*.py")
+    max_listed_failures: PositiveInt = 5
+    scratch_prefix: str = ".aoc-test-"
+    kind_summary_file: str = "kinds.json"
+    coverage_file: str = "coverage.json"
 
     beartype_plugin: str = "tests.beartype_plugin"
     type_checked_packages: str = "config,lib,tools,days"

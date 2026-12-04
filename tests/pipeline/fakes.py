@@ -1,0 +1,58 @@
+"""Stand-ins for the headless Claude runner and aoc-test, shared by the test-phase tests."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from config.sections.automation import PipelineSettings
+from config.settings import settings
+from tools.kinds import KindTally, SuiteSummary
+from tools.pipeline.headless import ClaudeResult
+from tools.pipeline.usage import ModelUsage
+
+TESTS_PER_KIND = 2
+RUN_COST_USD = 0.5
+RUN_TOKENS = 1000
+
+
+def passing_tally() -> KindTally:
+    """A kind whose tests all pass."""
+    return {"passed": TESTS_PER_KIND, "failed": 0, "skipped": 0}
+
+
+def green_summary() -> SuiteSummary:
+    """Every required kind passing, coverage at 100%."""
+    kinds = {kind: passing_tally() for kind in settings().testing.required_day_kinds}
+    return {"green": True, "kinds": kinds, "coverage": 100, "failures": []}
+
+
+def red_summary() -> SuiteSummary:
+    """One failing test and one required kind missing."""
+    kinds = {kind: passing_tally() for kind in settings().testing.required_day_kinds[1:]}
+    return {"green": False, "kinds": kinds, "coverage": 50, "failures": ["days/day03/tests/test_unit.py::test_parse"]}
+
+
+@dataclass
+class FakeClaude:
+    """Answers every prompt with a fixed-cost run and records (instruction, session, model)."""
+
+    calls: list[tuple[str, str, str]] = field(default_factory=list)
+
+    def __call__(self, instruction: str, session: str, model: str, _pipeline: PipelineSettings) -> ClaudeResult:
+        """Mimic tools.pipeline.headless.claude."""
+        self.calls.append((instruction, session, model))
+        tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
+        return ClaudeResult(reply="done", cost_usd=RUN_COST_USD, session_id=f"session-{model}", turns=1, tokens=tokens)
+
+
+@dataclass
+class FakeSuite:
+    """Returns the queued summaries one aoc-test run at a time and counts the runs."""
+
+    queued: list[SuiteSummary]
+    runs: int = 0
+
+    def __call__(self, _day: int) -> SuiteSummary:
+        """Mimic tools.pipeline.suite.aoc_test.run_aoc_test."""
+        self.runs += 1
+        return self.queued[min(self.runs, len(self.queued)) - 1]

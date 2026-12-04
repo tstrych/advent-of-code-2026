@@ -9,10 +9,11 @@
   aoc-auto 3 --rerun       re-solve a solved day: no AoC submission, no e-mail; answers are checked
                            against the ones AoC accepted, then the day is published
 
-Each day is scaffolded, solved part by part (tools.pipeline.solver), reported, recorded in usage,
-published and e-mailed. Submissions are made by the runner, not by Claude, so the LLM can never spam
-AoC. The email reports the round each part was solved in, or the reason plus history. Exit 1 when any
-processed day has a stuck part.
+Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus
+plans the tests, Sonnet writes them until `aoc-test N` is green; not on --no-submit or with a stuck part),
+reported, recorded in usage, published (only with a green suite) and e-mailed. Submissions are made by the
+runner, not by Claude, so the LLM can never spam AoC. The email reports the round each part was solved in, or
+the reason plus history. Exit 1 when any processed day has a stuck part.
 Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().aoc` (event days and timezone),
 overridable with AOC_PIPELINE__* / AOC_AOC__* in the environment or .env.
 """
@@ -30,6 +31,8 @@ from tools.pipeline import usage
 from tools.pipeline.journal import log
 from tools.pipeline.report import DayReport, PartResult, solved_earlier
 from tools.pipeline.solver import PartSolver
+from tools.pipeline.suite.phase import SuiteAgents, suite_for
+from tools.publishing import pull_request
 from tools.runtime import fail
 
 
@@ -96,15 +99,18 @@ def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int
 
 
 def run_day(day: int, pipeline: PipelineSettings, *, dry: bool) -> bool:
-    """Scaffold, solve, report, record usage, publish and e-mail one day; True when a part is stuck."""
+    """Scaffold, solve, test, report, record usage, publish and e-mail one day; True when a part is stuck."""
     new_day.scaffold(day)
     outcomes = solve_day(day, pipeline, submit=not dry)
+    suite = suite_for(day, pipeline, outcomes, dry=dry, agents=SuiteAgents())
+    part_tokens = [outcome["tokens"] for outcome in outcomes.values()]
     report = DayReport(
         day,
         outcomes,
         pipeline,
         dry=dry,
-        tokens=usage.combine(outcome["tokens"] for outcome in outcomes.values()),
+        suite=suite,
+        tokens=usage.combine([*part_tokens, suite["tokens"]]),
     )
     usage.record(day, report.tokens)
     published = report.publish()
@@ -124,6 +130,7 @@ def main() -> None:
     args = parser.parse_args()
     pipeline = settings().pipeline.model_copy(update={"rerun": args.rerun})
     catch_up = not (args.no_submit or args.rerun)
+    log(pull_request.sync_base())
     days = [args.day] if args.day else scheduled_days(pipeline, catch_up=catch_up)
     stuck = [run_day(day, pipeline, dry=args.no_submit) for day in days]
     if any(stuck):

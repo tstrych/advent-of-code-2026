@@ -9,7 +9,6 @@ Budgets, models and commands come from the PipelineSettings passed in; revision 
 
 from __future__ import annotations
 
-import datetime as dt
 import subprocess
 import time
 from typing import ClassVar
@@ -20,8 +19,9 @@ from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline.headless import ClaudeResult, claude
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import NextRound, PartLedger, Role, Step
+from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Step
 from tools.pipeline.report import PartResult
+from tools.pipeline.suite.roles import Role
 from tools.runner import run_part
 from tools.runtime import python_executable
 
@@ -29,8 +29,8 @@ from tools.runtime import python_executable
 def package_request(text: str, pipeline: PipelineSettings) -> str:
     """Failure reason for a NEED PACKAGE request (what the user approves by email)."""
     marker = pipeline.need_package_marker
-    request_text = text[text.find(marker) :] if marker in text else text
-    detail = request_text[len(marker) :].strip()[: pipeline.package_detail_chars]
+    _, found, after = text.partition(marker)
+    detail = (after if found else text).strip()[: pipeline.package_detail_chars]
     return f"{pipeline.package_request_prefix}{detail}  (approve: `uv add <name>` in the project, then rerun)"
 
 
@@ -103,21 +103,9 @@ class PartSolver:
         planner = role is Role.PLAN
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
         log(f"{self._tag} round {round_no}: {role} ({model})")
-        started_at = dt.datetime.now(dt.UTC).isoformat()
+        start = RunStart.now(self.part, round_no, role, model)
         reply = claude(instruction, self._plan_session if planner else "", model, self._pipeline)
-        self._ledger.add_run(
-            reply,
-            {
-                "part": self.part,
-                "round": round_no,
-                "role": role,
-                "model": model,
-                "session_id": reply.session_id,
-                "started_at": started_at,
-                "cost_usd": reply.cost_usd,
-                "turns": reply.turns,
-            },
-        )
+        self._ledger.add_run(reply, start)
         return reply
 
     def _plan(self, round_no: int) -> Step:

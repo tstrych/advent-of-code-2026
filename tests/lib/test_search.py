@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -72,6 +73,7 @@ node_counts = st.integers(min_value=1, max_value=MAX_NODES)
 adjacency_lists = node_counts.flatmap(adjacency_of)
 
 
+@pytest.mark.unit
 class TestBfs:
     """Unweighted shortest distances."""
 
@@ -96,16 +98,8 @@ class TestBfs:
         end = grid.grid_find(cells, "E")[0]
         assert search.bfs(start, Maze(cells).open_neighbours)[end] == MAZE_PATH_LENGTH
 
-    @given(adjacency_lists)
-    def test_distances_obey_the_triangle_property(self, adjacency: Adjacency) -> None:
-        """Every edge u -> v from a reached node reaches v, and d(v) <= d(u) + 1."""
-        graph = Graph(dict(enumerate(adjacency)))
-        distances = search.bfs(0, graph.successors)
-        assert distances[0] == 0
-        for node, distance in distances.items():
-            assert all(distances[near] <= distance + 1 for near in graph.successors(node))
 
-
+@pytest.mark.unit
 class TestDijkstra:
     """Weighted shortest distances."""
 
@@ -137,6 +131,20 @@ class TestDijkstra:
         """Equal costs never fall back to comparing the (complex, unorderable) states."""
         plane = WeightedGraph({0j: ((1j, 1), (-1j, 1))})
         assert search.dijkstra(0j, plane.steps) == {0j: 0, 1j: 1, -1j: 1}
+
+
+@pytest.mark.property
+class TestSearchProperties:
+    """Invariants of BFS and Dijkstra over generated graphs."""
+
+    @given(adjacency_lists)
+    def test_distances_obey_the_triangle_property(self, adjacency: Adjacency) -> None:
+        """Every edge u -> v from a reached node reaches v, and d(v) <= d(u) + 1."""
+        graph = Graph(dict(enumerate(adjacency)))
+        distances = search.bfs(0, graph.successors)
+        assert distances[0] == 0
+        for node, distance in distances.items():
+            assert all(distances[near] <= distance + 1 for near in graph.successors(node))
 
     @given(adjacency_lists)
     def test_unit_costs_match_bfs(self, adjacency: Adjacency) -> None:

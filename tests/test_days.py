@@ -45,7 +45,14 @@ def day_cases(day: int) -> Iterator[AnswerCase]:
 ANSWER_CASES = tuple(case for day in day_numbers() for case in day_cases(day))
 
 
-@pytest.mark.parametrize("case", [pytest.param(case, id=case.label) for case in ANSWER_CASES])
+def answer_param(case: AnswerCase) -> pytest.ParameterSet:
+    """An accepted real-input answer is a regression pin; an example answer is the puzzle's acceptance test."""
+    is_input = case.filename == settings().paths.input_file
+    kind = pytest.mark.regression if is_input else pytest.mark.acceptance
+    return pytest.param(case, id=case.label, marks=kind)
+
+
+@pytest.mark.parametrize("case", [answer_param(case) for case in ANSWER_CASES])
 def test_answer(case: AnswerCase) -> None:
     """The solution's answer for this file and part equals the recorded one (JSON nulls are never cases)."""
     puzzle_file = input_dir(case.day) / case.filename

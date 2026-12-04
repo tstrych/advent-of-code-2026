@@ -30,9 +30,16 @@ class PipelineSettings(Section):
     subject_package_chars: PositiveInt = 63
     plan_commands: tuple[str, ...] = ("/day {day}", "/part2 {day}")
     impl_command: str = "/impl {day} {part}"
+    test_plan_command: str = "/testplan {day}"
+    test_command: str = "/tests {day}"
+    suite_timeout_s: PositiveFloat = 900
+    suite_failures_shown: PositiveInt = 5
     need_package_marker: str = "NEED PACKAGE:"
     package_request_prefix: str = "PACKAGE REQUEST: "
     usage_model_column_width: PositiveInt = 18
+    role_column_width: PositiveInt = 15
+    token_column_width: PositiveInt = 11
+    kind_column_width: PositiveInt = 12
     allowed_tools: tuple[str, ...] = (
         "Read",
         "Edit",

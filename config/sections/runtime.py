@@ -26,6 +26,8 @@ class PathSettings(Section):
     auto_log: str = "auto.log"
     usage_log: str = "usage.jsonl"
     hook_state: str = ".claude/state.json"
+    tests_summary: str = "tests.json"
+    day_tests: str = "tests"
 
 
 class AocSettings(Section):

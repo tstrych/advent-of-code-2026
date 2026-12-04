@@ -24,7 +24,7 @@ depends_on = ["config", "tools.runtime", "tools.common"]
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.runner"]
+depends_on = ["config", "tools.kinds", "tools.runtime", "tools.common", "tools.runner"]
 
 [[modules]]
 path = "tools.lint"
@@ -40,7 +40,7 @@ depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc", "tools.ops
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]
+depends_on = ["config", "tools.kinds", "tools.runtime", "tools.common", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]
 
 [[modules]]
 path = "tools.runtime"
@@ -49,3 +49,7 @@ depends_on = []
 [[modules]]
 path = "tools.runner"
 depends_on = ["config", "tools.runtime"]
+
+[[modules]]
+path = "tools.kinds"
+depends_on = ["config", "tools.common"]

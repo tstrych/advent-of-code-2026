@@ -1,6 +1,8 @@
 [project]
 name = "advent-of-code-2026"
 version = "0.1.0"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Advent of Code 2026 — vibe-coded with cheap, automatic verification"
 requires-python = ">=3.15"
 dependencies = [
@@ -44,6 +46,8 @@ dev = [
     "pytest-benchmark>=5.3.1",
     "crosshair-tool>=0.0.116",
     "pip-licenses>=6.0.1",
+    "prek>=0.6.0",
+    "pytest-timeout>=2.4.0",
 ]
 
 [project.scripts]
@@ -119,6 +123,9 @@ max-returns = 5
 "tools/verify/run.py" = ["S311"]
 "days/*" = ["S311"]
 "tests/*" = ["S101", "S311"]
+"days/*/tests/*" = ["S101", "S311"]
+"days/*/solution/test_*.py" = ["S101", "S311"]
+"days/conftest.py" = ["S101"]
 # S310: urlopen only ever receives https://adventofcode.com/... built from constants.
 "tools/aoc/api.py" = ["S310"]
 
@@ -131,6 +138,8 @@ exclude = [".venv/", "tools/template/"]
 known_first_party = ["config", "lib", "tools", "days"]
 
 [tool.deptry.per_rule_ignores]
+# The kind-report plugin and day test fixtures are pytest code by nature; pytest stays a dev dependency.
+DEP004 = ["pytest"]
 # Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.
 DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pandas", "scipy",
           "more-itertools", "sortedcontainers", "parse", "joblib", "numba", "deal"]
@@ -139,6 +148,20 @@ DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pand
 testpaths = ["tests", "days"]
 python_files = ["test_*.py"]
 addopts = "-q --strict-markers"
+timeout = 60
+markers = [
+    "unit: one function in isolation",
+    "component: one module or package as a whole",
+    "functional: observable behaviour of a part or a CLI command",
+    "acceptance: the puzzle's examples, or an end-to-end flow, against the expected result",
+    "regression: a bug fixed or an answer accepted, pinned forever",
+    "smoke: imports and starts quickly; the first thing to break",
+    "property: hypothesis invariants over generated inputs",
+    "fuzz: random or malformed input fails loudly and predictably",
+    "contract: deal pre/post-conditions checked at runtime",
+    "performance: stays within its time budget",
+    "penetration: the safety nets are attacked on purpose",
+]
 
 [tool.mypy]
 python_version = "3.15"
