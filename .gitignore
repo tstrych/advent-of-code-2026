@@ -29,3 +29,6 @@ mutants/
 
 # wily metric history
 .wily/
+
+# pytest temporary folders (tmp_path) stay inside the project
+.pytest-tmp/

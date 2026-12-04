@@ -174,7 +174,7 @@ DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pand
 [tool.pytest.ini_options]
 testpaths = ["tests", "days"]
 python_files = ["test_*.py"]
-addopts = "-q --strict-markers --benchmark-disable"
+addopts = "-q --strict-markers --benchmark-disable --basetemp=.pytest-tmp"
 required_plugins = ["pytest-cov", "pytest-timeout", "pytest-benchmark", "hypothesis", "time-machine"]
 timeout = 60
 markers = [
