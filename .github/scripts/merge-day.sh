@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Merges a nightly day PR once BOTH the gate and the AI review passed for its head commit.
-# Called at the end of gate.yml and of review.yml, so whichever finishes last merges. It does nothing when
-# the other workflow's job has not succeeded for HEAD_SHA yet, or when the latest verdict is not CLEAN
-# (the fix job, or the next push, re-triggers both workflows).
-# Usage: merge-day.sh <other workflow file> <other job name>
-# Env: PR_URL, HEAD_SHA, GH_TOKEN (contents: write, pull-requests: write, actions: read), GH_REPO.
 set -euo pipefail
 other_workflow="$1"
 export OTHER_JOB="$2"
