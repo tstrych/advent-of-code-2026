@@ -7,10 +7,12 @@ which saves lockout minutes, and it answers re-runs offline from the answer AoC 
 from __future__ import annotations
 
 import json
-import time
 from dataclasses import dataclass
 from enum import StrEnum
 
+from whenever import Instant
+
+from tools.clock import iso_seconds, parse_attempt_time
 from tools.common import output_dir
 
 type AttemptRow = dict[str, str | int]
@@ -30,26 +32,26 @@ class Verdict(StrEnum):
 
 @dataclass(frozen=True)
 class Attempt:
-    """One answer given to AoC; stored as {"part", "answer", "result", "at"}."""
+    """One answer given to AoC; stored as {"part", "answer", "result", "at"} with `at` in ISO 8601 UTC."""
 
     part: int
     answer: str
     verdict: str
-    at: str
+    at: Instant
 
     @classmethod
     def from_row(cls, row: AttemptRow) -> Attempt:
-        """Parse one attempts.json row."""
+        """Parse one attempts.json row; `at` may be the legacy local-time shape, garbled raises TimestampError."""
         return cls(
             part=int(row["part"]),
             answer=str(row["answer"]),
             verdict=str(row["result"]),
-            at=str(row["at"]),
+            at=parse_attempt_time(str(row["at"])),
         )
 
     def to_row(self) -> AttemptRow:
         """The attempts.json row (key order and the "result" key kept for existing files)."""
-        return {"part": self.part, "answer": self.answer, "result": self.verdict, "at": self.at}
+        return {"part": self.part, "answer": self.answer, "result": self.verdict, "at": iso_seconds(self.at)}
 
     def rules_out(self, answer: str) -> bool:
         """True if this earlier "too high"/"too low" verdict makes `answer` impossible."""
@@ -94,8 +96,9 @@ class AttemptLog:
         return f"{Verdict.WRONG} (differs from the answer AoC accepted)"
 
     def record(self, part: int, answer: str, verdict: str) -> None:
-        """Append a verdict and save the log."""
-        self.attempts.append(Attempt(part, answer, verdict, time.strftime("%Y-%m-%d %H:%M:%S")))
+        """Append a verdict, stamped now to the second (what the file keeps), and save the log."""
+        answered_at = Instant.now().round("second", mode="floor")
+        self.attempts.append(Attempt(part, answer, verdict, answered_at))
         rows = [attempt.to_row() for attempt in self.attempts]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(f"{json.dumps(rows, indent=1)}\n")

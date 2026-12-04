@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from whenever import Instant
 
 from config.settings import settings
 from tests.conftest import DayReservations
@@ -62,6 +63,6 @@ class TestAttemptsFile:
 
     def test_row_keeps_the_result_key(self) -> None:
         """The stored row uses "result" for the verdict, as the existing files do."""
-        attempt = Attempt(part=2, answer="7", verdict=Verdict.WRONG, at="2026-12-01 06:00:00")
+        attempt = Attempt(part=2, answer="7", verdict=Verdict.WRONG, at=Instant.parse_iso("2026-12-01T06:00:00Z"))
         assert attempt.to_row()["result"] == Verdict.WRONG
         assert Attempt.from_row(attempt.to_row()) == attempt

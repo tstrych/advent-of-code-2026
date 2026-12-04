@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+import time_machine
 from hypothesis import given
 from hypothesis import strategies as st
+from whenever import Instant
 
 from tools.aoc import attempts
+from tools.clock import TimestampError
 from tools.pipeline import usage
 
 LOG_DAY = 3
@@ -20,6 +24,8 @@ UPPER = "100"
 LOWER = "40"
 ACCEPTED = "7"
 MAX_TOKENS = 10**6
+ANSWERED_AT = Instant.parse_iso("2026-12-01T06:00:00Z")
+LEGACY_AT = "2026-12-04 00:29:17"
 
 opus_run = usage.ModelUsage(input_tokens=10, output_tokens=5, cache_write_tokens=3, cache_read_tokens=2, cost_usd=0.5)
 sonnet_run = usage.ModelUsage(input_tokens=7, output_tokens=1, cost_usd=0.5)
@@ -33,6 +39,11 @@ model_usages = st.builds(
     cost_usd=token_counts.map(float),
 )
 usages = st.dictionaries(st.sampled_from((OPUS, SONNET)), model_usages)
+
+
+def stored_row(at: str) -> attempts.AttemptRow:
+    """An attempts.json row for part 1 as a file on disk holds it, answered `at`."""
+    return {"part": 1, "answer": UPPER, "result": TOO_HIGH, "at": at}
 
 
 @pytest.fixture(name="attempt_log")
@@ -65,7 +76,7 @@ class TestAttempt:
     )
     def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:
         """Only numeric guesses on the wrong side of a too high/low bound are ruled out."""
-        earlier = attempts.Attempt(part=1, answer=previous, verdict=verdict, at="2026-12-01 06:00:00")
+        earlier = attempts.Attempt(part=1, answer=previous, verdict=verdict, at=ANSWERED_AT)
         assert earlier.rules_out(guess) is impossible
 
 
@@ -97,6 +108,25 @@ class TestAttemptLog:
     def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
         """A new guess inside the bounds may be sent."""
         assert not attempt_log.refusal(part, guess)
+
+    def test_records_the_frozen_moment_in_iso_utc(self, attempt_log: attempts.AttemptLog) -> None:
+        """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
+        with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
+            attempt_log.record(2, ACCEPTED, "right")
+        assert attempt_log.attempts[-1].to_row()["at"] == "2026-12-01T06:00:00Z"
+
+    def test_legacy_rows_still_load(self, attempt_log: attempts.AttemptLog) -> None:
+        """Rows written before whenever (local `YYYY-MM-DD HH:MM:SS`) load and re-save as ISO UTC."""
+        attempt_log.path.write_text(json.dumps([stored_row(LEGACY_AT)]))
+        reloaded = attempts.AttemptLog(LOG_DAY)
+        assert [attempt.answer for attempt in reloaded.attempts] == [UPPER]
+        assert str(reloaded.attempts[0].to_row()["at"]).endswith("Z")
+
+    def test_garbled_row_fails_loudly(self, attempt_log: attempts.AttemptLog) -> None:
+        """A row whose `at` names no moment raises TimestampError with the value."""
+        attempt_log.path.write_text(json.dumps([stored_row("sometime")]))
+        with pytest.raises(TimestampError, match="sometime"):
+            attempts.AttemptLog(LOG_DAY)
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
