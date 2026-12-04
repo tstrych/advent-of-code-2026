@@ -15,7 +15,7 @@ from config.settings import settings
 from tools.day_files import input_dir, solution_dir, solution_module
 
 
-def capped(text: str) -> str:
+def capped_output(text: str) -> str:
     """At most settings().verify.explore_max_lines lines and explore_max_chars characters, with a note when cut."""
     caps = settings().verify
     lines = text.splitlines()
@@ -39,7 +39,7 @@ def main() -> None:
     summary = module.explore((input_dir(args.day) / args.file).read_text())
     width = settings().verify.explore_render_width
     rendered = summary if isinstance(summary, str) else pprint.pformat(summary, width=width)
-    print(capped(rendered))
+    print(capped_output(rendered))
 
 
 if __name__ == "__main__":

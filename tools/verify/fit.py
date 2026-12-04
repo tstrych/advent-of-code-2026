@@ -10,8 +10,8 @@ from statistics import linear_regression
 from config.settings import settings
 
 type Size = int
-type Seconds = float
-type Point = tuple[Size, Seconds]
+type ElapsedSeconds = float
+type Timing = tuple[Size, ElapsedSeconds]
 
 
 class DurationUnit(IntEnum):
@@ -28,7 +28,7 @@ class DurationUnit(IntEnum):
         return self.name[0].lower()
 
 
-def format_duration(seconds: float) -> str:
+def format_estimate(seconds: float) -> str:
     """Human duration: 1.2h, 3.0d, 0.52s."""
     for unit in DurationUnit:
         if seconds >= unit:
@@ -36,7 +36,7 @@ def format_duration(seconds: float) -> str:
     return f"{seconds:.2f}s"
 
 
-def fit_exponent(points: list[Point]) -> tuple[float, list[float]]:
+def fit_exponent(points: list[Timing]) -> tuple[float, list[float]]:
     """Least-squares k in log t = k log n + c, plus the local slopes between neighbours."""
     log_sizes = [math.log(size) for size, _ in points]
     log_times = [math.log(elapsed) for _, elapsed in points]
@@ -57,7 +57,7 @@ def is_accelerating(slopes: list[float]) -> bool:
     return slopes[-1] > max(thresholds.scale_acceleration_min_slope, slopes[0] * thresholds.scale_acceleration_ratio)
 
 
-def above_noise(points: list[Point]) -> list[Point]:
+def above_noise(points: list[Timing]) -> list[Timing]:
     """Points slow enough to carry signal: timings below the noise floor (settings().verify) are noise."""
     noise_s = settings().verify.scale_noise_s
     return [point for point in points if point[1] >= noise_s]

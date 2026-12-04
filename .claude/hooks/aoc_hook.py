@@ -42,7 +42,7 @@ def examples_check(day: int) -> Check:
     return Check(command, settings().hook.examples_timeout_s, "")
 
 
-def post(event: dict[str, object]) -> int:
+def after_edit(event: dict[str, object]) -> int:
     """PostToolUse: lint the edited file; for a day file also run that day's examples."""
     edit = EditedFile.of(event).classified()
     if isinstance(edit, OtherEdit):
@@ -103,7 +103,7 @@ def repo_problems(files: list[str]) -> list[str]:
     return failure_tails(checks, hook.report_chars)
 
 
-def stop() -> int:
+def before_stop() -> int:
     """Stop: block "done" while dirty days or repo files fail their checks (at most settings().hook.max_blocks)."""
     state = HookState.load()
     if not (state.dirty_days or state.dirty_files):
@@ -127,7 +127,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=("post", "stop"))
     event: dict[str, object] = json.loads(read_stdin() or "{}")
-    exit_with(post(event) if parser.parse_args().stage == "post" else stop())
+    exit_with(after_edit(event) if parser.parse_args().stage == "post" else before_stop())
 
 
 if __name__ == "__main__":

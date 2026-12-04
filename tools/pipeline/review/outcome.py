@@ -117,7 +117,7 @@ def review_section_lines(review: ReviewOutcome) -> list[str]:
         lines.extend(_open_lines(review))
     cost = review.spend.cost
     lines.append(
-        f"  took {metrics.format_duration(review.spend.seconds)} · {review.spend.turns} Claude turns · "
+        f"  took {metrics.format_elapsed(review.spend.seconds)} · {review.spend.turns} Claude turns · "
         f"cost: review ${cost[Role.REVIEW]:.2f} + fix ${cost[Role.FIX]:.2f}\n"
     )
     return lines

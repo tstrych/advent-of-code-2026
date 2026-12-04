@@ -43,7 +43,7 @@ def describe_chars(text: str) -> list[str]:
     return report
 
 
-def describe(filename: str, text: str) -> list[str]:
+def describe_input(filename: str, text: str) -> list[str]:
     """All summary lines for one input text."""
     caps = settings().verify
     text_lines = lines(text)
@@ -71,7 +71,7 @@ def main() -> None:
     parser.add_argument("file", nargs="?", default=settings().paths.input_file)
     args = parser.parse_args()
     text = (input_dir(args.day) / args.file).read_text()
-    print("\n".join(describe(args.file, text)))
+    print("\n".join(describe_input(args.file, text)))
 
 
 if __name__ == "__main__":

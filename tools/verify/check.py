@@ -53,7 +53,7 @@ class FileRun:
 
 
 @dataclass
-class DayReport:
+class DayCheck:
     """Collected one-line entries for a day and whether everything passed."""
 
     entries: list[str] = field(default_factory=list)
@@ -103,7 +103,7 @@ def _part_entry(
             return _verified_entry(tag, outcome, expected[key], show_pass=show_pass)
 
 
-def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOptions, report: DayReport) -> None:
+def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOptions, report: DayCheck) -> None:
     """Run both parts on one input file and record the outcomes; example parts without an answer are skipped."""
     file_run = FileRun.of(filename, options)
     for part in options.parts:
@@ -127,7 +127,7 @@ def _diff_entry(part: int, outcome: RunOutcome) -> tuple[str, bool]:
             return "", False
 
 
-def _check_diff(day: int, report: DayReport) -> None:
+def _check_diff(day: int, report: DayCheck) -> None:
     """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
     for part in CheckOptions.parts:
         outcome = run_part(day, part, "-", settings().limits.diff_timeout_s, mode="diff")
@@ -141,7 +141,7 @@ def check_day(day: int, options: CheckOptions) -> bool:
     if not (solution_dir(day) / "solve.py").exists():
         print(f"day{day:02d} missing")
         return False
-    report = DayReport()
+    report = DayCheck()
     for filename, expected in load_answers(day).items():
         if filename == settings().paths.input_file and options.examples_only:
             continue

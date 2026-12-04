@@ -14,7 +14,7 @@ from whenever import Instant
 
 from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeRun
-from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, combine, no_cost
+from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, merge_role_usages, no_cost
 from tools.publishing import agent_log
 
 
@@ -148,7 +148,7 @@ class PartLedger:
         """Count one headless Claude run: cost and tokens under its role, turns and its agent-log record."""
         self.cost[start.role] += reply.cost_usd
         self.tokens = usage.merge(self.tokens, reply.tokens)
-        self.role_tokens = combine([self.role_tokens, {start.role: reply.tokens}])
+        self.role_tokens = merge_role_usages([self.role_tokens, {start.role: reply.tokens}])
         self.turns += reply.turns
         self.runs.append(
             {

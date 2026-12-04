@@ -109,7 +109,7 @@ def merge(first: Usage, second: Usage) -> Usage:
     return merged
 
 
-def combine(usages: Iterable[Usage]) -> Usage:
+def merge_all(usages: Iterable[Usage]) -> Usage:
     """Per-model sum of any number of usages."""
     combined: Usage = {}
     for one_usage in usages:
@@ -157,7 +157,7 @@ def season() -> tuple[Usage, int]:
     return summed, len(days)
 
 
-def describe(model: str, model_usage: ModelUsage) -> str:
+def model_usage_line(model: str, model_usage: ModelUsage) -> str:
     """One email line: token breakdown and list-price cost for a model."""
     width = settings().pipeline.usage_model_column_width
     return (
@@ -173,7 +173,7 @@ def report_lines(usage: Usage) -> list[str]:
     season_usage, season_days = season()
     season_total = total(season_usage)
     lines = ["Token usage at API list price (what it would cost without a subscription):"]
-    lines.extend(starmap(describe, sorted(usage.items())))
+    lines.extend(starmap(model_usage_line, sorted(usage.items())))
     lines.append(f"  day total: {day_total.total_tokens:,} tokens · ${day_total.cost_usd:.2f}")
     season_label = f"season so far ({season_days} day(s))"
     lines.append(f"  {season_label}: {season_total.total_tokens:,} tokens · ${season_total.cost_usd:.2f}")

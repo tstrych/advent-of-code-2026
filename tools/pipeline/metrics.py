@@ -85,7 +85,7 @@ def code_stats(day: int) -> CodeStats:
     )
 
 
-def format_duration(seconds: float) -> str:
+def format_elapsed(seconds: float) -> str:
     """Compact duration like 2m 05s or 41s."""
     minutes, remainder = divmod(round(seconds), 60)
     return f"{minutes}m {remainder:02d}s" if minutes else f"{remainder}s"

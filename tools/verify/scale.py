@@ -20,7 +20,7 @@ from lib.parsing import lines
 from tools.day_files import input_dir
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
-from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating
+from tools.verify.fit import Timing, above_noise, fit_exponent, format_estimate, is_accelerating
 
 
 class ScaleCrashError(RuntimeError):
@@ -93,9 +93,9 @@ class LinesProbe(Probe):
         return len(lines((input_dir(self.day) / self.filename).read_text()))
 
 
-def measure(probe: Probe, sizes: list[int]) -> tuple[list[Point], list[str]]:
+def measure(probe: Probe, sizes: list[int]) -> tuple[list[Timing], list[str]]:
     """Time each size until one times out: (points, printable timings); times are floored for log()."""
-    points: list[Point] = []
+    points: list[Timing] = []
     timings: list[str] = []
     for size in sizes:
         elapsed = probe.seconds(size)
@@ -146,26 +146,26 @@ def _probe_and_sizes(args: argparse.Namespace) -> tuple[Probe, list[int], Target
     return probe, [int(size) for size in args.lines.split(",")], target
 
 
-def _growth(usable: list[Point]) -> tuple[str, float]:
+def _growth(usable: list[Timing]) -> tuple[str, float]:
     """`| ~O(n^k)` (+ ACCELERATING note) and the fitted exponent k."""
     exponent, slopes = fit_exponent(usable)
     note = settings().verify.scale_accelerating_note if is_accelerating(slopes) else ""
     return f" | ~O(n^{exponent:.1f}){note}", exponent
 
 
-def _extrapolation(probe: Probe, last_point: Point, exponent: float, target: float) -> tuple[str, bool]:
+def _extrapolation(probe: Probe, last_point: Timing, exponent: float, target: float) -> tuple[str, bool]:
     """Projected runtime at the target size and whether it fits the budget."""
     last_size, last_seconds = last_point
     estimate = last_seconds * (target / last_size) ** exponent
     fits = estimate <= probe.budget
     verdict = "OK" if fits else "OVER BUDGET → change algorithm"
-    return f" | at {probe.label}={target:.3g}: ~{format_duration(estimate)} {verdict}", fits
+    return f" | at {probe.label}={target:.3g}: ~{format_estimate(estimate)} {verdict}", fits
 
 
 def summarize(
     probe: Probe,
     sizes: list[int],
-    points: list[Point],
+    points: list[Timing],
     target: Target,
 ) -> tuple[str, bool]:
     """The one output line (minus timings) and whether everything ran and fits the budget."""

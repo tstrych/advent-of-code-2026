@@ -108,7 +108,7 @@ def suite_section_lines(suite: SuiteOutcome) -> list[str]:
     cost = suite.spend.cost
     plan_cost, impl_cost = cost[Role.TEST_PLAN], cost[Role.TEST_IMPLEMENT]
     lines.append(
-        f"  took {metrics.format_duration(suite.spend.seconds)} · {suite.spend.turns} Claude turns · "
+        f"  took {metrics.format_elapsed(suite.spend.seconds)} · {suite.spend.turns} Claude turns · "
         f"cost: test plan (Opus) ${plan_cost:.2f} + test implement (Sonnet) ${impl_cost:.2f}\n"
     )
     return lines

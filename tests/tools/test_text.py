@@ -18,32 +18,32 @@ PACKAGE_MARKER = "__init__.py"
 
 
 class TestTextHelpers:
-    """agent_log.scrub, explore.capped, metrics.format_duration, metrics.is_code."""
+    """agent_log.scrub, explore.capped_output, metrics.format_elapsed, metrics.is_code."""
 
     def test_scrub_rewrites_machine_paths(self) -> None:
         """The project becomes `.`, the rest of home becomes `~`."""
         raw = f"read {project_root()}/days/day01 and {Path.home()}/notes"
         assert agent_log.scrub(raw) == "read ./days/day01 and ~/notes"
 
-    def test_capped_keeps_short_text(self) -> None:
+    def test_capped_output_keeps_short_text(self) -> None:
         """Short output is printed as is."""
-        assert explore.capped("a\nb") == "a\nb"
+        assert explore.capped_output("a\nb") == "a\nb"
 
-    def test_capped_cuts_long_output(self) -> None:
+    def test_capped_output_cuts_long_output(self) -> None:
         """Too many lines or characters are cut, with a note on the original size."""
         caps = settings().verify
         line_count = caps.explore_max_lines * 2
         many_lines = "\n".join(map(str, range(line_count)))
         kept = many_lines.splitlines()[: caps.explore_max_lines]
-        assert explore.capped(many_lines).splitlines()[: caps.explore_max_lines] == kept
-        assert f"({line_count} lines" in explore.capped(many_lines)
-        one_long_line = explore.capped("x" * caps.explore_max_chars * 2)
+        assert explore.capped_output(many_lines).splitlines()[: caps.explore_max_lines] == kept
+        assert f"({line_count} lines" in explore.capped_output(many_lines)
+        one_long_line = explore.capped_output("x" * caps.explore_max_chars * 2)
         assert one_long_line.startswith("x" * caps.explore_max_chars)
         assert "\n... cut" in one_long_line
 
-    def test_capped_trailing_newline_is_not_a_cut(self) -> None:
+    def test_trailing_newline_is_not_a_cut(self) -> None:
         """Nothing was dropped, so no cut note."""
-        assert "cut" not in explore.capped("a\nb\n")
+        assert "cut" not in explore.capped_output("a\nb\n")
 
     @pytest.mark.parametrize(
         ("seconds", "shown"),
@@ -51,7 +51,7 @@ class TestTextHelpers:
     )
     def test_format_duration(self, seconds: float, shown: str) -> None:
         """Seconds alone under a minute, then minutes and zero-padded seconds."""
-        assert metrics.format_duration(seconds) == shown
+        assert metrics.format_elapsed(seconds) == shown
 
     @pytest.mark.parametrize(
         ("filename", "source", "counted"),

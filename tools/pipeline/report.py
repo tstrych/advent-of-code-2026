@@ -20,14 +20,14 @@ from tools.pipeline.review.outcome import (
     review_subject_tag,
 )
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
-from tools.pipeline.suite.roles import Role, RoleUsage, combine, split_lines, total_cost
+from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split_lines, total_cost
 from tools.publishing import github
 
 
 def day_role_tokens(outcomes: dict[int, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
     """The day's tokens per role and model: every part, the test phase and the review loop."""
     part_tokens = [outcome.spend.role_tokens for outcome in outcomes.values()]
-    return combine([*part_tokens, suite.spend.role_tokens, review.spend.role_tokens])
+    return merge_role_usages([*part_tokens, suite.spend.role_tokens, review.spend.role_tokens])
 
 
 def day_cost(outcomes: dict[int, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> float:
@@ -144,7 +144,7 @@ class DayReport:
         """Total cost and the models used."""
         part_seconds = sum(outcome.spend.seconds for outcome in self.outcomes.values())
         phase_seconds = self.suite.spend.seconds + self.review.spend.seconds
-        elapsed = metrics.format_duration(part_seconds + phase_seconds)
+        elapsed = metrics.format_elapsed(part_seconds + phase_seconds)
         dollars = day_cost(self.outcomes, self.suite, self.review)
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         return f"Day total: {elapsed} · ${dollars:.2f} · models: {plan_model} (plan) → {impl_model} (implement)\n"
@@ -154,7 +154,7 @@ class DayReport:
         lines = [part_heading(part, outcome, self.pipeline.max_rounds)]
         lines.extend(f"  - {event}" for event in spend.history)
         lines.append(
-            f"  took {metrics.format_duration(spend.seconds)} · {spend.turns} Claude turns · "
+            f"  took {metrics.format_elapsed(spend.seconds)} · {spend.turns} Claude turns · "
             f"{spend.submissions} submission(s) · solution runs in {runtime_text(outcome)}"
         )
         plan_cost, impl_cost = spend.cost[Role.PLAN], spend.cost[Role.IMPLEMENT]

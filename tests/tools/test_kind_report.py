@@ -13,7 +13,7 @@ from tools.kinds import KindTally, SuiteSummary, TestKind, red_reasons, summary_
 from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
 from tools.verify import testing
-from tools.verify.kind_report import KindReport, Outcome, next_outcome, registered_kinds
+from tools.verify.kind_report import KindReport, TestOutcome, next_outcome, registered_kinds
 
 type Phase = Literal["setup", "call", "teardown"]
 type PhaseOutcome = Literal["passed", "failed", "skipped"]
@@ -82,12 +82,12 @@ class TestOutcomes:
     @pytest.mark.parametrize(
         ("current", "when", "outcome", "folded"),
         [
-            ("", "setup", Outcome.PASSED, ""),
-            ("", "call", Outcome.PASSED, Outcome.PASSED),
-            ("", "setup", Outcome.SKIPPED, Outcome.SKIPPED),
-            (Outcome.PASSED, "teardown", Outcome.FAILED, Outcome.FAILED),
-            (Outcome.FAILED, "teardown", Outcome.PASSED, Outcome.FAILED),
-            (Outcome.SKIPPED, "teardown", Outcome.PASSED, Outcome.SKIPPED),
+            ("", "setup", TestOutcome.PASSED, ""),
+            ("", "call", TestOutcome.PASSED, TestOutcome.PASSED),
+            ("", "setup", TestOutcome.SKIPPED, TestOutcome.SKIPPED),
+            (TestOutcome.PASSED, "teardown", TestOutcome.FAILED, TestOutcome.FAILED),
+            (TestOutcome.FAILED, "teardown", TestOutcome.PASSED, TestOutcome.FAILED),
+            (TestOutcome.SKIPPED, "teardown", TestOutcome.PASSED, TestOutcome.SKIPPED),
         ],
     )
     def test_next_outcome(self, current: str, when: Phase, outcome: PhaseOutcome, folded: str) -> None:
@@ -102,7 +102,12 @@ class TestOutcomes:
         """Counts per kind in TestKind order, kinds that never ran left out, failures in run order."""
         report = KindReport(summary_path="", known=tuple(TestKind))
         report.kind_by_test = {"a": TestKind.SMOKE, "b": UNIT, "c": UNIT, "d": UNIT}
-        report.outcome_by_test = {"b": Outcome.FAILED, "a": Outcome.PASSED, "c": Outcome.PASSED, "d": Outcome.SKIPPED}
+        report.outcome_by_test = {
+            "b": TestOutcome.FAILED,
+            "a": TestOutcome.PASSED,
+            "c": TestOutcome.PASSED,
+            "d": TestOutcome.SKIPPED,
+        }
         assert report.tallies() == {
             UNIT: KindTally(passed=1, failed=1, skipped=1),
             TestKind.SMOKE: KindTally(passed=1, failed=0, skipped=0),
@@ -160,7 +165,7 @@ class TestPluginRun:
         completed = run_plugin(project_scratch, f"--kind-summary={summary_path}")
         assert completed.status == pytest.ExitCode.TESTS_FAILED
         rows = [line.split() for line in completed.stdout.splitlines()]
-        assert ["kind", *Outcome] in rows
+        assert ["kind", *TestOutcome] in rows
         assert [UNIT, "1", "1", "0"] in rows
         written = json.loads(summary_path.read_text())
         assert written["kinds"] == {UNIT: KindTally(passed=1, failed=1, skipped=0)}

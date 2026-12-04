@@ -135,7 +135,7 @@ def run_pytest(day: int, extra: list[str]) -> DayRun:
         return DayRun(completed.status, report, kinds, day_coverage(scratch / testing.coverage_file))
 
 
-def run_day(day: int, extra: list[str]) -> bool:
+def run_day_tests(day: int, extra: list[str]) -> bool:
     """Run one day's tests, save output/tests.json, print pytest's report on failure and the one-line verdict."""
     day_run = run_pytest(day, extra)
     tallies, failures = day_run.kinds["kinds"], day_run.kinds["failures"]
@@ -157,7 +157,7 @@ def main() -> None:
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     _, pytest_args = parser.parse_known_args()
     if pytest_args and pytest_args[0].isdecimal():
-        green = run_day(int(pytest_args[0]), pytest_args[1:])
+        green = run_day_tests(int(pytest_args[0]), pytest_args[1:])
         exit_with(0 if green else 1)
     exit_with(run_attached(pytest_command(pytest_args)))
 

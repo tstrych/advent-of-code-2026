@@ -40,12 +40,12 @@ def _fetch(http_request: Request) -> str:
     return page.decode()
 
 
-def request(path: str) -> str:
+def get_page(path: str) -> str:
     """GET https://adventofcode.com/YEAR/path with the session cookie."""
     return _fetch(Request(_url(path), headers=_headers()))
 
 
-def post(path: str, form: Mapping[str, str | int]) -> str:
+def post_form(path: str, form: Mapping[str, str | int]) -> str:
     """POST `form` to https://adventofcode.com/YEAR/path with the session cookie."""
     encoded_form = urlencode(form).encode()
     return _fetch(Request(_url(path), data=encoded_form, headers=_headers()))
@@ -57,14 +57,14 @@ def cmd_input(day: int) -> None:
     if input_path.exists() and input_path.read_text().strip():
         print(f"cached {input_path.relative_to(input_dir(day).parents[2])}")
         return
-    input_path.write_text(request(f"day/{day}/input"))
+    input_path.write_text(get_page(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
 
 
 def cmd_puzzle(day: int) -> None:
     """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/input/puzzle.md."""
     converter = Article2Md()
-    converter.feed(request(f"day/{day}"))
+    converter.feed(get_page(f"day/{day}"))
     markdown = converter.markdown()
     (input_dir(day) / "puzzle.md").write_text(markdown)
     parts = markdown.count("\n## ") + markdown.startswith("## ")
@@ -81,7 +81,7 @@ def _judge(attempt_log: AttemptLog, day: int, part: int, answer: str, *, offline
         case Refused() as refused:
             return refused.outcome()
         case Allowed():
-            return reply.verdict(post(f"day/{day}/answer", {"level": part, "answer": answer}))
+            return reply.verdict(post_form(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
 def submit(day: int, part: int, answer: str, *, offline: bool = False) -> Outcome:

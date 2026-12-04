@@ -166,10 +166,10 @@ class TestUsage:
 
     def test_combine_and_total(self) -> None:
         """Any number of runs combine per model; total sums every model."""
-        combined = usage.combine([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
+        combined = usage.merge_all([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
         assert combined == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
         assert usage.total(combined) == opus_run.plus(opus_run).plus(sonnet_run)
-        assert not usage.combine([])
+        assert not usage.merge_all([])
         assert usage.total({}) == usage.ModelUsage()
 
     def test_empty_cost_is_a_float(self) -> None:
@@ -185,4 +185,4 @@ class TestUsageProperties:
     def test_combining_keeps_every_token(self, runs: list[usage.Usage]) -> None:
         """No token is lost or double-counted by combining."""
         expected = sum(usage.total(run).total_tokens for run in runs)
-        assert usage.total(usage.combine(runs)).total_tokens == expected
+        assert usage.total(usage.merge_all(runs)).total_tokens == expected

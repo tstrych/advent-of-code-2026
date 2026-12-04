@@ -59,7 +59,7 @@ def total_cost(costs: Iterable[Cost]) -> Cost:
     return summed
 
 
-def combine(role_usages: Iterable[RoleUsage]) -> RoleUsage:
+def merge_role_usages(role_usages: Iterable[RoleUsage]) -> RoleUsage:
     """Per-role, per-model sum of any number of role usages."""
     summed: RoleUsage = {}
     for role_usage in role_usages:

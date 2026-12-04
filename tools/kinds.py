@@ -65,7 +65,7 @@ def missing_kinds(summary: SuiteSummary) -> tuple[TestKind, ...]:
     return tuple(kind for kind in required if kind not in passing)
 
 
-def capped(test_ids: list[str]) -> str:
+def capped_ids(test_ids: list[str]) -> str:
     """The first settings().testing.max_listed_failures ids, then how many more there are."""
     limit = settings().testing.max_listed_failures
     more = f" (+{len(test_ids) - limit} more)" if len(test_ids) > limit else ""
@@ -80,7 +80,7 @@ def red_reasons(summary: SuiteSummary) -> list[str]:
     reasons = (
         f"missing {missing}" if missing else "",
         f"coverage {coverage:.0f}% < {floor:g}%" if coverage < floor else "",
-        f"failing {capped(summary['failures'])}" if summary["failures"] else "",
+        f"failing {capped_ids(summary['failures'])}" if summary["failures"] else "",
     )
     return [reason for reason in reasons if reason]
 

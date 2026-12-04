@@ -111,7 +111,7 @@ def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayRe
         mode,
         suite=suite,
         review=review,
-        tokens=usage.combine([*part_tokens, suite.spend.tokens, review.spend.tokens]),
+        tokens=usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens]),
     )
     usage.record(day, report.tokens)
     published = report.publish()

@@ -26,7 +26,7 @@ from tools.runtime import allow_deep_recursion
 
 type KwValue = int | float | str
 type Solver = Callable[..., object]
-type Generator = Callable[[random.Random], str]
+type CaseGenerator = Callable[[random.Random], str]
 
 
 class DiffVerdict(StrEnum):
@@ -102,7 +102,7 @@ def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases
         _emit({"todo": True})
         return
     solvers: tuple[Solver, Solver] = (getattr(solution, f"part{part}"), getattr(solution, brute_name))
-    generate: Generator = solution.gen
+    generate: CaseGenerator = solution.gen
     rng = random.Random(settings().limits.diff_seed)
     started = time.perf_counter()
     for case in range(cases):
