@@ -5,12 +5,13 @@ What changed in days/day{day:02d} (diff against HEAD, then files that are new an
 
 Review for real problems only: wrong logic or answers, rule violations a tool cannot see, missing or vacuous tests, unclear design. No style nits, no praise, no summaries.
 
-NAMING checklist (each violation is a finding):
+NAMING checklist (each violation is a finding; the gate already rejects the exact words, so look for what it cannot see):
 - Names say what the thing is or does in this puzzle's domain (`frontier`, `cost_so_far`, `Machine`), not how it is stored.
-- No generic names: data, result, info, helper, utils, manager, tmp, val, obj, item, thing.
+- No generic names: data, result, info, tmp, val, obj, item, helper, manager, handle, process, thing, nor near-synonyms of them.
 - No abbreviations (`cnt`, `idx`, `grd`, `pos2`); `row, col` and loop indices `i, j` in tiny scopes are fine.
-- The same concept has the same word across modules (do not call it `beam` in one module and `ray` in another).
-- Module and folder names are nouns of their responsibility (`parsing.py`, `search.py`), never `misc.py` or `stuff.py`.
+- One concept, one word across modules (not `beam` in one module and `ray` in another; not outcome / result / verdict / report for the same thing).
+- One name, one thing: two different functions, classes or types never share a name, even in different modules.
+- Module and folder names are nouns of their responsibility (`parsing.py`, `search.py`), never utils, helpers, misc, common, stuff, base, core or shared.
 
 Findings already rejected by the fixer, with the reason (report one again only if the reason is wrong, and say why):
 {rejected}

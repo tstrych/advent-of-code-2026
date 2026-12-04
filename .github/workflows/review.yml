@@ -35,12 +35,14 @@ jobs:
             security, naming (checklist below). Each comment: what is wrong, why, a concrete fix. No praise, no
             summaries of the change.
 
-            NAMING checklist (each violation is a real problem):
+            NAMING checklist (each violation is a real problem; the gate rejects the exact words, look beyond them):
             - Names say what the thing is or does in this domain, not how it is stored.
-            - No generic names: data, result, info, helper, utils, manager, tmp, val, obj, item.
+            - No generic names: data, result, info, tmp, val, obj, item, helper, manager, handle, process, thing.
             - No abbreviations (cnt, idx, cfg, pos2); row/col and i/j in tiny scopes are fine.
-            - The same concept has the same word across modules.
-            - Module and folder names are nouns of their responsibility.
+            - One concept, one word across modules (not outcome / result / verdict / report for the same thing).
+            - One name, one thing: two different functions, classes or types never share a name.
+            - Module and folder names are nouns of their responsibility, never utils, helpers, misc, common,
+              stuff, base, core or shared.
 
             Finish with exactly one summary comment: `gh pr comment` (or `gh pr comment --edit-last` when your
             summary comment already exists). Its body is one line per problem found (or "No issues found."), and its
