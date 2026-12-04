@@ -8,7 +8,7 @@ days/*/input/
 *.env
 *.pem
 *.key
-.claude/state.json
+.claude/hook-state.json
 .claude/settings.local.json
 logs/
 

@@ -25,7 +25,7 @@ class PathSettings(Section):
     answer_files: tuple[str, ...] = ("example1.txt", "input.txt")
     auto_log: str = "auto.log"
     usage_log: str = "usage.jsonl"
-    hook_state: str = ".claude/state.json"
+    hook_state: str = ".claude/hook-state.json"
     tests_summary: str = "tests.json"
     day_tests: str = "tests"
 

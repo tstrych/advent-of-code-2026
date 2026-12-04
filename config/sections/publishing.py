@@ -34,7 +34,7 @@ class GuardSettings(Section):
         ".env",
         ".env.*",
         "logs/*",
-        ".claude/state.json",
+        ".claude/hook-state.json",
         ".claude/settings.local.json",
         "*.pem",
         "*.key",

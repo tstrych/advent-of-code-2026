@@ -15,6 +15,7 @@ import argparse
 import json
 import shutil
 import subprocess
+from typing import NamedTuple
 
 from config.settings import project_root, settings
 from tools.common import day_dir
@@ -22,7 +23,13 @@ from tools.ops.hook_state import EditedFile, HookState
 from tools.ops.new_day import day_tests_dir
 from tools.runtime import python_executable, read_stdin, warn
 
-type Check = tuple[list[str], float, str]
+
+class Check(NamedTuple):
+    """One command the hook runs, its time limit, and the hint shown to Claude when it fails."""
+
+    command: list[str]
+    timeout_s: float
+    hint: str
 
 
 def run(command: list[str], timeout: float) -> tuple[int, str]:
@@ -52,10 +59,10 @@ def ruff_report(edited: EditedFile) -> str:
 def failures(checks: tuple[Check, ...], keep_chars: int) -> list[str]:
     """Run each (command, timeout, hint); for each failure its output tail (`keep_chars`, 0 = all) and its hint."""
     problems: list[str] = []
-    for command, timeout, hint in checks:
-        exit_code, output = run(command, timeout)
+    for check in checks:
+        exit_code, output = run(check.command, check.timeout_s)
         if exit_code:
-            problems.extend((output[-keep_chars:] if keep_chars else output, hint))
+            problems.extend((output[-keep_chars:] if keep_chars else output, check.hint))
     return problems
 
 
@@ -68,7 +75,7 @@ def post(event: dict[str, object]) -> int:
     HookState.load().track(edited)
     hook = settings().hook
     examples = tuple(
-        ([python_executable(), "-m", "tools.verify.check", str(day), "--examples"], hook.examples_timeout_s, "")
+        Check([python_executable(), "-m", "tools.verify.check", str(day), "--examples"], hook.examples_timeout_s, "")
         for day in days
     )
     ruff_problem = ruff_report(edited) if edited.path.endswith(".py") else ""
@@ -90,11 +97,11 @@ def day_problems(days: list[int]) -> list[str]:
     python = python_executable()
     day_paths = [str(day_dir(day)) for day in days]
     checks = (
-        ([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
-        ([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
+        Check([python, "-m", "tools.verify.check", *map(str, days)], hook.check_timeout_s, hook.slow_hint),
+        Check([python, "-m", "tools.lint.quality", *day_paths], hook.quality_timeout_s, hook.quality_hint),
     )
     suites = tuple(
-        ([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
+        Check([python, "-m", "tools.verify.testing", str(day)], hook.tests_timeout_s, hook.day_tests_hint)
         for day in days
         if has_day_tests(day)
     )
@@ -107,9 +114,9 @@ def repo_problems(files: list[str]) -> list[str]:
     python = python_executable()
     existing = [path for path in files if (project_root() / path).exists()] or ["tools"]
     checks = (
-        ([python, "-m", "tools.lint.quality", *existing], hook.quality_timeout_s, hook.quality_hint),
-        ([python, "-m", "tach", "check"], hook.ruff_timeout_s, hook.architecture_hint),
-        (
+        Check([python, "-m", "tools.lint.quality", *existing], hook.quality_timeout_s, hook.quality_hint),
+        Check([python, "-m", "tach", "check"], hook.ruff_timeout_s, hook.architecture_hint),
+        Check(
             [python, "-m", "pytest", "-p", settings().testing.report_plugin, "-q", "-x", "tests"],
             hook.tests_timeout_s,
             hook.tests_hint,
@@ -121,11 +128,11 @@ def repo_problems(files: list[str]) -> list[str]:
 def stop() -> int:
     """Stop: block "done" while dirty days or repo files fail their checks (at most settings().hook.max_blocks)."""
     state = HookState.load()
-    if not (state.dirty or state.files):
+    if not (state.dirty_days or state.dirty_files):
         return 0
-    problems = day_problems(state.dirty) if state.dirty else []
-    if state.files:
-        problems.extend(repo_problems(state.files))
+    problems = day_problems(state.dirty_days) if state.dirty_days else []
+    if state.dirty_files:
+        problems.extend(repo_problems(state.dirty_files))
     state.blocks += 1
     max_blocks = settings().hook.max_blocks
     if not problems or state.blocks > max_blocks:

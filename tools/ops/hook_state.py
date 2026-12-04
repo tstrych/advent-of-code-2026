@@ -17,8 +17,8 @@ from config.settings import project_root, settings
 class HookState:
     """Days edited since the last clean Stop, and how often Stop was blocked for them."""
 
-    dirty: list[int] = field(default_factory=list)
-    files: list[str] = field(default_factory=list)
+    dirty_days: list[int] = field(default_factory=list)
+    dirty_files: list[str] = field(default_factory=list)
     blocks: int = 0
 
     @classmethod
@@ -32,23 +32,23 @@ class HookState:
         if not cls.path().exists():
             return cls()
         stored = json.loads(cls.path().read_text())
-        dirty_days = [int(day) for day in stored["dirty"]]
-        dirty_files = [str(path) for path in stored.get("files", [])]
-        return cls(dirty=dirty_days, files=dirty_files, blocks=int(stored["blocks"]))
+        dirty_days = [int(day) for day in stored["dirty_days"]]
+        dirty_files = [str(path) for path in stored["dirty_files"]]
+        return cls(dirty_days=dirty_days, dirty_files=dirty_files, blocks=int(stored["blocks"]))
 
     def save(self) -> None:
         """Write the state file."""
-        snapshot = {"dirty": self.dirty, "files": self.files, "blocks": self.blocks}
+        snapshot = {"dirty_days": self.dirty_days, "dirty_files": self.dirty_files, "blocks": self.blocks}
         self.path().write_text(json.dumps(snapshot))
 
     def track(self, edited: EditedFile) -> None:
         """Remember an edited day / repo file until the next clean Stop, and save."""
         days = edited.day_numbers()
         if days:
-            self.dirty = sorted({*self.dirty, *days})
+            self.dirty_days = sorted({*self.dirty_days, *days})
         else:
             root = project_root()
-            self.files = sorted({*self.files, edited.path.removeprefix(f"{root}/")})
+            self.dirty_files = sorted({*self.dirty_files, edited.path.removeprefix(f"{root}/")})
         self.save()
 
 
