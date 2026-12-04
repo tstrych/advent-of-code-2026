@@ -2,15 +2,17 @@
 description: IMPLEMENT a planned AoC part (Sonnet) strictly from output/PLAN.md
 argument-hint: <day number> <part 1|2>
 model: claude-sonnet-5-5
-allowed-tools: Bash(uv run aoc-check:*), Bash(uv run aoc-scale:*), Bash(uv run aoc-lint:*)
+allowed-tools: Bash(uv run aoc-check:*), Bash(uv run aoc-scale:*), Bash(uv run aoc-lint:*), Bash(uv run aoc-test:*)
 ---
 Implement day/part: $ARGUMENTS — IMPLEMENTATION phase.
 
 1. Read `days/dayNN/output/PLAN.md` (the part you're implementing) and `days/dayNN/solution/solve.py`.
    Read `input/puzzle.md` only if the plan is unclear on a detail.
-2. Implement exactly the planned algorithm, in the files the plan's "File structure" names, all inside
+2. Tests first: for every helper module the plan names, write `solution/test_<module>.py` (pytest, small
+   cases from the plan) and see it fail. Then implement exactly the planned algorithm, in the files the plan's
+   "File structure" names, all inside
    `days/dayNN/solution/` (absolute imports: `from days.dayNN.solution.model import X`); `solve.py` only
-   wires `parse` + `partN`, using `lib/aoc.py`.
+   wires `parse` + `partN`, using `lib/`.
    Don't swap in a different algorithm: if the plan is wrong or too slow, reply `STUCK: <why>`
    and the planner will revise it. Never install packages: if one is required reply
    `NEED PACKAGE: <name>: <why>`.

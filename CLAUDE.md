@@ -14,7 +14,8 @@
 
 ## Process (from obra/superpowers + Kent Beck's TDD / Tidy First)
 - **Test first.** The puzzle example goes into `input/example1.txt` + `output/answers.json` before any solution code, and the
-  check must be seen failing (`TODO`/`FAIL`) first. New `lib/` helpers get a failing test first too.
+  check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file next to it
+  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/test_lib.py` first.
 - **Evidence before claims.** Never say "done", "works" or "should pass" without running `aoc-check` and
   `aoc-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
 - **Root cause before fixes.** On a FAIL, wrong answer or crash: read the error, reproduce on the smallest input,
@@ -26,16 +27,26 @@
   complexity, and how each step is verified.
 
 ## Design rules (enforced by `aoc-lint` where a tool can measure them)
-- **Small and single-purpose**: functions ≤ ~20 lines, cyclomatic complexity ≤ 10, nesting ≤ 2 levels
-  (early returns). `parse` only parses; parts only solve; I/O lives in `tools/`.
+- **Small and single-purpose**: functions ≤ 20 statements, ≤ 8 branches, ≤ 5 arguments, complexity ≤ 10,
+  nesting ≤ 2 levels (early returns); modules ≤ 200 lines; packages ≤ 8 modules. `parse` only parses; parts
+  only solve; I/O lives in `tools/`. When a limit is hit, split by responsibility, don't compress lines.
+- **Never shadow builtins or stdlib names** (`list`, `id`, `input`, `sum`, a module named `json`).
 - **Specific names**: `row, col`, `seen`, `frontier`, `cost_so_far`. Not `data`, `result`, `tmp`, `val`, `info`.
   If no good name comes, the design is wrong, not the name.
 - **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
   `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
-- **No duplication**: shared logic goes to `lib/aoc.py`; constants are named, never magic numbers.
+- **No duplication**: shared logic goes to `lib/`; constants are named (UPPER_CASE, immutable: tuples,
+  frozensets), never magic numbers or the same string literal repeated.
 - **Deep, simple interfaces**: the common call is trivial for the caller; hide details behind the function.
 - **Pure and immutable by default**: no globals, no mutation of arguments; tuples/frozensets for state keys.
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
+
+## Architecture (enforced by tach, see `tach.toml`)
+- `tools/` layers: `common` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
+  (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
+  gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `common`. `days` may import
+  only `lib`. An import against these arrows fails the gate.
+- Whole-repo gate: `uv run aoc-lint` (no paths). Hooks run it on every repo file you edit, plus tach and the tests.
 
 ## Roles
 - **Planner** (`/day N`, `/part2 N`; claude-opus-5-5): reads the puzzle, writes examples + `output/answers.json` +
@@ -43,7 +54,7 @@
 - **Implementer** (`/impl N P`; claude-sonnet-5-5): implements exactly what `PLAN.md` says, following
   `tools/template/solve.py`. If the plan is wrong or too slow, reply `STUCK: <why>`; don't invent a new algorithm.
 - Libraries available (stdlib + these only): numpy, scipy, numba, networkx, z3-solver, sympy, polars, pandas,
-  pydantic, more-itertools, sortedcontainers, parse, joblib. `pmap(func, inputs)` from `lib/aoc.py` for process
+  pydantic, more-itertools, sortedcontainers, parse, joblib. `pmap(func, inputs)` from `lib/parallel.py` for process
   parallelism, `func` top-level, last resort only. numba's first compile takes ~4s, counted in the 60s budget.
 
 ## Layout and commands (always `uv run …`)
@@ -56,10 +67,11 @@
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.
-- `lib/aoc.py`: shared helpers (`ints`, `lines`, `blocks`, `grid`, `nbrs4/8`, `bfs`, `dijkstra`, `find_cycle`,
-  `merge_intervals`, `pmap`). Import explicitly: `from lib.aoc import lines, grid`.
+- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `nbrs4/8`, `bfs`, `dijkstra`, `find_cycle`,
+  `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
 - Solution contract: `parse(text) -> Puzzle`, `part1(puzzle)`, `part2(puzzle)`; return `None` = not done yet.
   Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.
+- `aoc-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
 - `aoc-check N [--examples|--diff]` one-line verification · `aoc-lint days/dayNN/solution` quality gate (ruff, mypy strict,
   wemake, no comments) · `aoc-scale` fit O(n^k) · `aoc-peek N` input stats · `aoc submit N P ANSWER` (user only).
 

@@ -5,8 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TypedDict
 
-from tools import agent_log, aoc_api, metrics, notify, publish, usage
+from tools.aoc import api
 from tools.common import ROOT
+from tools.ops import notify
+from tools.pipeline import metrics, usage
+from tools.publishing import agent_log, github
 
 MAX_ROUNDS = 4
 DEFAULT_PLAN_MODEL = "claude-opus-5-5"
@@ -85,7 +88,7 @@ class DayReport:
         if self.dry:
             return f"AoC day {self.day}: dry run OK ({rounds}) · ${day_cost:.2f}"
         verb = "re-solved (verified against accepted answers, not submitted)" if self.cfg.get("rerun") else "solved"
-        return f"AoC {aoc_api.YEAR} day {self.day}: {verb} ⭐⭐ ({rounds}) · ${day_cost:.2f}"
+        return f"AoC {api.YEAR} day {self.day}: {verb} ⭐⭐ ({rounds}) · ${day_cost:.2f}"
 
     def body(self) -> str:
         """Per part: status + round, reason, history, cost; then resume hint, total cost and models."""
@@ -107,11 +110,11 @@ class DayReport:
             return "dry run, not published"
         runs = [run for outcome in self.outcomes.values() for run in outcome["runs"]]
         solved = self.failed_part is None
-        return publish.publish_day(self.day, self.subject(), self.body(), runs, solved=solved)
+        return github.publish_day(self.day, self.subject(), self.body(), runs, solved=solved)
 
     def _failure_subject(self, failed: int) -> str:
         reason = self.outcomes[failed]["reason"]
-        prefix = f"AoC {aoc_api.YEAR} day {self.day} part {failed}"
+        prefix = f"AoC {api.YEAR} day {self.day} part {failed}"
         if reason.startswith(PACKAGE_REQUEST):
             package = reason.removeprefix(PACKAGE_REQUEST)
             return f"{prefix}: needs a package: {package[:SUBJECT_PACKAGE_CHARS]}"

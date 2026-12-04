@@ -23,7 +23,7 @@ def capped(text: str) -> str:
     """At most MAX_LINES lines and MAX_CHARS characters, with a note when cut."""
     lines = text.splitlines()
     shown = "\n".join(lines[:MAX_LINES])[:MAX_CHARS]
-    if len(shown) < len(text):
+    if len(shown) < len("\n".join(lines)):
         return f"{shown}\n... cut ({len(lines)} lines, {len(text)} chars): return a smaller summary"
     return shown
 

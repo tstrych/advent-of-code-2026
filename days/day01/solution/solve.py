@@ -7,7 +7,7 @@ occur least often.
 import math
 from collections import Counter
 
-from lib.aoc import lines
+from lib.parsing import lines
 
 type Puzzle = tuple[int, ...]
 type Answer = int | str | None

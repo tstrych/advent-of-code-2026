@@ -21,7 +21,7 @@ from tools.common import DAYS, DEFAULT_TIMEOUT, Answer, RunResult, input_dir, lo
 
 PARTS = (1, 2)
 INPUT_FILE = "input.txt"
-EXAMPLE_TIMEOUT = 10.0  # examples are tiny: anything slower is a hang
+EXAMPLE_HANG_TIMEOUT = 10.0
 DIFF_TIMEOUT = 60.0
 DIFF_MISMATCH = "MISMATCH"
 DIFF_OK = "ok"
@@ -72,7 +72,7 @@ def _answer_entry(
 ) -> tuple[str | None, bool]:
     """Compare an answer with the expectation: (entry or None, failed). Real-input passes are always shown."""
     answer = outcome.get("ans")
-    seconds = outcome.get("t", 0)
+    seconds = outcome.get("seconds", 0)
     if answer is None:
         return (f"{tag} TODO" if verbose or want is not None else None), False
     if want is None:
@@ -87,14 +87,18 @@ def _has_content(path: Path) -> bool:
 
 
 def _check_file(day: int, filename: str, expected: dict[str, Answer], options: CheckOptions, report: DayReport) -> None:
-    """Run both parts on one input file and record the outcomes."""
+    """Run both parts on one input file and record the outcomes.
+
+    Example parts without an expected answer are skipped; examples are tiny, so they get at most
+    EXAMPLE_HANG_TIMEOUT seconds before counting as a hang.
+    """
     is_input = filename == INPUT_FILE
     label = "in" if is_input else filename.removesuffix(".txt").replace("example", "ex")
-    limit = options.timeout if is_input else min(options.timeout, EXAMPLE_TIMEOUT)
+    limit = options.timeout if is_input else min(options.timeout, EXAMPLE_HANG_TIMEOUT)
     for part in PARTS:
         want = expected.get(f"p{part}")
         if want is None and not is_input:
-            continue  # no expectation for this example/part
+            continue
         outcome = run_part(day, part, filename, limit)
         tag = f"{label}.p{part}"
         crash = _crash_entry(tag, outcome, limit)

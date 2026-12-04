@@ -17,6 +17,7 @@ dependencies = [
     "parse>=1.22.4",
     "joblib>=1.6.0",
     "numba>=0.68.1",
+    "deal>=4.24.6",
 ]
 
 [dependency-groups]
@@ -34,21 +35,30 @@ dev = [
     "tach>=0.35.3",
     "typos>=1.53.0",
     "mutmut>=3.10.0",
+    "pyscn>=1.33.4",
+    "wily>=1.25.0",
+    "rope>=1.16.0",
+    "deptry>=0.25.1",
+    "pip-audit>=2.10.1",
+    "pytest-benchmark>=5.3.1",
+    "crosshair-tool>=0.0.116",
+    "pip-licenses>=6.0.1",
 ]
 
 [project.scripts]
-aoc = "tools.aoc_api:main"          # aoc input|puzzle|submit
-aoc-new = "tools.new_day:main"
-aoc-check = "tools.check:main"
-aoc-scale = "tools.scale:main"
-aoc-peek = "tools.peek:main"
-aoc-explore = "tools.explore:main"
-aoc-schedule = "tools.schedule:main"
-aoc-publish = "tools.publish:main"
-aoc-guard = "tools.secret_guard:main"
-aoc-lint = "tools.quality:main"
-aoc-auto = "tools.auto:main"
-aoc-notify = "tools.notify:main"
+aoc = "tools.aoc.api:main"
+aoc-new = "tools.ops.new_day:main"
+aoc-check = "tools.verify.check:main"
+aoc-scale = "tools.verify.scale:main"
+aoc-peek = "tools.verify.peek:main"
+aoc-explore = "tools.verify.explore:main"
+aoc-schedule = "tools.ops.schedule:main"
+aoc-publish = "tools.publishing.github:main"
+aoc-guard = "tools.publishing.guard:main"
+aoc-lint = "tools.lint.quality:main"
+aoc-auto = "tools.pipeline.auto:main"
+aoc-notify = "tools.ops.notify:main"
+aoc-test = "tools.verify.testing:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -75,15 +85,51 @@ select = [
     "PLE", "PLW", # pylint errors + warnings
     "C90",        # mccabe cyclomatic complexity
     "ANN",        # type annotations everywhere (mypy needs them)
+    "S",          # security patterns (bandit's rules inside ruff)
+    "A",          # names shadowing builtins (list, id, input...) or stdlib modules
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / arguments / statements
     "RUF",
 ]
-ignore = ["PLW2901", "PLW1510"]  # reassigning loop vars; subprocess.run(check=...) is explicit where it matters
+# PLW2901: reassigning loop variables is idiomatic in parsers.
+# PLW1510: subprocess.run(check=...) is explicit where it matters.
+# S603/S607: these tools exist to run fixed commands without a shell; S602 (shell=True) stays on.
+ignore = ["PLW2901", "PLW1510", "S603", "S607"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
+[tool.ruff.lint.pylint]
+max-statements = 20
+max-branches = 8
+max-args = 5
+max-returns = 5
+
 [tool.ruff.lint.per-file-ignores]
 "tools/template/*" = ["ANN401"]
+# S311: random is used for reproducible test-input generation, never for secrets.
+"tools/verify/run.py" = ["S311"]
+"days/*" = ["S311"]
+"tests/*" = ["S101", "S311"]
+# S310: urlopen only ever receives https://adventofcode.com/... built from constants.
+"tools/aoc/api.py" = ["S310"]
+
+[tool.vulture]
+paths = ["lib", "tools", "days", ".claude/hooks"]
+min_confidence = 80
+exclude = [".venv/", "tools/template/"]
+
+[tool.deptry]
+known_first_party = ["lib", "tools", "days"]
+
+[tool.deptry.per_rule_ignores]
+# Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.
+DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pandas", "scipy",
+          "more-itertools", "sortedcontainers", "parse", "joblib", "numba", "deal"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "days"]
+python_files = ["test_*.py"]
+addopts = "-q --strict-markers"
 
 [tool.mypy]
 python_version = "3.15"

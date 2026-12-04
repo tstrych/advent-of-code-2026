@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 
-from tools import aoc_api
+from tools.aoc import api
 from tools.common import ROOT, Answers, day_dir, input_dir, output_dir, save_answers, solution_dir
 
 TEMPLATES = ROOT / "tools" / "template"
@@ -43,12 +43,12 @@ def scaffold(day: int) -> None:
         created.append("output/answers.json")
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
-    if aoc_api.find_session() is None:
+    if api.find_session() is None:
         print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
         return
-    aoc_api.cmd_input(day)
+    api.cmd_input(day)
     if not (input_dir(day) / "puzzle.md").exists():
-        aoc_api.cmd_puzzle(day)
+        api.cmd_puzzle(day)
 
 
 def main() -> None:

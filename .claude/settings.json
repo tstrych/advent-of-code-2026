@@ -43,7 +43,7 @@
           {
             "type": "command",
             "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/aoc_hook.py stop",
-            "timeout": 320
+            "timeout": 600
           }
         ]
       }

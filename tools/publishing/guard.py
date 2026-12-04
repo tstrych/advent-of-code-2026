@@ -20,8 +20,9 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-from tools import aoc_api, notify
+from tools.aoc import api
 from tools.common import ROOT
+from tools.ops import notify
 
 FORBIDDEN_PATHS = (
     "days/*/input/*",
@@ -75,7 +76,7 @@ def _git(*arguments: str) -> str:
 def known_secrets() -> list[str]:
     """This machine's real secret values (never printed)."""
     git_email = _git("config", "--global", "user.email").strip()
-    candidates = [aoc_api.find_session() or "", git_email]
+    candidates = [api.find_session() or "", git_email]
     smtp = notify.smtp_settings()
     candidates.extend(smtp.get(key, "") for key in SMTP_SECRET_KEYS)
     return [secret for secret in candidates if len(secret) >= MIN_SECRET_LENGTH]

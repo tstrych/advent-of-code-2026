@@ -1,9 +1,11 @@
 """Claude Code hooks. Silent on success; on failure one compact stderr message + exit 2 (fed back to Claude).
 
-post  (PostToolUse Edit|Write): for an edited days/dayNN/* file, mark the day dirty; for a .py file run
-      `ruff format` + `ruff check --fix` silently, then report what ruff still finds and failing examples.
+post  (PostToolUse Edit|Write): for an edited .py file anywhere in the repo run `ruff format` + `ruff check
+      --fix` silently and report what ruff still finds; for a days/dayNN/* file also run that day's examples.
+      Marks the day (or the repo file) dirty.
 stop  (Stop): for dirty days run the full check (examples + real input under the time budget + recorded
-      answers) and the quality gate (`tools.quality days/dayNN`: ruff, mypy --strict, wemake).
+      answers) and the quality gate on the day; for dirty repo files (lib, tools, tests, hooks) run the gate
+      on those files, the declared architecture (tach) and the test suite.
       Blocks "done" up to MAX_BLOCKS times, then lets go so Claude can report the failure honestly.
 
 Run as: uv run --project "$CLAUDE_PROJECT_DIR" "$CLAUDE_PROJECT_DIR"/.claude/hooks/aoc_hook.py post|stop
@@ -31,6 +33,11 @@ QUALITY_TIMEOUT_S = 100
 RUFF_REPORT_CHARS = 600
 DAY_FILE = re.compile(r"days/day(\d\d)/")
 DAY_DIR = "days/day{0:02d}"
+REPO_CODE = re.compile(r"(?:^|/)(lib|tools|tests|\.claude/hooks)/.+\.py$")
+TESTS_TIMEOUT_S = 150
+REPORT_CHARS = 1500
+ARCHITECTURE_HINT = "Architecture: imports must follow the layers declared in tach.toml."
+TESTS_HINT = "Tests: fix the code (or the test, if the behaviour change was intended)."
 SLOW_HINT = "If SLOW: change the algorithm (see CLAUDE.md escape routes), don't micro-optimise."
 QUALITY_HINT = "Quality: fix the reported lines properly (types, names, constants, small functions)."
 
@@ -40,6 +47,7 @@ class HookState:
     """Days edited since the last clean Stop, and how often Stop was blocked for them."""
 
     dirty: list[int] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)
     blocks: int = 0
 
     @classmethod
@@ -49,17 +57,26 @@ class HookState:
             return cls()
         stored = json.loads(STATE_PATH.read_text())
         dirty_days = [int(day) for day in stored["dirty"]]
-        return cls(dirty=dirty_days, blocks=int(stored["blocks"]))
+        dirty_files = [str(path) for path in stored.get("files", [])]
+        return cls(dirty=dirty_days, files=dirty_files, blocks=int(stored["blocks"]))
 
     def save(self) -> None:
         """Write .claude/state.json."""
-        STATE_PATH.write_text(json.dumps({"dirty": self.dirty, "blocks": self.blocks}))
+        snapshot = {"dirty": self.dirty, "files": self.files, "blocks": self.blocks}
+        STATE_PATH.write_text(json.dumps(snapshot))
 
 
 def run(command: list[str], timeout: int) -> tuple[int, str]:
     """Run in the project root; return (exit code, combined output)."""
     try:
-        completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        completed = subprocess.run(
+            command,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
     except subprocess.TimeoutExpired:
         step = " ".join(command[1:3])
         return 1, f"{step} hook timeout"
@@ -87,21 +104,32 @@ def ruff_report(file_path: str) -> str:
     return output.replace(f"{ROOT}/", "")[:RUFF_REPORT_CHARS]
 
 
+def track(file_path: str, day: int | None) -> None:
+    """Remember an edited day / repo file until the next clean Stop."""
+    state = HookState.load()
+    if day is None:
+        state.files = sorted({*state.files, file_path.replace(f"{ROOT}/", "")})
+    else:
+        state.dirty = sorted({*state.dirty, day})
+    state.save()
+
+
+def examples_problem(day: int) -> str:
+    """The day's failing examples ("" when they pass)."""
+    exit_code, output = run([sys.executable, "-m", "tools.verify.check", str(day), "--examples"], EXAMPLES_TIMEOUT_S)
+    return output if exit_code else ""
+
+
 def post(event: dict[str, object]) -> int:
-    """PostToolUse: lint the edited day file and run that day's examples."""
+    """PostToolUse: lint the edited file; for a day file also run that day's examples."""
     file_path = edited_file(event)
     day_match = DAY_FILE.search(file_path)
-    if not day_match:
+    if not (day_match or REPO_CODE.search(file_path)):
         return 0
-    day = int(day_match.group(1))
-    state = HookState.load()
-    if day not in state.dirty:
-        state.dirty.append(day)
-    state.save()
-    problems = [ruff_report(file_path)] if file_path.endswith(".py") else []
-    exit_code, output = run([sys.executable, "-m", "tools.check", str(day), "--examples"], EXAMPLES_TIMEOUT_S)
-    if exit_code:
-        problems.append(output)
+    day = int(day_match.group(1)) if day_match else None
+    track(file_path, day)
+    problems = [ruff_report(file_path) if file_path.endswith(".py") else ""]
+    problems.append("" if day is None else examples_problem(day))
     report = "\n".join(problem for problem in problems if problem)
     if not report:
         return 0
@@ -112,23 +140,41 @@ def post(event: dict[str, object]) -> int:
 def stop_problems(days: list[int]) -> list[str]:
     """Failures of the full check and the quality gate for these days (empty when both are clean)."""
     problems: list[str] = []
-    check_command = [sys.executable, "-m", "tools.check", *map(str, days)]
+    check_command = [sys.executable, "-m", "tools.verify.check", *map(str, days)]
     check_code, check_output = run(check_command, CHECK_TIMEOUT_S)
     if check_code:
         problems.extend((check_output, SLOW_HINT))
     day_paths = [DAY_DIR.format(day) for day in days]
-    quality_code, quality_output = run([sys.executable, "-m", "tools.quality", *day_paths], QUALITY_TIMEOUT_S)
+    quality_code, quality_output = run([sys.executable, "-m", "tools.lint.quality", *day_paths], QUALITY_TIMEOUT_S)
     if quality_code:
         problems.extend((quality_output, QUALITY_HINT))
     return problems
 
 
+def repo_problems(files: list[str]) -> list[str]:
+    """Quality gate on edited repo files, the declared architecture (tach.toml), and the test suite."""
+    existing = [path for path in files if (ROOT / path).exists()] or ["tools"]
+    checks = (
+        ([sys.executable, "-m", "tools.lint.quality", *existing], QUALITY_TIMEOUT_S, QUALITY_HINT),
+        ([sys.executable, "-m", "tach", "check"], RUFF_TIMEOUT_S, ARCHITECTURE_HINT),
+        ([sys.executable, "-m", "pytest", "-q", "-x", "tests"], TESTS_TIMEOUT_S, TESTS_HINT),
+    )
+    problems: list[str] = []
+    for command, timeout, hint in checks:
+        exit_code, output = run(command, timeout)
+        if exit_code:
+            problems.extend((output[-REPORT_CHARS:], hint))
+    return problems
+
+
 def stop(event: dict[str, object]) -> int:
-    """Stop: block "done" while a dirty day fails its check or quality gate (at most MAX_BLOCKS times)."""
+    """Stop: block "done" while dirty days or repo files fail their checks (at most MAX_BLOCKS times)."""
     state = HookState.load()
-    if not state.dirty:
+    if not (state.dirty or state.files):
         return 0
-    problems = stop_problems(state.dirty)
+    problems = stop_problems(state.dirty) if state.dirty else []
+    if state.files:
+        problems.extend(repo_problems(state.files))
     state.blocks += 1
     if not problems or state.blocks > MAX_BLOCKS:
         HookState().save()

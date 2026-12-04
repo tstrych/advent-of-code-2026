@@ -12,7 +12,7 @@ from itertools import chain
 from pathlib import Path
 
 from tools.common import ROOT, solution_dir
-from tools.quality import collect_issues
+from tools.lint.quality import collect_issues
 
 
 @dataclass(frozen=True)

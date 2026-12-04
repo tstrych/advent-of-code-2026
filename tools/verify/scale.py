@@ -20,16 +20,18 @@ from statistics import linear_regression
 from tools.common import DEFAULT_TIMEOUT, RunResult, input_dir, run_part
 
 LINES_LABEL = "lines"
-MIN_SECONDS = 1e-6  # floor so log() never sees zero
-NOISE_SECONDS = 0.005  # below ~5ms timings are noise, not signal
-ACCELERATION_MIN_SLOPE = 1.5  # last local exponent must exceed this ...
-ACCELERATION_RATIO = 1.5  # ... and be this many times the first one
+LOG_SAFE_MIN_SECONDS = 1e-6
+NOISE_SECONDS = 0.005
+ACCELERATION_MIN_SLOPE = 1.5
+ACCELERATION_RATIO = 1.5
 MIN_FIT_POINTS = 2
 TOO_FAST = " | too fast to fit — use bigger sizes"
 ACCELERATING_NOTE = " ACCELERATING (exponential/state blow-up?)"
 DURATION_UNITS = (("y", 31_536_000), ("d", 86_400), ("h", 3600), ("m", 60))
 
-type Point = tuple[int, float]  # (size, seconds)
+type Size = int
+type Seconds = float
+type Point = tuple[Size, Seconds]
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,7 @@ class Probe:
         if error is not None:
             print(f"scale ERR at {self.label}={size}: {error}")
             sys.exit(1)
-        return outcome.get("t", 0)
+        return outcome.get("seconds", 0)
 
     def _run(self, size: int) -> RunResult:
         if self.knob is None:
@@ -79,7 +81,7 @@ def format_duration(seconds: float) -> str:
 
 
 def measure(probe: Probe, sizes: list[int]) -> tuple[list[Point], list[str]]:
-    """Time each size until one times out: (points, printable timings)."""
+    """Time each size until one times out: (points, printable timings); times are floored for log()."""
     points: list[Point] = []
     timings: list[str] = []
     for size in sizes:
@@ -87,7 +89,7 @@ def measure(probe: Probe, sizes: list[int]) -> tuple[list[Point], list[str]]:
         if elapsed is None:
             timings.append(f"{size}:>{probe.budget:g}s")
             break
-        points.append((size, max(elapsed, MIN_SECONDS)))
+        points.append((size, max(elapsed, LOG_SAFE_MIN_SECONDS)))
         timings.append(f"{size}:{elapsed:.3f}s")
     return points, timings
 
@@ -103,7 +105,10 @@ def fit_exponent(points: list[Point]) -> tuple[float, list[float]]:
 
 
 def is_accelerating(slopes: list[float]) -> bool:
-    """Local exponent grows a lot: exponential / state blow-up rather than a polynomial."""
+    """Local exponent grows a lot: exponential / state blow-up rather than a polynomial.
+
+    The last local exponent must exceed ACCELERATION_MIN_SLOPE and be ACCELERATION_RATIO times the first one.
+    """
     if len(slopes) < MIN_FIT_POINTS:
         return False
     return slopes[-1] > max(ACCELERATION_MIN_SLOPE, slopes[0] * ACCELERATION_RATIO)
@@ -153,7 +158,7 @@ def _extrapolation(probe: Probe, last_point: Point, exponent: float, target: flo
 
 
 def above_noise(points: list[Point]) -> list[Point]:
-    """Points slow enough to carry signal."""
+    """Points slow enough to carry signal: below NOISE_SECONDS timings are noise."""
     return [point for point in points if point[1] >= NOISE_SECONDS]
 
 

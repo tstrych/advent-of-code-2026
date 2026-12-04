@@ -12,6 +12,7 @@ import json
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from itertools import starmap
+from typing import NamedTuple
 
 from tools.common import ROOT
 
@@ -19,6 +20,20 @@ USAGE_LOG = ROOT / "logs" / "usage.jsonl"
 MODEL_COLUMN_WIDTH = 18
 
 type Usage = dict[str, ModelUsage]
+
+
+class UsageKeys(NamedTuple):
+    """JSON key names of the ModelUsage fields in one source format."""
+
+    input_tokens: str
+    output_tokens: str
+    cache_write_tokens: str
+    cache_read_tokens: str
+    cost_usd: str
+
+
+CLI_KEYS = UsageKeys("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD")
+LOG_KEYS = UsageKeys(*UsageKeys._fields)
 
 
 def _number(raw: dict[str, object], key: str) -> float:
@@ -37,29 +52,16 @@ class ModelUsage:
     cost_usd: float = 0
 
     @classmethod
-    def from_cli(cls, raw: object) -> ModelUsage:
-        """Build from one `modelUsage` entry of the CLI's JSON output."""
+    def from_json(cls, raw: object, keys: UsageKeys) -> ModelUsage:
+        """Build from one JSON entry whose field names are given by `keys` (CLI_KEYS or LOG_KEYS)."""
         if not isinstance(raw, dict):
             return cls()
         return cls(
-            input_tokens=int(_number(raw, "inputTokens")),
-            output_tokens=int(_number(raw, "outputTokens")),
-            cache_write_tokens=int(_number(raw, "cacheCreationInputTokens")),
-            cache_read_tokens=int(_number(raw, "cacheReadInputTokens")),
-            cost_usd=_number(raw, "costUSD"),
-        )
-
-    @classmethod
-    def from_log(cls, raw: object) -> ModelUsage:
-        """Build from an entry written by `record`."""
-        if not isinstance(raw, dict):
-            return cls()
-        return cls(
-            input_tokens=int(_number(raw, "input_tokens")),
-            output_tokens=int(_number(raw, "output_tokens")),
-            cache_write_tokens=int(_number(raw, "cache_write_tokens")),
-            cache_read_tokens=int(_number(raw, "cache_read_tokens")),
-            cost_usd=_number(raw, "cost_usd"),
+            input_tokens=int(_number(raw, keys.input_tokens)),
+            output_tokens=int(_number(raw, keys.output_tokens)),
+            cache_write_tokens=int(_number(raw, keys.cache_write_tokens)),
+            cache_read_tokens=int(_number(raw, keys.cache_read_tokens)),
+            cost_usd=_number(raw, keys.cost_usd),
         )
 
     @property
@@ -83,7 +85,7 @@ def from_cli_output(output: dict[str, object]) -> Usage:
     per_model = output.get("modelUsage")
     if not isinstance(per_model, dict):
         return {}
-    return {str(model): ModelUsage.from_cli(entry) for model, entry in per_model.items()}
+    return {str(model): ModelUsage.from_json(entry, CLI_KEYS) for model, entry in per_model.items()}
 
 
 def merge(first: Usage, second: Usage) -> Usage:
@@ -103,7 +105,7 @@ def combine(usages: Iterable[Usage]) -> Usage:
 
 
 def _from_log_models(models: dict[str, object]) -> Usage:
-    return {model: ModelUsage.from_log(raw) for model, raw in models.items()}
+    return {model: ModelUsage.from_json(raw, LOG_KEYS) for model, raw in models.items()}
 
 
 def total(usage: Usage) -> ModelUsage:

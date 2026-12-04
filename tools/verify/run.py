@@ -1,4 +1,4 @@
-"""Low-level runner (used by check/scale). Prints one JSON line {"ans": str|None, "t": float[, "note": str]}.
+"""Low-level runner (used by check/scale). Prints one JSON line {"ans": str|None, "seconds": float[, "note": str]}.
 
 run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff] [--cases N]
 mode=diff: needs gen(rng)->text and bruteN(parsed) in solution/solve.py; FILE is ignored,
@@ -18,12 +18,12 @@ from types import ModuleType
 
 from tools.common import input_dir, solution_module
 
-RECURSION_LIMIT = 100_000  # memoised recursion over deep states is a common AoC pattern
+RECURSION_LIMIT_FOR_DEEP_MEMOISED_RECURSION = 100_000
 DEFAULT_DIFF_CASES = 200
-DIFF_SEED = 1  # fixed so a reported mismatch is reproducible
+REPRODUCIBLE_DIFF_SEED = 1
 NOTE_MAX_CHARS = 400
 
-sys.setrecursionlimit(RECURSION_LIMIT)
+sys.setrecursionlimit(RECURSION_LIMIT_FOR_DEEP_MEMOISED_RECURSION)
 
 type KwValue = int | float | str
 type Solver = Callable[..., object]
@@ -52,7 +52,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _emit(answer: str | None, elapsed: float, note: str | None = None) -> None:
-    report: dict[str, str | float | None] = {"ans": answer, "t": elapsed}
+    report: dict[str, str | float | None] = {"ans": answer, "seconds": elapsed}
     if note is not None:
         report["note"] = note
     print(json.dumps(report))
@@ -91,7 +91,7 @@ def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases
     if brute is None or generate is None:
         _emit(None, 0, f"no gen/brute{part}")
         return
-    rng = random.Random(DIFF_SEED)
+    rng = random.Random(REPRODUCIBLE_DIFF_SEED)
     started = time.perf_counter()
     for case in range(cases):
         mismatch = _mismatch(solution, (fast, brute), generate(rng), kwargs)
@@ -114,9 +114,12 @@ def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, 
 
 
 def main() -> None:
-    """CLI entry point."""
+    """CLI entry point.
+
+    The solution is imported as a real package module (installed editable by uv), so process-pool
+    workers can re-import it.
+    """
     args = _parse_args()
-    # A real package module (installed editable by uv), so process-pool workers can re-import it.
     solution = importlib.import_module(solution_module(args.day))
     kwargs = _parse_kwargs(args.kw)
     if args.mode == "diff":

@@ -13,9 +13,9 @@ from tools.common import input_dir
 
 INT_PATTERN = re.compile(r"-?\d+")
 MAX_BLOCKS_SHOWN = 12
-SMALL_CHARSET = 40  # fewer distinct chars than this: list them
+LISTED_CHARSET_LIMIT = 40
 MAX_CHARSET_SHOWN = 80
-MAX_CHAR_COUNTS = 12  # this few distinct chars or less: also count them
+MAX_CHAR_COUNTS = 12
 MAX_LINE_SHOWN = 120
 
 
@@ -37,13 +37,13 @@ def describe_ints(text: str, lines: list[str]) -> str | None:
 
 
 def _charset(chars: Counter[str]) -> str:
-    if len(chars) < SMALL_CHARSET:
+    if len(chars) < LISTED_CHARSET_LIMIT:
         return "".join(sorted(chars))[:MAX_CHARSET_SHOWN]
     return f"{len(chars)} distinct"
 
 
 def describe_chars(text: str) -> list[str]:
-    """Charset (or its size) and, when tiny, per-char counts."""
+    """Charset (listed below LISTED_CHARSET_LIMIT, else its size); per-char counts up to MAX_CHAR_COUNTS chars."""
     chars = Counter(char for char in text if char != "\n")
     report = [f"charset: {_charset(chars)}"]
     if len(chars) <= MAX_CHAR_COUNTS:

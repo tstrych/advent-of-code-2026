@@ -1,0 +1,149 @@
+"""Unit tests for tools/ bookkeeping: the AoC attempts log and token usage accounting."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from tools.aoc import attempts
+from tools.pipeline import usage
+
+LOG_DAY = 3
+OPUS = "claude-opus"
+SONNET = "claude-sonnet"
+TOO_HIGH = "too high"
+TOO_LOW = "too low"
+UPPER = "100"
+LOWER = "40"
+ACCEPTED = "7"
+MAX_TOKENS = 10**6
+
+opus_run = usage.ModelUsage(input_tokens=10, output_tokens=5, cache_write_tokens=3, cache_read_tokens=2, cost_usd=0.5)
+sonnet_run = usage.ModelUsage(input_tokens=7, output_tokens=1, cost_usd=0.5)
+token_counts = st.integers(min_value=0, max_value=MAX_TOKENS)
+model_usages = st.builds(
+    usage.ModelUsage,
+    input_tokens=token_counts,
+    output_tokens=token_counts,
+    cache_write_tokens=token_counts,
+    cache_read_tokens=token_counts,
+    cost_usd=token_counts.map(float),
+)
+usages = st.dictionaries(st.sampled_from((OPUS, SONNET)), model_usages)
+
+
+@pytest.fixture(name="attempt_log")
+def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> attempts.AttemptLog:
+    """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
+    monkeypatch.setattr(attempts, "output_dir", lambda _day: tmp_path)
+    writer = attempts.AttemptLog(LOG_DAY)
+    writer.record(1, UPPER, TOO_HIGH)
+    writer.record(1, LOWER, TOO_LOW)
+    writer.record(2, ACCEPTED, "right")
+    return attempts.AttemptLog(LOG_DAY)
+
+
+class TestAttempt:
+    """Which guesses an earlier verdict makes impossible."""
+
+    @pytest.mark.parametrize(
+        ("verdict", "previous", "guess", "impossible"),
+        [
+            (TOO_HIGH, UPPER, UPPER, True),
+            (TOO_HIGH, UPPER, "101", True),
+            (TOO_HIGH, UPPER, "99", False),
+            (TOO_LOW, UPPER, UPPER, True),
+            (TOO_LOW, UPPER, "101", False),
+            (TOO_HIGH, "-5", "-3", True),
+            ("wrong", UPPER, "5", False),
+            (TOO_HIGH, UPPER, "abc", False),
+        ],
+    )
+    def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:
+        """Only numeric guesses on the wrong side of a too high/low bound are ruled out."""
+        earlier = attempts.Attempt(part=1, answer=previous, verdict=verdict, at="2026-12-01 06:00:00")
+        assert earlier.rules_out(guess) is impossible
+
+
+class TestAttemptLog:
+    """Refusing doomed guesses and judging re-runs offline."""
+
+    @pytest.mark.parametrize(
+        ("part", "guess", "refusal_start"),
+        [
+            (1, UPPER, "rejected: already tried 100"),
+            (1, "150", "rejected: 150 impossible, 100 was too high"),
+            (1, "30", "rejected: 30 impossible, 40 was too low"),
+            (2, ACCEPTED, "rejected: already tried 7"),
+        ],
+    )
+    def test_refuses_doomed_guesses(
+        self,
+        attempt_log: attempts.AttemptLog,
+        part: int,
+        guess: str,
+        refusal_start: str,
+    ) -> None:
+        """Repeated and out-of-bounds guesses come back with the reason."""
+        refusal = attempt_log.refusal(part, guess)
+        assert refusal is not None
+        assert refusal.startswith(refusal_start)
+
+    @pytest.mark.parametrize(("part", "guess"), [(1, "70"), (2, "8")])
+    def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
+        """A new guess inside the bounds may be sent."""
+        assert attempt_log.refusal(part, guess) is None
+
+    def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
+        """Re-runs compare with the accepted answer, and say so when there is none."""
+        assert attempt_log.offline_verdict(2, ACCEPTED) == "right"
+        assert attempt_log.offline_verdict(2, "8").startswith("wrong")
+        assert attempt_log.offline_verdict(1, "70").startswith("rejected: no accepted answer")
+
+
+class TestUsage:
+    """Per-model token usage: parsing, merging, totals."""
+
+    def test_from_cli_output(self) -> None:
+        """CLI keys map to fields; a malformed entry counts as nothing."""
+        opus_entry = {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "cacheCreationInputTokens": 3,
+            "cacheReadInputTokens": 2,
+            "costUSD": 0.5,
+        }
+        cli_output: dict[str, object] = {"modelUsage": {OPUS: opus_entry, SONNET: "garbled"}}
+        assert usage.from_cli_output(cli_output) == {OPUS: opus_run, SONNET: usage.ModelUsage()}
+
+    def test_from_cli_output_without_usage(self) -> None:
+        """No modelUsage, no models."""
+        assert not usage.from_cli_output({"result": "done"})
+
+    def test_merge_sums_per_model(self) -> None:
+        """Shared models add up, the others are kept, the inputs are untouched."""
+        first = {OPUS: opus_run}
+        merged = usage.merge(first, {OPUS: opus_run, SONNET: sonnet_run})
+        assert merged == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
+        assert first == {OPUS: opus_run}
+
+    def test_combine_and_total(self) -> None:
+        """Any number of runs combine per model; total sums every model."""
+        combined = usage.combine([{OPUS: opus_run}, {SONNET: sonnet_run}, {OPUS: opus_run}])
+        assert combined == {OPUS: opus_run.plus(opus_run), SONNET: sonnet_run}
+        assert usage.total(combined) == opus_run.plus(opus_run).plus(sonnet_run)
+        assert not usage.combine([])
+        assert usage.total({}) == usage.ModelUsage()
+
+    def test_empty_cost_is_a_float(self) -> None:
+        """An empty usage (and a sum of two) is a valid float under PEP 484, where int is accepted."""
+        assert usage.ModelUsage().plus(usage.ModelUsage()).cost_usd == 0
+
+    @given(st.lists(usages))
+    def test_combining_keeps_every_token(self, runs: list[usage.Usage]) -> None:
+        """No token is lost or double-counted by combining."""
+        expected = sum(usage.total(run).total_tokens for run in runs)
+        assert usage.total(usage.combine(runs)).total_tokens == expected

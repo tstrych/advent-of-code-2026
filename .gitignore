@@ -25,3 +25,6 @@ htmlcov/
 mutants/
 .tach/
 .DS_Store
+
+# wily metric history
+.wily/

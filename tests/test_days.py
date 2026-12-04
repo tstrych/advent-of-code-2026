@@ -1,0 +1,57 @@
+"""Every expected answer in days/dayNN/output/answers.json, checked by running the day's solution in-process."""
+
+from __future__ import annotations
+
+import importlib
+from collections.abc import Callable, Iterator
+from typing import NamedTuple
+
+import pytest
+
+from tools.common import DAYS, ROOT, Answer, day_dir, input_dir, load_answers, solution_module
+
+PART_PREFIX = "p"
+
+
+class AnswerCase(NamedTuple):
+    """One expected answer: which day, input file and part, and the value AoC wants."""
+
+    day: int
+    filename: str
+    part: int
+    expected: Answer
+
+    @property
+    def label(self) -> str:
+        """Readable test id, e.g. day02-example3.txt-p1."""
+        part_label = f"{PART_PREFIX}{self.part}"
+        return "-".join((day_dir(self.day).name, self.filename, part_label))
+
+
+def day_numbers() -> list[int]:
+    """Days that have a folder, in order."""
+    return sorted(int(folder.name.removeprefix("day")) for folder in DAYS.glob("day[0-9][0-9]"))
+
+
+def day_cases(day: int) -> Iterator[AnswerCase]:
+    """The expected answers recorded for one day."""
+    for filename, parts in load_answers(day).items():
+        for part_key, expected in parts.items():
+            yield AnswerCase(day, filename, int(part_key.removeprefix(PART_PREFIX)), expected)
+
+
+ANSWER_CASES = tuple(case for day in day_numbers() for case in day_cases(day))
+
+
+@pytest.mark.parametrize("case", [pytest.param(case, id=case.label) for case in ANSWER_CASES])
+def test_answer(case: AnswerCase) -> None:
+    """The solution's answer for this file and part equals the recorded one."""
+    if case.expected is None:
+        pytest.skip("no expected answer recorded for this part")
+    puzzle_file = input_dir(case.day) / case.filename
+    if not puzzle_file.exists():
+        pytest.skip(f"{puzzle_file.relative_to(ROOT)} missing: puzzle data is private and git-ignored")
+    solution = importlib.import_module(solution_module(case.day))
+    parse: Callable[[str], object] = solution.parse
+    solve: Callable[[object], object] = getattr(solution, f"part{case.part}")
+    assert str(solve(parse(puzzle_file.read_text()))) == str(case.expected)

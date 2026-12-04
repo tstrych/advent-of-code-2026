@@ -1,0 +1,39 @@
+source_roots = ["."]
+exclude = [".venv", "**/__pycache__", "tests", ".claude"]
+exact = true
+
+[[modules]]
+path = "lib"
+depends_on = []
+
+[[modules]]
+path = "days"
+depends_on = ["lib"]
+
+[[modules]]
+path = "tools.common"
+depends_on = []
+
+[[modules]]
+path = "tools.aoc"
+depends_on = ["tools.common"]
+
+[[modules]]
+path = "tools.verify"
+depends_on = ["tools.common"]
+
+[[modules]]
+path = "tools.lint"
+depends_on = ["tools.common"]
+
+[[modules]]
+path = "tools.ops"
+depends_on = ["tools.common", "tools.aoc"]
+
+[[modules]]
+path = "tools.publishing"
+depends_on = ["tools.common", "tools.aoc", "tools.ops"]
+
+[[modules]]
+path = "tools.pipeline"
+depends_on = ["tools.common", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]

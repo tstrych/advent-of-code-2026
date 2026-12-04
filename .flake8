@@ -15,7 +15,7 @@ max-arguments = 6
 max-string-usages = 5
 per-file-ignores =
     # puzzle constants are fine as literals; solutions are pure functions, no classes needed
-    days/*: WPS432, WPS226, WPS111
+    days/*: WPS111
     # CLI tools: printing, subprocess and sys.exit are their job
-    tools/*: WPS421, WPS226, WPS229, WPS213, WPS237
+    tools/*: WPS421, WPS229, WPS213, WPS237
     .claude/hooks/*: WPS421, WPS226
