@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from config.settings import settings
-from tools.common import output_dir
+from tools.day_files import output_dir
 
 
 class TestKind(StrEnum):

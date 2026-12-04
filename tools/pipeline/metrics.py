@@ -12,7 +12,7 @@ from itertools import chain
 from typing import TypeIs
 
 from config.settings import project_root
-from tools.common import solution_dir
+from tools.day_files import solution_dir
 from tools.lint.quality import collect_issues
 
 

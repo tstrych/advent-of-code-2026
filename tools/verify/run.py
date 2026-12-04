@@ -21,7 +21,7 @@ from types import ModuleType
 
 from config.settings import settings
 from lib.parsing import lines
-from tools.common import input_dir, solution_module
+from tools.day_files import input_dir, solution_module
 from tools.runtime import allow_deep_recursion
 
 type KwValue = int | float | str

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from tests.conftest import DayReservations
-from tools.common import day_dir, input_dir, save_answers, solution_dir
+from tools.day_files import day_dir, input_dir, save_answers, solution_dir
 from tools.kinds import load_summary
 from tools.ops.new_day import create_files, day_tests_dir
 from tools.process import Completed, run_in_root

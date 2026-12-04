@@ -16,7 +16,7 @@ from pathlib import Path
 
 from config.settings import project_root, settings
 from tools.aoc import api, cookie
-from tools.common import day_dir, input_dir, output_dir, solution_dir
+from tools.day_files import day_dir, input_dir, output_dir, solution_dir
 
 
 def _from_template(name: str, day: int) -> str:

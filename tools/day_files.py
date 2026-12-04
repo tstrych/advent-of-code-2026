@@ -1,4 +1,4 @@
-"""Shared plumbing for tools/: day folders, answers.json.
+"""A day's folders and files: days/dayNN/{input,solution,output}, and answers.json.
 
 answers.json maps each input file to its expected answers per part:
 {"example1.txt": {"p1": ..., "p2": ...}, "input.txt": {...}}. A JSON null means "no expected answer" and is

@@ -36,7 +36,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [vulture](https://github.com/jendrikseipp/vulture) + [pyscn](https://github.com/ludo-technologies/pyscn) dead code | Unused and unreachable code is removed instead of accumulating. |
 | [pyscn](https://github.com/ludo-technologies/pyscn) clones | Copy-pasted logic is caught while it is still cheap to merge. |
 | [typos](https://github.com/crate-ci/typos) | Misspelled names don't spread through the codebase by autocomplete. |
-| [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`common ← aoc ← ops ← publishing ← pipeline`, `common ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
+| [tach](https://github.com/tach-org/tach) (`tach.toml`) + pyscn cycles | The declared layering (`day_files ← aoc ← ops ← publishing ← pipeline`, `day_files ← lint ← pipeline`, `verify`, `lib ← days`) cannot erode one convenient import at a time. |
 | [deptry](https://github.com/osprey-oss/deptry) | No code can import a package that isn't declared and locked. |
 | ruff `TID251` banned APIs | `sys` lives only in `tools/runtime.py` and `re` only in `lib/parsing.py` and the guard, so process plumbing and regexes can't spread. |
 | ruff `TID251` + [whenever](https://github.com/ariebovenberg/whenever) | stdlib `datetime` and wall-clock `time.time`/`strftime`/`localtime`/`gmtime` are banned everywhere (no adapter needed); moments are `Instant`s, AoC time is a fixed UTC offset in `tools/clock.py`, and stored timestamps without an offset fail loudly, so a naive or wrong-zone time can't be written or read. |

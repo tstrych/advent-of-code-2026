@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.conftest import DayReservations
-from tools.common import day_dir
+from tools.day_files import day_dir
 from tools.pipeline.review.gate import day_changes
 
 pytestmark = pytest.mark.component

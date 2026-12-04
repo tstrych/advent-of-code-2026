@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from config.settings import project_root, settings
-from tools.common import day_dir
+from tools.day_files import day_dir
 
 
 class DayReservations:

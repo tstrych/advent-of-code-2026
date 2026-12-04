@@ -15,16 +15,16 @@ path = "days"
 depends_on = ["lib"]
 
 [[modules]]
-path = "tools.common"
+path = "tools.day_files"
 depends_on = ["config"]
 
 [[modules]]
 path = "tools.aoc"
-depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.common", "tools.process"]
+depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.process"]
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.common", "tools.runner", "tools.process"]
+depends_on = ["config", "lib", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.process"]
 
 [[modules]]
 path = "tools.lint"
@@ -32,15 +32,15 @@ depends_on = ["config", "tools.runtime", "tools.process"]
 
 [[modules]]
 path = "tools.ops"
-depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc", "tools.process"]
+depends_on = ["config", "tools.runtime", "tools.day_files", "tools.aoc", "tools.process"]
 
 [[modules]]
 path = "tools.publishing"
-depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.common", "tools.aoc", "tools.ops", "tools.process"]
+depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.aoc", "tools.ops", "tools.process"]
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["config", "tools.clock", "tools.kinds", "tools.runtime", "tools.common", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process"]
+depends_on = ["config", "tools.clock", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process"]
 
 [[modules]]
 path = "tools.clock"
@@ -60,4 +60,4 @@ depends_on = ["config", "tools.runtime", "tools.process"]
 
 [[modules]]
 path = "tools.kinds"
-depends_on = ["config", "tools.common"]
+depends_on = ["config", "tools.day_files"]

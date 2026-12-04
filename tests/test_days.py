@@ -9,7 +9,7 @@ from typing import NamedTuple
 import pytest
 
 from config.settings import project_root, settings
-from tools.common import Answer, day_dir, input_dir, load_answers, solution_module
+from tools.day_files import Answer, day_dir, input_dir, load_answers, solution_module
 
 PART_PREFIX = "p"
 

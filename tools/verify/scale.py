@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from config.settings import settings
 from lib.parsing import lines
-from tools.common import input_dir
+from tools.day_files import input_dir
 from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating

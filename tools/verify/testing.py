@@ -22,7 +22,7 @@ from enum import IntEnum
 from pathlib import Path
 
 from config.settings import project_root, settings
-from tools.common import day_dir, solution_dir
+from tools.day_files import day_dir, solution_dir
 from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
 from tools.process import run_attached, run_in_root
 from tools.runtime import exit_with, python_executable

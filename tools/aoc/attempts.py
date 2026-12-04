@@ -13,7 +13,7 @@ from enum import StrEnum
 from whenever import Instant
 
 from tools.clock import iso_seconds, parse_attempt_time
-from tools.common import output_dir
+from tools.day_files import output_dir
 
 type AttemptRow = dict[str, str | int]
 

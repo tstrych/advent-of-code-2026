@@ -29,7 +29,7 @@ from whenever import Instant, hours
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.clock import aoc_time
-from tools.common import load_answers, output_dir
+from tools.day_files import load_answers, output_dir
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger, usage
 from tools.pipeline.report import DayReport

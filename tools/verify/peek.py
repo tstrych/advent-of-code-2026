@@ -10,7 +10,7 @@ from collections import Counter
 
 from config.settings import settings
 from lib.parsing import blocks, ints, lines
-from tools.common import input_dir
+from tools.day_files import input_dir
 
 
 def describe_lines(text_lines: list[str]) -> str:

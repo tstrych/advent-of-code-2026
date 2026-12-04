@@ -8,7 +8,7 @@ import pytest
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
-from tools.common import Answers
+from tools.day_files import Answers
 from tools.pipeline import auto, journal
 from tools.pipeline.ledger import NotMeasured, RunMode, Solved, SolvedEarlier
 from tools.pipeline.suite.roles import Spend

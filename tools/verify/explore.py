@@ -12,7 +12,7 @@ import importlib
 import pprint
 
 from config.settings import settings
-from tools.common import input_dir, solution_dir, solution_module
+from tools.day_files import input_dir, solution_dir, solution_module
 
 
 def capped(text: str) -> str:

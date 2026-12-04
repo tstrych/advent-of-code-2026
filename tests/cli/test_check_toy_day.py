@@ -6,7 +6,7 @@ import pytest
 
 from config.settings import settings
 from tests.conftest import DayReservations
-from tools.common import input_dir, save_answers, solution_dir
+from tools.day_files import input_dir, save_answers, solution_dir
 from tools.ops.new_day import create_files
 from tools.process import Completed, run_in_root_within
 from tools.runtime import python_executable

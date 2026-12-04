@@ -23,7 +23,7 @@ from tools.aoc import reply
 from tools.aoc.article import Article2Md
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
 from tools.aoc.cookie import session
-from tools.common import input_dir, load_answers, output_dir, save_answers
+from tools.day_files import input_dir, load_answers, output_dir, save_answers
 
 
 def _url(path: str) -> str:

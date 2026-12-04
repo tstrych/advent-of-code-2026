@@ -20,7 +20,7 @@ from whenever import Instant
 
 from config.settings import project_root, settings
 from tools.clock import file_stamp
-from tools.common import day_dir, output_dir
+from tools.day_files import day_dir, output_dir
 from tools.process import Completed, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request

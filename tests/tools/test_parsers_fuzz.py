@@ -11,7 +11,7 @@ from config.settings import project_root
 from tools.aoc import reply
 from tools.aoc.article import Article2Md
 from tools.aoc.attempts import Verdict
-from tools.common import day_dir
+from tools.day_files import day_dir
 from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit
 
 pytestmark = pytest.mark.fuzz
