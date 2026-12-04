@@ -14,6 +14,7 @@ Path stages (every run):
   none                             no None as a value: optional annotations and None defaults
   exit                             the process stops only through tools.runtime (fail / exit_with)
   falsy                            no 0 / "" standing in for "not given" or "nothing" (FALSY001)
+  name                             no module or package called utils, helpers, common, core, ... (NAME001)
   vulture + pyscn deadcode         unused and unreachable code
   pyscn clones                     duplicated code
   typos                            misspelled names
@@ -21,6 +22,7 @@ Path stages (every run):
 Repo stages (whole-repository runs only):
   tach + pyscn deps                declared architecture layers, import cycles
   package size                     packages over 8 modules (split into subpackages)
+  same name                        one public function / class name defined in two modules (NAME002)
   deptry                           imports of undeclared packages
 Prints `quality: clean` or one line per issue (capped, so it stays short enough to act on).
 """
@@ -33,7 +35,7 @@ from collections.abc import Callable, Mapping
 from config.settings import project_root, settings
 from tools.lint import size, stages
 from tools.lint.comments import comment_issues
-from tools.lint.rules import constants, exits, falsy, optionals
+from tools.lint.rules import constants, exits, falsy, names, optionals
 from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
@@ -51,6 +53,7 @@ def path_stages() -> Mapping[str, PathStage]:
         "none": optionals.none_issues,
         "exit": exits.exit_issues,
         "falsy": falsy.falsy_issues,
+        "name": names.module_name_issues,
         "dead": stages.dead_code_issues,
         "dup ": stages.clone_issues,
         "typo": stages.spelling_issues,
@@ -63,6 +66,7 @@ def repo_stages() -> Mapping[str, RepoStage]:
     return {
         "arch": stages.architecture_issues,
         "pkg ": size.package_size_issues,
+        "same": names.duplicate_name_issues,
         "deps": stages.dependency_issues,
     }
 

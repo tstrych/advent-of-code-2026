@@ -33,6 +33,20 @@ class LintSettings(Section):
         ".claude/hooks/aoc_hook.py::after_edit",
         ".claude/hooks/aoc_hook.py::before_stop",
     )
+    forbidden_module_names: tuple[str, ...] = ("utils", "helpers", "misc", "common", "stuff", "base", "core", "shared")
+    module_name_allowed: tuple[str, ...] = ()
+    shared_names: tuple[str, ...] = (
+        "main",
+        "parse",
+        "part1",
+        "part2",
+        "explore",
+        "gen",
+        "brute[0-9]",
+        "test_*",
+        "pytest_*",
+    )
+    name_namespaces: tuple[str, ...] = ("days/*",)
     check_command: str = "check"
     mypy_no_files: str = "There are no .py[i] files"
     python_location: str = ".py:"

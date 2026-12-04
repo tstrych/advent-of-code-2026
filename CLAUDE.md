@@ -31,7 +31,10 @@
   nesting ≤ 2 levels (early returns); modules ≤ 200 lines; packages ≤ 8 modules. `parse` only parses; parts
   only solve; I/O lives in `tools/`. When a limit is hit, split by responsibility, don't compress lines.
 - **Never shadow builtins or stdlib names** (`list`, `id`, `input`, `sum`, a module named `json`).
-- **Specific names**: `row, col`, `seen`, `frontier`, `cost_so_far`. Not `data`, `result`, `tmp`, `val`, `info`.
+- **Specific names**: `row, col`, `seen`, `frontier`, `cost_so_far`. Not `data`, `result`, `tmp`, `val`, `info`,
+  `item`, `obj`, `helper`, `manager`, `handle`, `process` (wemake WPS110); no module or package called `utils`,
+  `helpers`, `misc`, `common`, `stuff`, `base`, `core`, `shared` (NAME001); one public function or class name means
+  one thing across the repo, each day being its own namespace (NAME002; `main`, `parse`, `partN`, `test_*` exempt).
   If no good name comes, the design is wrong, not the name.
 - **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
   `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
