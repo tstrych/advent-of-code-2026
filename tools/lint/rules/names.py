@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from config.settings import settings
+from tools.lint.rules.scoped import Line
 from tools.lint.sources import python_files, relative
 
-type Line = int
 type Patterns = Iterable[str]
 type Sources = dict[str, str]
 type Place = tuple[str, Line]
