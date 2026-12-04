@@ -101,8 +101,8 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
    solution, never by weakening the test.
 5. **Publish only when green.** If it stays red, nothing is pushed and the e-mail says which kinds fail.
 6. **Report:** the e-mail and `output/emails/` archive show passed / failed / skipped per kind, coverage,
-   mutation score and benchmark times, and the cost split four ways: plan · implement · test plan ·
-   test implement (tokens and dollars per model).
+   mutation score and benchmark times, and the cost split six ways: plan · implement · test plan ·
+   test implement · review · fix (tokens and dollars per model).
 
 **Supply chain and publishing**
 | Tool | Impact over time |
@@ -112,8 +112,9 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails and puzzle inputs can never be committed. |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
-| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green. |
-| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` for problems no linter sees; read-only, never on fork PRs. |
+| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
+| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN` or `REVIEW: CHANGES`; never on fork PRs. |
+| `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments and pushes a `review-fix:` commit (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. |
 
 **Agent workflow**
 | Mechanism | Impact over time |
@@ -133,13 +134,29 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 ## Unattended use (`aoc-auto`)
 Every night at 05:30 CET (= 23:30 AoC time, after people had 23.5 hours), per part, up to 4 rounds of:
 Opus plans → Sonnet implements → `aoc-check` verifies (< 60s) → the script submits. Then the test phase: Opus
-writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds). Only a green day is published: as a
-`day/NN-<timestamp>` branch and pull request, which CI merges once the gate is green. Each run starts by
+writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds), then the review loop below. Only a
+green, cleanly reviewed day is published: as a `day/NN-<timestamp>` branch and pull request, which CI merges once
+the gate is green and the AI review says `REVIEW: CLEAN`. Each run starts by
 fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
 the plan in the next round (max 3 wrong submissions per part).
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
 per-round history** (what failed in each round, each submitted answer and its verdict, cost per model).
+
+### Review loop
+After a green test phase (submit and `--rerun`, not `--no-submit`) the day is reviewed before it is published:
+1. **Verify**: the runner runs `prek run --all-files` (lock check, guard, gitleaks, `aoc-lint`, `aoc-test`).
+2. **Review**: a fresh, read-only Sonnet session (`AOC_PIPELINE__REVIEW_MODEL`) reviews the day's diff against
+   HEAD plus its new files with `config/prompts/review.md` (CLAUDE.md as the standard, a naming checklist) and
+   answers `{"findings": [{"path", "line", "problem", "fix"}]}`; unreadable JSON gets one retry, then counts as a
+   finding.
+3. **Fix**: a separate Sonnet fixer session gets the gate output and the findings (`config/prompts/review_fix.md`),
+   fixes each one or rejects it with a reason (the next review sees the reason); then back to 1.
+
+It stops when the gate is green and the review is clean, or after `AOC_PIPELINE__REVIEW_ROUNDS` (2) fix rounds;
+then the day is not published and the e-mail's Review section lists the open findings. CI repeats the idea on
+the day PR: `AI review` posts the verdict, its `fix` job pushes up to two `review-fix:` commits, and the PR is
+merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
 
 ### One-time setup
 1. **AoC session cookie** (Chrome): adventofcode.com, logged in → ⌥⌘I → Application → Storage → Cookies →
