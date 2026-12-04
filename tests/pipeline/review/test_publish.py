@@ -13,6 +13,7 @@ from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
 from tools.pipeline.review import phase
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
+from tools.pipeline.suite.reason import Unexplained
 
 pytestmark = pytest.mark.acceptance
 
@@ -22,7 +23,7 @@ DAY = 3
 def reviewed_report(claude: ScriptedReview) -> DayReport:
     """A submit-mode report for a solved, green day reviewed by `claude`."""
     outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
-    suite = SuiteOutcome(SuiteStatus.GREEN, "", green_summary())
+    suite = SuiteOutcome(SuiteStatus.GREEN, Unexplained(), green_summary())
     agents = phase.ReviewAgents(ask=claude, run_gate=always_green(), read_changes=fixed_day_changes)
     review = phase.review_for(DAY, settings().pipeline, suite, RunMode.SUBMIT, agents)
     pipeline = settings().pipeline

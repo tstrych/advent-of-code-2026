@@ -32,6 +32,7 @@ from tools.pipeline.review.findings import (
 from tools.pipeline.review.gate import GateRun, day_changes, run_gate
 from tools.pipeline.review.outcome import ReviewOutcome, ReviewRound, ReviewStatus, skipped_review
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
+from tools.pipeline.suite.reason import Because, PhaseReason, Unexplained
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunGate = Callable[[], GateRun]
@@ -90,10 +91,10 @@ class ReviewPhase:
         while not current.clean and current.round_number <= self._pipeline.review_rounds:
             fixer = self._fix(current)
             if fixer.gave_up:
-                return self._finish(f"the fixer gave up: {fixer.reply[: self._pipeline.excerpt_chars]}")
+                return self._finish(Because(f"the fixer gave up: {fixer.reply[: self._pipeline.excerpt_chars]}"))
             current = self._check(current.round_number + 1)
         self._rounds.append(current)
-        return self._finish("")
+        return self._finish(Unexplained())
 
     def _check(self, round_number: int) -> ReviewRound:
         gate = self._agents.run_gate()
@@ -134,9 +135,9 @@ class ReviewPhase:
         self._ledger.add_run(reply, start)
         return reply
 
-    def _finish(self, reason: str) -> ReviewOutcome:
+    def _finish(self, reason: PhaseReason) -> ReviewOutcome:
         status = ReviewStatus.CLEAN if self._rounds[-1].clean else ReviewStatus.OPEN
-        log(f"day{self.day:02d} review {status} {reason}".rstrip())
+        log(" ".join((f"day{self.day:02d} review {status}", *reason.texts)))
         return ReviewOutcome(status, reason, tuple(self._rounds), self._ledger.spend())
 
 

@@ -10,7 +10,15 @@ from whenever import Instant
 
 from tools.pipeline.headless import ClaudeRun, NewSession, Resume
 from tools.pipeline.review.outcome import review_subject_tags, skipped_review
-from tools.pipeline.suite.outcome import skipped_suite, suite_subject_tags
+from tools.pipeline.suite.outcome import (
+    SuiteOutcome,
+    SuiteStatus,
+    empty_summary,
+    skipped_suite,
+    suite_section_lines,
+    suite_subject_tags,
+)
+from tools.pipeline.suite.reason import Because, Unexplained
 from tools.publishing import agent_log
 from tools.verify.check import DayCheck, Entry
 
@@ -22,6 +30,16 @@ def test_skipped_phases_add_no_subject_tags() -> None:
     """A skipped suite and a skipped review contribute no tags at all."""
     assert suite_subject_tags(skipped_suite("dry run")) == ()
     assert review_subject_tags(skipped_review("dry run")) == ()
+
+
+@pytest.mark.unit
+def test_unexplained_phase_has_no_reason_line() -> None:
+    """A red suite without a reason shows no "Reason:" line; one with a reason shows it, a skip names it."""
+    red = SuiteOutcome(SuiteStatus.RED, Unexplained(), empty_summary("failing"))
+    gave_up = SuiteOutcome(SuiteStatus.RED, Because("the test writer gave up"), empty_summary("failing"))
+    assert not any("Reason:" in line for line in suite_section_lines(red))
+    assert "  Reason: the test writer gave up" in suite_section_lines(gave_up)
+    assert suite_section_lines(skipped_suite("dry run")) == ["Tests: not run (dry run)\n"]
 
 
 @pytest.mark.unit
