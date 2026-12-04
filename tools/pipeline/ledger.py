@@ -90,6 +90,30 @@ type Step = Solved | Stuck | NextRound
 
 
 @dataclass(frozen=True)
+class Verified:
+    """The implementation passes its check and answered the real input."""
+
+    answer: str
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Why an implementation round failed; the planner revises next."""
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class PackageNeeded:
+    """The implementer asked for a package, or the solution imports one that is not installed."""
+
+    request: str
+
+
+type RoundOutcome = Verified | Problem | PackageNeeded
+
+
+@dataclass(frozen=True)
 class RunStart:
     """Who a headless run works as, for which part (0: the test phase) and round, and when it started."""
 

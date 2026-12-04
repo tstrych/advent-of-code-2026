@@ -129,10 +129,19 @@ def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
     return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
 
 
+def requested_days(given: dict[str, int], pipeline: PipelineSettings, mode: ledger.RunMode) -> list[int]:
+    """The day named on the command line, else the scheduled days (catching up only when submitting)."""
+    match given:
+        case {"day": int() as day}:
+            return [day]
+        case _:
+            return scheduled_days(pipeline, Instant.now(), catch_up=mode is ledger.RunMode.SUBMIT)
+
+
 def main() -> None:
     """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
-    parser.add_argument("day", nargs="?", type=int, default=0, help="one day only; default: catch up")
+    parser.add_argument("day", nargs="?", type=int, default=argparse.SUPPRESS, help="one day only; default: catch up")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--no-submit", action="store_true")
     modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
@@ -140,8 +149,7 @@ def main() -> None:
     mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
     pipeline = settings().pipeline
     journal.log(pull_request.sync_base())
-    catch_up = mode is ledger.RunMode.SUBMIT
-    days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
+    days = requested_days(vars(args), pipeline, mode)
     reports = [run_day(day, pipeline, mode) for day in days]
     if any(report.stuck_parts for report in reports):
         exit_with(1)
