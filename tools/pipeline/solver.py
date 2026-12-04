@@ -22,7 +22,7 @@ from tools.pipeline.journal import log
 from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Step
 from tools.pipeline.report import PartResult
 from tools.pipeline.suite.roles import Role
-from tools.runner import run_part
+from tools.runner import Answered, run_part
 from tools.runtime import python_executable
 
 
@@ -123,7 +123,7 @@ class PartSolver:
         return NextRound()
 
     def _verify(self) -> tuple[subprocess.CompletedProcess[str], str]:
-        """`tools.check` for the day plus the part on the real input (its runtime goes to the ledger)."""
+        """`tools.check` for the day plus the real-input answer ("" when none); its runtime goes to the ledger."""
         check = subprocess.run(
             [python_executable(), "-m", "tools.verify.check", str(self.day)],
             cwd=project_root(),
@@ -131,9 +131,12 @@ class PartSolver:
             text=True,
             check=False,
         )
-        real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
-        self._ledger.runtime = real_run.get("seconds", self._ledger.runtime)
-        return check, real_run.get("ans", "")
+        match run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s):
+            case Answered(ans=answer, seconds=seconds):
+                self._ledger.runtime = seconds
+                return check, answer
+            case _:
+                return check, ""
 
     def _implement(self, round_no: int) -> Step:
         """Implementer step (fresh session) + check + real input; NextRound means the planner revises next."""

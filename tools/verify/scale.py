@@ -18,7 +18,7 @@ from typing import ClassVar
 
 from config.settings import settings
 from tools.common import input_dir
-from tools.runner import RunResult, run_part
+from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
 from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating
 
 
@@ -57,13 +57,15 @@ class Probe:
 
     def seconds(self, size: int) -> float:
         """Runtime at this size, infinite on timeout; exits on a crash."""
-        outcome = self._run(size)
-        if outcome.get("timeout"):
-            return math.inf
-        error = outcome.get("err", "")
-        if error:
-            raise ScaleCrashError(f"scale ERR at {self.label}={size}: {error}")
-        return outcome.get("seconds", 0)
+        match self._run(size):
+            case TimedOut():
+                return math.inf
+            case Crashed(err=error):
+                raise ScaleCrashError(f"scale ERR at {self.label}={size}: {error}")
+            case Answered(seconds=elapsed):
+                return elapsed
+            case Todo():
+                return 0
 
     def _run(self, size: int) -> RunResult:
         if not self.knob:

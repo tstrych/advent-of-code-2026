@@ -18,7 +18,7 @@ from typing import ClassVar
 
 from config.settings import project_root, settings
 from tools.common import Answer, PartAnswers, input_dir, load_answers, solution_dir
-from tools.runner import RunResult, run_part
+from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
 from tools.verify.run import DiffVerdict
 
 
@@ -71,29 +71,11 @@ class DayReport:
         return " | ".join([f"day{day:02d} {status}", *self.entries])
 
 
-def _crash_entry(tag: str, outcome: RunResult, limit: float) -> str:
-    """Entry for a run that produced no answer at all (killed or raised); "" otherwise."""
-    if outcome.get("timeout"):
-        return f"{tag} SLOW >{limit:g}s"
-    error = outcome.get("err", "")
-    return f"{tag} ERR {error}" if error else ""
-
-
-def _unverified_entry(tag: str, outcome: RunResult, *, verbose: bool) -> str:
-    """Entry for a part without a recorded answer: `tag=X?`, or TODO when verbose."""
-    if outcome.get("todo"):
-        return f"{tag} TODO" if verbose else ""
-    return f"{tag}={outcome.get('ans')}? {outcome.get('seconds', 0):.2f}s"
-
-
-def _verified_entry(tag: str, outcome: RunResult, want: Answer, *, show_pass: bool) -> tuple[str, bool]:
+def _verified_entry(tag: str, outcome: Answered, want: Answer, *, show_pass: bool) -> tuple[str, bool]:
     """Compare an answer with the expectation: (entry, failed)."""
-    if outcome.get("todo"):
-        return f"{tag} TODO", False
-    answer = outcome.get("ans")
-    if str(want) != answer:
-        return f"{tag} FAIL got {answer} want {want}", True
-    return (f"{tag} ok {outcome.get('seconds', 0):.2f}s" if show_pass else ""), False
+    if str(want) != outcome.ans:
+        return f"{tag} FAIL got {outcome.ans} want {want}", True
+    return (f"{tag} ok {outcome.seconds:.2f}s" if show_pass else ""), False
 
 
 def _part_entry(
@@ -103,15 +85,21 @@ def _part_entry(
     expected: PartAnswers,
     options: CheckOptions,
 ) -> tuple[str, bool]:
-    """(entry, failed) for one part's outcome on one file."""
+    """(entry, failed) for one part's outcome on one file; a part without a recorded answer shows `tag=X?`."""
     tag = f"{file_run.label}.{key}"
-    crash = _crash_entry(tag, outcome, file_run.limit)
-    if crash:
-        return crash, True
-    if key not in expected:
-        return _unverified_entry(tag, outcome, verbose=options.verbose), False
-    show_pass = options.verbose or file_run.is_input
-    return _verified_entry(tag, outcome, expected[key], show_pass=show_pass)
+    match outcome:
+        case TimedOut():
+            return f"{tag} SLOW >{file_run.limit:g}s", True
+        case Crashed(err=error):
+            return f"{tag} ERR {error}", True
+        case Todo():
+            shown = key in expected or options.verbose
+            return (f"{tag} TODO" if shown else ""), False
+        case Answered() if key not in expected:
+            return f"{tag}={outcome.ans}? {outcome.seconds:.2f}s", False
+        case Answered():
+            show_pass = options.verbose or file_run.is_input
+            return _verified_entry(tag, outcome, expected[key], show_pass=show_pass)
 
 
 def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOptions, report: DayReport) -> None:
@@ -125,18 +113,25 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
             report.add(entry, failed=failed)
 
 
+def _diff_entry(part: int, outcome: RunResult) -> tuple[str, bool]:
+    """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
+    match outcome:
+        case Answered(ans=DiffVerdict.MISMATCH, note=note):
+            return f"diff.p{part} {note}", True
+        case Answered(ans=DiffVerdict.OK):
+            return f"diff.p{part} ok", False
+        case Crashed(err=error):
+            return f"diff.p{part} ERR {error}", True
+        case _:
+            return "", False
+
+
 def _check_diff(day: int, report: DayReport) -> None:
     """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
     for part in CheckOptions.parts:
         outcome = run_part(day, part, "-", settings().limits.diff_timeout_s, mode="diff")
-        verdict = outcome.get("ans")
-        error = outcome.get("err", "")
-        if verdict == DiffVerdict.MISMATCH:
-            report.add(f"diff.p{part} {outcome.get('note')}", failed=True)
-        elif verdict == DiffVerdict.OK:
-            report.add(f"diff.p{part} ok")
-        elif error:
-            report.add(f"diff.p{part} ERR {error}", failed=True)
+        entry, failed = _diff_entry(part, outcome)
+        report.add(entry, failed=failed)
 
 
 def check_day(day: int, options: CheckOptions) -> bool:
