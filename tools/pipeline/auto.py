@@ -65,8 +65,11 @@ def scheduled_days(cfg: notify.AutoConfig, *, catch_up: bool) -> list[int]:
 
 
 def solve_day(day: int, cfg: notify.AutoConfig, *, submit: bool) -> dict[int, PartResult]:
-    """Solve part 1 then part 2 (skipping parts already accepted); stop at the first unsolved part."""
-    solved = load_answers(day).get("input.txt", {})
+    """Solve part 1 then part 2; stop at the first unsolved part.
+
+    Parts AoC already accepted are skipped, except on a re-run, whose whole point is to solve them again.
+    """
+    solved = {} if cfg.get("rerun") else load_answers(day).get("input.txt", {})
     outcomes: dict[int, PartResult] = {}
     for part in (1, 2) if submit else (1,):
         earlier = solved.get(f"p{part}")
