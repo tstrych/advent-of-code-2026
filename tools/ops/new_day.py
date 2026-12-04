@@ -42,8 +42,8 @@ def create_files(day: int) -> list[str]:
     for folder in (input_dir(day), solution_dir(day), output_dir(day), day_tests_dir(day)):
         folder.mkdir(parents=True, exist_ok=True)
     planned = {
-        day_dir(day) / "__init__.py": "",
-        solution_dir(day) / "__init__.py": "",
+        day_dir(day) / "__init__.py": f'"""Day {day:02d}: input, solution, output and tests."""\n',
+        solution_dir(day) / "__init__.py": f'"""Day {day:02d} solution: parse, part1, part2."""\n',
         solution_dir(day) / "solve.py": _from_template("solve.py", day),
         day_tests_dir(day) / "__init__.py": f'"""Day {day:02d} tests: one module per test kind."""\n',
         output_dir(day) / "PLAN.md": _from_template("PLAN.md", day),
