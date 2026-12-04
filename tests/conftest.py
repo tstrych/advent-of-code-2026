@@ -15,7 +15,7 @@ from hypothesis import HealthCheck
 from hypothesis import settings as hypothesis_settings
 
 from config.settings import settings
-from tests.isolation import IsolatedProject
+from tests.isolation import IsolatedProject, forget_git_location
 from tools.verify.testing import scratch_root
 
 hypothesis_settings.register_profile(
@@ -45,7 +45,12 @@ def project_scratch() -> Iterator[Path]:
 
 @pytest.fixture
 def isolated_project(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[IsolatedProject]:
-    """A private copy of the project (tests/isolation.py) whose days/ this process and its commands use."""
+    """A private copy of the project (tests/isolation.py) whose days/ this process and its commands use.
+
+    Inside a git hook, git exports GIT_DIR and friends pointing at the real repository; they are dropped so every
+    git command of the copy finds the copy's own repository from its folder.
+    """
+    forget_git_location(monkeypatch)
     project = IsolatedProject.copied_to(project_scratch)
     monkeypatch.setenv("PYTHONPATH", str(project.root))
     monkeypatch.setenv("AOC_PATHS__DAYS", str(project.root / settings().paths.days))

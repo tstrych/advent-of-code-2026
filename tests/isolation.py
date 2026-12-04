@@ -15,6 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 from config.settings import project_root, settings
 from tools.process import Completed, Expired, run_in_root, run_in_root_within
 from tools.runtime import python_executable
@@ -35,7 +37,22 @@ COPIED_FILES = (
     "_typos.toml",
 )
 PROBE = "tests.isolation_probe"
+GIT_LOCATION_VARIABLES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+)
 PROBE_OUTPUT = "probe-output.txt"
+
+
+def forget_git_location(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drop what a git hook exports (GIT_DIR and friends), so git finds each repository from its own folder."""
+    for git_variable in GIT_LOCATION_VARIABLES:
+        monkeypatch.delenv(git_variable, raising=False)
 
 
 @dataclass(frozen=True)
