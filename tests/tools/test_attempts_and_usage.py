@@ -21,8 +21,6 @@ from tools.pipeline import usage
 LOG_DAY = 3
 OPUS = "claude-opus"
 SONNET = "claude-sonnet"
-TOO_HIGH = "too high"
-TOO_LOW = "too low"
 UPPER = "100"
 LOWER = "40"
 ACCEPTED = "7"
@@ -51,7 +49,7 @@ def output_files_in(folder: Path) -> OutputFiles:
 
 def stored_row(at: str) -> attempts.AttemptRow:
     """An attempts.json row for part 1 as a file on disk holds it, answered `at`."""
-    return {"part": 1, "answer": UPPER, "result": TOO_HIGH, "at": at}
+    return {"part": 1, "answer": UPPER, "result": attempts.Verdict.TOO_HIGH, "at": at}
 
 
 @pytest.fixture(name="attempt_log")
@@ -72,14 +70,14 @@ class TestAttempt:
     @pytest.mark.parametrize(
         ("verdict", "previous", "guess", "impossible"),
         [
-            (TOO_HIGH, UPPER, UPPER, True),
-            (TOO_HIGH, UPPER, "101", True),
-            (TOO_HIGH, UPPER, "99", False),
-            (TOO_LOW, UPPER, UPPER, True),
-            (TOO_LOW, UPPER, "101", False),
-            (TOO_HIGH, "-5", "-3", True),
-            ("wrong", UPPER, "5", False),
-            (TOO_HIGH, UPPER, "abc", False),
+            (attempts.Verdict.TOO_HIGH, UPPER, UPPER, True),
+            (attempts.Verdict.TOO_HIGH, UPPER, "101", True),
+            (attempts.Verdict.TOO_HIGH, UPPER, "99", False),
+            (attempts.Verdict.TOO_LOW, UPPER, UPPER, True),
+            (attempts.Verdict.TOO_LOW, UPPER, "101", False),
+            (attempts.Verdict.TOO_HIGH, "-5", "-3", True),
+            (attempts.Verdict.WRONG, UPPER, "5", False),
+            (attempts.Verdict.TOO_HIGH, UPPER, "abc", False),
         ],
     )
     def test_rules_out(self, verdict: str, previous: str, guess: str, *, impossible: bool) -> None:

@@ -11,12 +11,12 @@ def ints(text: str) -> list[int]:
 
 
 def lines(text: str) -> list[str]:
-    """Non-empty-trimmed lines of the input."""
+    """The input's lines, leading and trailing blank lines dropped; blank lines inside are kept as ""."""
     return text.strip("\n").split("\n")
 
 
 def blocks(text: str) -> list[str]:
-    """Split on blank lines."""
+    """The input split on blank lines, leading and trailing newlines dropped."""
     return text.strip("\n").split("\n\n")
 
 
