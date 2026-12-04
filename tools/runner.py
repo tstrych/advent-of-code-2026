@@ -37,7 +37,7 @@ class TimedOut:
     """The part was killed at the time limit."""
 
 
-type RunResult = Answered | Todo | Crashed | TimedOut
+type RunOutcome = Answered | Todo | Crashed | TimedOut
 
 
 class RunOptions(TypedDict, total=False):
@@ -54,7 +54,7 @@ def run_part(
     filename: str,
     timeout: float,
     **options: Unpack[RunOptions],
-) -> RunResult:
+) -> RunOutcome:
     """Run one part in a subprocess (so timeouts are hard)."""
     mode = options.get("mode", "run")
     cmd = [python_executable(), "-m", "tools.verify.run", str(day), str(part), filename, "--mode", mode]
@@ -72,10 +72,10 @@ def run_part(
         tail = finished.stderr.strip().splitlines() or ["?"]
         limits = settings().limits
         return Crashed(" / ".join(tail[-limits.error_tail_lines :])[: limits.error_max_chars])
-    return _validated_run_result(finished.stdout)
+    return _validated_run_outcome(finished.stdout)
 
 
-def _validated_run_result(stdout: str) -> RunResult:
+def _validated_run_outcome(stdout: str) -> RunOutcome:
     """The outcome in the runner's last JSON line (tools/verify/run.py's wire format); malformed means Crashed."""
     raw: object = json.loads(stdout.strip().splitlines()[-1])
     if not isinstance(raw, dict):

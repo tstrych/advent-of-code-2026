@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from config.settings import settings
 from lib.parsing import lines
 from tools.day_files import input_dir
-from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
+from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating
 
@@ -42,7 +42,7 @@ class Probe(ABC):
         """Name of the size axis as printed."""
 
     @abstractmethod
-    def outcome(self, size: int) -> RunResult:
+    def outcome(self, size: int) -> RunOutcome:
         """Run the part at this size."""
 
     def seconds(self, size: int) -> float:
@@ -69,7 +69,7 @@ class KeywordProbe(Probe):
         """The keyword."""
         return self.knob
 
-    def outcome(self, size: int) -> RunResult:
+    def outcome(self, size: int) -> RunOutcome:
         """Run the part with knob=size."""
         assignment = f"{self.knob}={size}"
         return run_part(self.day, self.part, self.filename, self.budget, kw=[assignment])
@@ -84,7 +84,7 @@ class LinesProbe(Probe):
         """`lines`."""
         return "lines"
 
-    def outcome(self, size: int) -> RunResult:
+    def outcome(self, size: int) -> RunOutcome:
         """Run the part on the first `size` lines of the input."""
         return run_part(self.day, self.part, self.filename, self.budget, lines=size)
 

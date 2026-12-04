@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
 from tests.pipeline.fakes import RUN_COST_USD, RUN_TOKENS
-from tools.pipeline.headless import ClaudeResult, Resume, Session
+from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.review.gate import GateRun
 from tools.pipeline.usage import ModelUsage
 
@@ -27,16 +27,15 @@ class ScriptedReview:
     review_calls: list[str] = field(default_factory=list)
     fix_calls: list[str] = field(default_factory=list)
 
-    def __call__(self, instruction: str, _session: Session, model: str, pipeline: PipelineSettings) -> ClaudeResult:
+    def __call__(self, instruction: str, _session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic tools.pipeline.headless.claude: the reviewer is recognised by its narrowed allowed tools."""
         reviewing = pipeline.allowed_tools == pipeline.review_tools
         calls, replies = (self.review_calls, self.reviews) if reviewing else (self.fix_calls, self.fixes)
         calls.append(instruction)
         reply = replies[min(len(calls), len(replies)) - 1]
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
-        return ClaudeResult(
-            reply=reply, cost_usd=RUN_COST_USD, session=Resume(f"s-{len(calls)}"), turns=1, tokens=tokens
-        )
+        session = Resume(f"s-{len(calls)}")
+        return ClaudeRun(reply=reply, cost_usd=RUN_COST_USD, session=session, turns=1, tokens=tokens)
 
 
 @dataclass

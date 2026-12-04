@@ -25,7 +25,7 @@ class SuiteStatus(StrEnum):
 
 
 @dataclass(frozen=True)
-class SuiteResult:
+class SuiteOutcome:
     """Outcome of one day's test phase: the last aoc-test summary plus what the phase spent."""
 
     status: SuiteStatus
@@ -46,9 +46,9 @@ def passes(summary: SuiteSummary) -> bool:
     return summary["green"] and not missing_kinds(summary) and summary["coverage"] >= floor
 
 
-def skipped(reason: str) -> SuiteResult:
+def skipped_suite(reason: str) -> SuiteOutcome:
     """The phase did not run (dry run, stuck part): nothing spent, no summary."""
-    return SuiteResult(SuiteStatus.SKIPPED, reason, empty_summary(""))
+    return SuiteOutcome(SuiteStatus.SKIPPED, reason, empty_summary(""))
 
 
 def passed_count(summary: SuiteSummary) -> int:
@@ -56,7 +56,7 @@ def passed_count(summary: SuiteSummary) -> int:
     return sum(tally["passed"] for tally in summary["kinds"].values())
 
 
-def subject_tag(suite: SuiteResult) -> str:
+def suite_subject_tag(suite: SuiteOutcome) -> str:
     """The subject's tests part: "tests 23✓", "TESTS RED", or "" when the phase was skipped."""
     status = suite.status
     if status is SuiteStatus.GREEN:
@@ -64,7 +64,7 @@ def subject_tag(suite: SuiteResult) -> str:
     return "TESTS RED" if status is SuiteStatus.RED else ""
 
 
-def red_digest(suite: SuiteResult) -> str:
+def red_digest(suite: SuiteOutcome) -> str:
     """One line for a red suite: missing kinds, coverage against the floor and the first failing ids."""
     summary = suite.summary
     missing = ", ".join(missing_kinds(summary)) or "none"
@@ -86,7 +86,7 @@ def _kind_lines(summary: SuiteSummary) -> list[str]:
     return [_kind_line(kind, tallies[kind]) for kind in sorted(tallies)]
 
 
-def _heading(suite: SuiteResult) -> str:
+def _heading(suite: SuiteOutcome) -> str:
     summary = suite.summary
     floor = settings().testing.day_coverage_floor
     fix_rounds = f"{suite.fix_rounds} of {settings().testing.fix_rounds} fix round(s)"
@@ -94,7 +94,7 @@ def _heading(suite: SuiteResult) -> str:
     return f"Tests: {verdict} after {fix_rounds} · coverage {summary['coverage']:.1f}% (floor {floor:.0f}%)"
 
 
-def section_lines(suite: SuiteResult) -> list[str]:
+def suite_section_lines(suite: SuiteOutcome) -> list[str]:
     """E-mail section: verdict, per-kind tallies, what is missing or failing, time and cost."""
     status = suite.status
     if status is SuiteStatus.SKIPPED:

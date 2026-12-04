@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import settings
-from tools.pipeline.headless import ClaudeResult
+from tools.pipeline.headless import ClaudeRun
 from tools.pipeline.ledger import PartLedger, RunStart
 from tools.pipeline.suite.roles import Role, split_lines
 from tools.pipeline.usage import ModelUsage
@@ -26,10 +26,10 @@ def dollars_for(role: Role) -> float:
     return tokens_for(role) / CENTS_PER_DOLLAR
 
 
-def reply_for(role: Role, model: str) -> ClaudeResult:
+def reply_for(role: Role, model: str) -> ClaudeRun:
     """A run whose tokens and dollars identify its role."""
     model_usage = ModelUsage(output_tokens=tokens_for(role), cost_usd=dollars_for(role))
-    return ClaudeResult(cost_usd=dollars_for(role), tokens={model: model_usage})
+    return ClaudeRun(cost_usd=dollars_for(role), tokens={model: model_usage})
 
 
 def model_for(role: Role) -> str:

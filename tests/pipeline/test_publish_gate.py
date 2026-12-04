@@ -10,11 +10,11 @@ from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
 from tools.kinds import SuiteSummary
 from tools.pipeline import metrics
-from tools.pipeline.ledger import PartResult, RunMode, SolvedEarlier
+from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
-from tools.pipeline.review.outcome import skipped
+from tools.pipeline.review.outcome import skipped_review
 from tools.pipeline.suite import phase
-from tools.pipeline.suite.verdict import SuiteResult
+from tools.pipeline.suite.outcome import SuiteOutcome
 from tools.publishing import github
 from tools.publishing.agent_log import RunRecord
 
@@ -66,24 +66,24 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
     return github_spy
 
 
-def day_report(suite: SuiteResult) -> DayReport:
+def day_report(suite: SuiteOutcome) -> DayReport:
     """A submit-mode report for a solved day with the given suite."""
-    outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
     return DayReport(
         DAY,
         outcomes,
         settings().pipeline,
         RunMode.SUBMIT,
         suite=suite,
-        review=skipped("not under test"),
+        review=skipped_review("not under test"),
         tokens=suite.spend.tokens,
     )
 
 
-def suite_with(*summaries: SuiteSummary) -> SuiteResult:
+def suite_with(*summaries: SuiteSummary) -> SuiteOutcome:
     """Run the phase against queued aoc-test summaries."""
     agents = phase.SuiteAgents(ask=FakeClaude(), run_suite=FakeSuite(list(summaries)))
-    outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 

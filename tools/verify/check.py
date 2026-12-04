@@ -18,7 +18,7 @@ from typing import ClassVar
 
 from config.settings import project_root, settings
 from tools.day_files import Answer, PartAnswers, input_dir, load_answers, solution_dir
-from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
+from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
 
@@ -82,7 +82,7 @@ def _verified_entry(tag: str, outcome: Answered, want: Answer, *, show_pass: boo
 def _part_entry(
     file_run: FileRun,
     key: str,
-    outcome: RunResult,
+    outcome: RunOutcome,
     expected: PartAnswers,
     options: CheckOptions,
 ) -> tuple[str, bool]:
@@ -114,7 +114,7 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
             report.add(entry, failed=failed)
 
 
-def _diff_entry(part: int, outcome: RunResult) -> tuple[str, bool]:
+def _diff_entry(part: int, outcome: RunOutcome) -> tuple[str, bool]:
     """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
     match outcome:
         case Answered(ans=DiffVerdict.MISMATCH, note=note):

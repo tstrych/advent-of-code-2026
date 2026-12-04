@@ -17,11 +17,11 @@ from config.settings import prompt, settings
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline import ledger
-from tools.pipeline.headless import ClaudeResult, NewSession, Session, claude, continued
+from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.pipeline.suite.roles import Role
 from tools.process import Completed, run_in_root
-from tools.runner import Answered, RunResult, run_part
+from tools.runner import Answered, RunOutcome, run_part
 from tools.runtime import python_executable
 
 
@@ -59,7 +59,7 @@ def _requested_package(reply: str, check_output: str, marker: str) -> str:
     return f"{marker} {missing_module(check_output + reply)}: solution imports it, not installed"
 
 
-def _implementation_outcome(reply: ClaudeResult, check: Completed, real_run: RunResult) -> ledger.RoundOutcome:
+def _implementation_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome) -> ledger.RoundOutcome:
     """The real-input answer when the check passes and the part answered, else why the round failed."""
     excerpt_chars = settings().pipeline.excerpt_chars
     if reply.gave_up:
@@ -71,7 +71,7 @@ def _implementation_outcome(reply: ClaudeResult, check: Completed, real_run: Run
             return ledger.Problem(f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}")
 
 
-def _round_outcome(reply: ClaudeResult, check: Completed, real_run: RunResult, marker: str) -> ledger.RoundOutcome:
+def _round_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome, marker: str) -> ledger.RoundOutcome:
     """A package request first (the round cannot succeed without it), else the implementation's outcome."""
     try:
         return ledger.PackageNeeded(_requested_package(reply.reply, check.stdout, marker))
@@ -116,7 +116,7 @@ class PartSolver:
         reason = f"all {max_rounds} plan→implement rounds failed; last problem: {last_problem}"
         return self._ledger.stuck(max_rounds, reason)
 
-    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeResult:
+    def _ask(self, instruction: str, round_no: int, role: Role) -> ClaudeRun:
         """One headless Claude run, logged and recorded in the ledger."""
         planner = role is Role.PLAN
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
@@ -139,7 +139,7 @@ class PartSolver:
             return self._ledger.stuck(round_no, f"Opus (planner) couldn't produce a plan: {excerpt}")
         return ledger.NextRound()
 
-    def _verify(self) -> tuple[Completed, RunResult]:
+    def _verify(self) -> tuple[Completed, RunOutcome]:
         """`tools.check` for the day plus the run on the real input; an answer's runtime goes to the ledger."""
         check = run_in_root([python_executable(), "-m", "tools.verify.check", str(self.day)])
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)

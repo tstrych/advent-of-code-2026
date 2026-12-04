@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary
-from tools.pipeline.headless import ClaudeResult, Resume, Session
+from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.usage import ModelUsage
 
 TESTS_PER_KIND = 2
@@ -38,11 +38,11 @@ class FakeClaude:
 
     calls: list[tuple[str, Session, str]] = field(default_factory=list)
 
-    def __call__(self, instruction: str, session: Session, model: str, _pipeline: PipelineSettings) -> ClaudeResult:
+    def __call__(self, instruction: str, session: Session, model: str, _pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic tools.pipeline.headless.claude."""
         self.calls.append((instruction, session, model))
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
-        return ClaudeResult(
+        return ClaudeRun(
             reply="done", cost_usd=RUN_COST_USD, session=Resume(f"session-{model}"), turns=1, tokens=tokens
         )
 

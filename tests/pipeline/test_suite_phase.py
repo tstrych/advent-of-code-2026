@@ -7,10 +7,10 @@ import pytest
 from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
 from tools.pipeline.headless import Resume
-from tools.pipeline.ledger import NotMeasured, PartResult, RunMode, SolvedEarlier, Stuck
+from tools.pipeline.ledger import NotMeasured, PartOutcome, RunMode, SolvedEarlier, Stuck
 from tools.pipeline.suite import phase
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
 from tools.pipeline.suite.roles import Role, Spend
-from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus
 
 pytestmark = pytest.mark.functional
 
@@ -27,9 +27,9 @@ def quiet(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(phase, "log", ignore_log)
 
 
-def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = RunMode.SUBMIT) -> SuiteResult:
+def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = RunMode.SUBMIT) -> SuiteOutcome:
     """The phase for a day whose two parts are solved."""
-    outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
     agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite)
     return phase.suite_for(DAY, settings().pipeline, outcomes, mode, agents)
 

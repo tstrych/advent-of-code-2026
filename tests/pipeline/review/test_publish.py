@@ -10,10 +10,10 @@ from config.settings import settings
 from tests.pipeline.fakes import green_summary
 from tests.pipeline.review.fakes import CLEAN_REVIEW, NAMING_FINDING, ScriptedReview, always_green, day_changes
 from tools.pipeline import metrics
-from tools.pipeline.ledger import PartResult, RunMode, SolvedEarlier
+from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
 from tools.pipeline.review import phase
-from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
 from tools.publishing import github
 from tools.publishing.agent_log import RunRecord
 
@@ -57,8 +57,8 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
 
 def reviewed_report(claude: ScriptedReview) -> DayReport:
     """A submit-mode report for a solved, green day reviewed by `claude`."""
-    outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
-    suite = SuiteResult(SuiteStatus.GREEN, "", green_summary())
+    outcomes: dict[int, PartOutcome] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
+    suite = SuiteOutcome(SuiteStatus.GREEN, "", green_summary())
     agents = phase.ReviewAgents(ask=claude, run_gate=always_green(), read_changes=day_changes)
     review = phase.review_for(DAY, settings().pipeline, suite, RunMode.SUBMIT, agents)
     pipeline = settings().pipeline

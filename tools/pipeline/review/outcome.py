@@ -40,7 +40,7 @@ class ReviewRound:
 
 
 @dataclass(frozen=True)
-class ReviewResult:
+class ReviewOutcome:
     """Outcome of one day's review loop: every round plus what the loop spent."""
 
     status: ReviewStatus
@@ -61,19 +61,19 @@ class ReviewResult:
         return self.rounds[-1].findings
 
 
-def skipped(reason: str) -> ReviewResult:
+def skipped_review(reason: str) -> ReviewOutcome:
     """The loop did not run: nothing spent, no rounds."""
-    return ReviewResult(ReviewStatus.SKIPPED, reason)
+    return ReviewOutcome(ReviewStatus.SKIPPED, reason)
 
 
-def subject_tag(review: ReviewResult) -> str:
+def review_subject_tag(review: ReviewOutcome) -> str:
     """The subject's review part: "review clean", "REVIEW OPEN", or "" when the loop was skipped."""
     if review.status is ReviewStatus.CLEAN:
         return "review clean"
     return "REVIEW OPEN" if review.status is ReviewStatus.OPEN else ""
 
 
-def open_digest(review: ReviewResult) -> str:
+def review_open_digest(review: ReviewOutcome) -> str:
     """One line for an open review: gate state and how many findings are left."""
     gate = "green" if review.last_gate.green else "RED"
     return f"REVIEW OPEN: gate {gate} · {len(review.open_findings)} open finding(s)"
@@ -93,9 +93,9 @@ def _round_lines(review_round: ReviewRound) -> list[str]:
     return lines
 
 
-def _open_lines(review: ReviewResult) -> list[str]:
+def _open_lines(review: ReviewOutcome) -> list[str]:
     last_gate = review.last_gate
-    lines = [f"  {open_digest(review)}"]
+    lines = [f"  {review_open_digest(review)}"]
     if not last_gate.green:
         lines.append(f"  Gate output (tail): {last_gate.output[-settings().pipeline.excerpt_chars :]}")
     lines.extend(f"  open: {finding.describe()}" for finding in review.open_findings)
@@ -105,7 +105,7 @@ def _open_lines(review: ReviewResult) -> list[str]:
     return lines
 
 
-def section_lines(review: ReviewResult) -> list[str]:
+def review_section_lines(review: ReviewOutcome) -> list[str]:
     """E-mail section: verdict, findings per round, fixed and rejected, what is still open, time and cost."""
     if review.status is ReviewStatus.SKIPPED:
         return [f"Review: not run ({review.reason})\n"]

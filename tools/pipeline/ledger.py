@@ -13,7 +13,7 @@ from enum import Enum
 from whenever import Instant
 
 from tools.pipeline import usage
-from tools.pipeline.headless import ClaudeResult
+from tools.pipeline.headless import ClaudeRun
 from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, combine, no_cost
 from tools.publishing import agent_log
 
@@ -78,7 +78,7 @@ class SolvedEarlier:
         return Spend(history=["solved in an earlier run"])
 
 
-type PartResult = Solved | Stuck | SolvedEarlier
+type PartOutcome = Solved | Stuck | SolvedEarlier
 
 
 @dataclass(frozen=True)
@@ -144,7 +144,7 @@ class PartLedger:
     runtime: Runtime = field(default_factory=NotMeasured)
     started: float = field(default_factory=time.monotonic)
 
-    def add_run(self, reply: ClaudeResult, start: RunStart) -> None:
+    def add_run(self, reply: ClaudeRun, start: RunStart) -> None:
         """Count one headless Claude run: cost and tokens under its role, turns and its agent-log record."""
         self.cost[start.role] += reply.cost_usd
         self.tokens = usage.merge(self.tokens, reply.tokens)

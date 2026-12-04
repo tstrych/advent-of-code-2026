@@ -5,7 +5,7 @@ from __future__ import annotations
 from config.settings import settings
 from tools.day_files import output_dir
 from tools.kinds import SuiteSummary, load_summary
-from tools.pipeline.suite.verdict import empty_summary
+from tools.pipeline.suite.outcome import empty_summary
 from tools.process import Expired, run_in_root_within
 from tools.runtime import python_executable
 

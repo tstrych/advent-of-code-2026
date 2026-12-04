@@ -75,14 +75,14 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     return pending
 
 
-def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[int, ledger.PartResult]:
+def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[int, ledger.PartOutcome]:
     """Solve the mode's parts in order; stop at the first unsolved part.
 
     On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
     submitting = mode is ledger.RunMode.SUBMIT
     solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
-    outcomes: dict[int, ledger.PartResult] = {}
+    outcomes: dict[int, ledger.PartOutcome] = {}
     for part in mode.parts:
         earlier = solved.get(f"p{part}")
         if earlier:

@@ -1,7 +1,7 @@
 """Headless Claude Code CLI runs with the unattended permissions and rules.
 
 `claude()` runs `claude -p --output-format json` (resuming a session when given) and returns the parts the
-runner uses as a ClaudeResult. The allowed and denied tools come from `settings().pipeline`: an agent may read
+runner uses as a ClaudeRun. The allowed and denied tools come from `settings().pipeline`: an agent may read
 and edit files, run the `uv run aoc-*` commands, head and wc; installing packages and editing
 pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
 """
@@ -38,7 +38,7 @@ def continued(previous: Session, latest: Session) -> Session:
 
 
 @dataclass(frozen=True)
-class ClaudeResult:
+class ClaudeRun:
     """What the runner uses from `claude -p --output-format json`; `session` is how to continue it."""
 
     reply: str = ""
@@ -49,7 +49,7 @@ class ClaudeResult:
     tokens: usage.Usage = field(default_factory=dict)
 
     @classmethod
-    def from_json(cls, output: dict[str, object]) -> ClaudeResult:
+    def from_json(cls, output: dict[str, object]) -> ClaudeRun:
         """Read the CLI's JSON object (keys result, is_error, total_cost_usd, session_id, modelUsage)."""
         cost = output.get("total_cost_usd")
         session_id = output.get("session_id")
@@ -93,14 +93,14 @@ def _json_object(stdout: str) -> dict[str, object]:
     return output
 
 
-def claude(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeResult:
+def claude(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
     """Run the Claude Code CLI headless with the unattended permissions, in a new or a resumed session."""
     command = _command(instruction, session, model, pipeline)
     completed = run_in_root_within(command, pipeline.claude_timeout_s)
     if isinstance(completed, Expired):
-        return ClaudeResult(reply="claude timed out", is_error=True)
+        return ClaudeRun(reply="claude timed out", is_error=True)
     try:
-        return ClaudeResult.from_json(_json_object(completed.stdout))
+        return ClaudeRun.from_json(_json_object(completed.stdout))
     except ValueError, TypeError:
         failure = completed.stderr or completed.stdout
-        return ClaudeResult(reply=failure[-pipeline.claude_error_tail_chars :], is_error=True)
+        return ClaudeRun(reply=failure[-pipeline.claude_error_tail_chars :], is_error=True)

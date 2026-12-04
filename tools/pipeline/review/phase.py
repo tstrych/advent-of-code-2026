@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
-from tools.pipeline.headless import ClaudeResult, NewSession, Session, claude, continued
+from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.pipeline.ledger import PartLedger, RunMode, RunStart
 from tools.pipeline.review.findings import (
@@ -29,11 +29,11 @@ from tools.pipeline.review.findings import (
     review_findings,
 )
 from tools.pipeline.review.gate import GateRun, day_changes, run_gate
-from tools.pipeline.review.outcome import ReviewResult, ReviewRound, ReviewStatus, skipped
+from tools.pipeline.review.outcome import ReviewOutcome, ReviewRound, ReviewStatus, skipped_review
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
 from tools.pipeline.suite.roles import Role
-from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus
 
-type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeResult]
+type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
 type RunGate = Callable[[], GateRun]
 type ReadChanges = Callable[[int], str]
 
@@ -84,7 +84,7 @@ class ReviewPhase:
         self._rounds: list[ReviewRound] = []
         self._rejected: list[str] = []
 
-    def run(self) -> ReviewResult:
+    def run(self) -> ReviewOutcome:
         """Check, then fix and check again while not clean and fix rounds remain."""
         current = self._check(1)
         while not current.clean and current.round_no <= self._pipeline.review_rounds:
@@ -111,7 +111,7 @@ class ReviewPhase:
             reply = self._ask(self._pipeline.review_retry, session, round_no, Role.REVIEW)
         return review_findings(reply.reply, self._pipeline.excerpt_chars)
 
-    def _fix(self, current: ReviewRound) -> ClaudeResult:
+    def _fix(self, current: ReviewRound) -> ClaudeRun:
         """One fixer turn on the round's gate failure and findings; records the round with its rejections."""
         gate = "green" if current.gate.green else f"RED, output tail:\n{current.gate.output}"
         findings = numbered(current.findings)
@@ -123,7 +123,7 @@ class ReviewPhase:
         self._rounds.append(ReviewRound(current.round_no, current.gate, current.findings, rejections))
         return reply
 
-    def _ask(self, instruction: str, session: Session, round_no: int, role: Role) -> ClaudeResult:
+    def _ask(self, instruction: str, session: Session, round_no: int, role: Role) -> ClaudeRun:
         """One headless run, logged and recorded; the reviewer runs read-only with the review model."""
         reviewing = role is Role.REVIEW
         model = self._pipeline.review_model if reviewing else self._pipeline.impl_model
@@ -134,18 +134,18 @@ class ReviewPhase:
         self._ledger.add_run(reply, start)
         return reply
 
-    def _finish(self, reason: str) -> ReviewResult:
+    def _finish(self, reason: str) -> ReviewOutcome:
         status = ReviewStatus.CLEAN if self._rounds[-1].clean else ReviewStatus.OPEN
         log(f"day{self.day:02d} review {status} {reason}".rstrip())
-        return ReviewResult(status, reason, tuple(self._rounds), self._ledger.spend())
+        return ReviewOutcome(status, reason, tuple(self._rounds), self._ledger.spend())
 
 
 def review_for(
-    day: int, pipeline: PipelineSettings, suite: SuiteResult, mode: RunMode, agents: ReviewAgents
-) -> ReviewResult:
+    day: int, pipeline: PipelineSettings, suite: SuiteOutcome, mode: RunMode, agents: ReviewAgents
+) -> ReviewOutcome:
     """Run the review loop after a submit or re-run with a green suite; skip it on dry runs and unpublished suites."""
     if mode is RunMode.DRY:
-        return skipped("dry run")
+        return skipped_review("dry run")
     if suite.status is not SuiteStatus.GREEN:
-        return skipped(f"tests {suite.status}")
+        return skipped_review(f"tests {suite.status}")
     return ReviewPhase(day, pipeline, agents).run()
