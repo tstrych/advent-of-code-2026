@@ -23,8 +23,9 @@ from tools.answers import Part, load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
-from tools.aoc.cookie import session
+from tools.aoc.cookie import NoSessionError, find_session
 from tools.day_files import input_dir, input_files, output_dir
+from tools.runtime import fail
 
 
 def _url(path: str) -> str:
@@ -32,7 +33,7 @@ def _url(path: str) -> str:
 
 
 def _headers() -> dict[str, str]:
-    return {"Cookie": f"session={session()}", "User-Agent": settings().aoc.user_agent}
+    return {"Cookie": f"session={find_session()}", "User-Agent": settings().aoc.user_agent}
 
 
 def _fetch(http_request: Request) -> str:
@@ -131,12 +132,15 @@ def _submit_and_report(arguments: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """CLI entry point: aoc input|puzzle DAY, aoc submit DAY PART ANSWER."""
+    """CLI entry point: aoc input|puzzle DAY, aoc submit DAY PART ANSWER; no session cookie stops with its setup."""
     arguments = _parser().parse_args()
     day: int = arguments.day
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    arguments.run(arguments)
+    try:
+        arguments.run(arguments)
+    except NoSessionError as missing:
+        fail(str(missing))
 
 
 if __name__ == "__main__":
