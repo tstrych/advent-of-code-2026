@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import settings
-from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
+from tests.pipeline.fakes import FakeClaude, FakeMutation, FakeSuite, green_summary, red_summary
 from tools.answers import Part
 from tools.pipeline.accounting.spend import Role, Spend
 from tools.pipeline.headless import Resume
@@ -21,7 +21,7 @@ DAY = 3
 def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = RunMode.SUBMIT) -> SuiteOutcome:
     """The phase for a day whose two parts are solved."""
     outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
-    agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite)
+    agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite, run_mutation=FakeMutation())
     return phase.suite_for(DAY, settings().pipeline, outcomes, mode, agents)
 
 
@@ -75,7 +75,7 @@ def test_stuck_part_skips_the_phase() -> None:
     """A day with a stuck part gets no tests."""
     fake_claude, fake_suite = FakeClaude(), FakeSuite([green_summary()])
     stuck = Stuck("no plan", 1, NotMeasured(), Spend())
-    agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite)
+    agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite, run_mutation=FakeMutation())
     suite = phase.suite_for(DAY, settings().pipeline, {Part.ONE: stuck}, RunMode.SUBMIT, agents)
     assert suite.status is SuiteStatus.SKIPPED
     assert not fake_claude.calls

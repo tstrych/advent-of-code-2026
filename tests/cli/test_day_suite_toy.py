@@ -12,7 +12,7 @@ import pytest
 
 from tests.isolation import IsolatedProject
 from tools.answers import save_answers
-from tools.day_files import day_dir, day_tests_dir, input_dir, solution_dir
+from tools.day_files import day_dir, day_tests_dir, input_dir, output_files, solution_dir
 from tools.kinds import load_summary
 from tools.ops.new_day import create_files
 from tools.process import Completed
@@ -51,6 +51,12 @@ from days.day96.solution.solve import parse, part1
 
 pytestmark = pytest.mark.{kind}
 """
+TOY_PLAN = """## Test plan
+### component — not applicable: the toy solution is a single module
+### regression — not applicable: no answers were ever submitted
+### performance — not applicable: sums of a few numbers run instantly
+### contract — not applicable: no invariant worth a contract here
+"""
 CASES = (
     ("smoke", "def test_parse_returns_numbers() -> None:\n    assert parse('1') == [1]\n"),
     ("unit", "def test_part1_adds() -> None:\n    assert part1([2, 3]) == 5\n"),
@@ -84,6 +90,7 @@ def toy_day() -> int:
     (solution_dir(day) / "solve.py").write_text(TOY_SOLVE)
     (input_dir(day) / "example1.txt").write_text(EXAMPLE)
     save_answers(day, {"example1.txt": {"p1": EXAMPLE_SUM}})
+    output_files(day).plan.write_text(TOY_PLAN)
     for kind, cases in CASES:
         module = HEADER.format(kind=kind)
         (day_tests_dir(day) / f"test_{kind}.py").write_text(f"{module}\n\n{cases}")

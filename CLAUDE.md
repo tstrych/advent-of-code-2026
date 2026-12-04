@@ -82,6 +82,8 @@
   int or str); raise `NotImplementedError` = not done yet.
   Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.
 - `aoc-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
+- `aoc-mutate N` mutation score of the day's tests (floor in config) · `aoc-diagram` regenerates the README's diagrams
+  (commit hook; the gate fails when stale).
 - `aoc-check N [--examples|--diff]` one-line verification · `aoc-lint days/dayNN/solution` quality gate (ruff, mypy strict,
   wemake, no comments) · `aoc-scale` fit O(n^k) · `aoc-peek N` input stats · `aoc submit N P ANSWER` (user only).
 

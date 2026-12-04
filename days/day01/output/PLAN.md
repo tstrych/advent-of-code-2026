@@ -104,4 +104,5 @@ each id repeated its count, then shuffle with `st.randoms()` (or `st.permutation
   expected["p1"]` and same for `p2`. Skips on CI (private file).
 
 ### performance — not needed (both parts 0.00s, O(n) on 1975 lines).
+### component — not applicable: the solution is one module (solve.py), covered end to end by the functional tests.
 ### contract — not applicable (no declared pre/post-conditions beyond U5's `ValueError`).

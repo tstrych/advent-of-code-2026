@@ -18,27 +18,20 @@ import tempfile
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
-from typing import TypedDict
-
-from pydantic import TypeAdapter
 
 from config.settings import project_root, settings
 from tools.day_files import day_tests_dir, solution_dir
-from tools.kinds import PuzzleFiles, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
-from tools.process import run_attached, run_in_root
+from tools.kinds import (
+    PuzzleFiles,
+    SuiteSummary,
+    optional_kind_reasons,
+    red_reasons,
+    save_summary,
+    summary_line,
+)
+from tools.process import run_attached_with, run_in_root_with
 from tools.runtime import exit_with, python_executable
-
-
-class CoverageTotals(TypedDict):
-    """The part of coverage.py's JSON report aoc-test reads: the share of statements run."""
-
-    percent_covered: float
-
-
-class CoverageReport(TypedDict):
-    """coverage.py's JSON report (--cov-report=json); explore.py and test modules are omitted by [tool.coverage.run]."""
-
-    totals: CoverageTotals
+from tools.suite_reports import coverage_shortfalls, read_kind_run, total_coverage
 
 
 class PytestExit(IntEnum):
@@ -108,14 +101,6 @@ def day_command(day: int, scratch: Path, extra: list[str]) -> list[str]:
     return [*checked_pytest(), *reports, "-q", *day_test_paths(day), *answers, *extra]
 
 
-def day_coverage(report_path: Path) -> float:
-    """Percent of the day's solution statements run (0 without a report)."""
-    if not report_path.exists():
-        return 0
-    report = TypeAdapter(CoverageReport).validate_json(report_path.read_bytes())
-    return report["totals"]["percent_covered"]
-
-
 def scratch_root() -> Path:
     """settings().testing.scratch_root inside the project (git-ignored), created when missing."""
     root = project_root() / settings().testing.scratch_root
@@ -136,18 +121,18 @@ class DaySuite:
 def day_suite(day: int, extra: list[str]) -> DaySuite:
     """Run the day's suite and judge it: pytest broken, failures, missing kinds, coverage below the floor.
 
-    The JSON reports go to a git-ignored scratch folder of the project, removed afterwards. Without the day's private
-    puzzle files (CI) a required kind whose tests all skipped still counts (tools.kinds.PuzzleFiles). This is the
-    whole verdict of `aoc-test N`; tests/test_day_suites.py calls it too.
+    Reports and coverage data go to a git-ignored scratch folder, so a day run inside the whole aoc-test does not
+    combine (and delete) that run's coverage files. Without the private puzzle files (CI) a required kind whose
+    tests all skipped still counts. The whole verdict of `aoc-test N`; tests/test_day_suites.py calls it too.
     """
     testing = settings().testing
     with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=scratch_root()) as scratch_dir:
         scratch = Path(scratch_dir)
-        completed = run_in_root(day_command(day, scratch, extra))
+        completed = run_in_root_with(day_command(day, scratch, extra), own_coverage_data(scratch))
         kind_run = read_kind_run(scratch / testing.kind_summary_file)
-        coverage = day_coverage(scratch / testing.coverage_file)
+        coverage = total_coverage(scratch / testing.coverage_file)
     summary = SuiteSummary(green=False, kinds=kind_run["kinds"], coverage=coverage, failures=kind_run["failures"])
-    reasons = red_reasons(summary, PuzzleFiles.of(day))
+    reasons = [*red_reasons(summary, PuzzleFiles.of(day)), *optional_kind_reasons(day, summary)]
     if PytestExit.is_broken(completed.status):
         reasons = [PytestExit.problem(completed.status), *reasons]
     summary["green"] = not reasons
@@ -164,6 +149,26 @@ def run_day_tests(day: int, extra: list[str]) -> bool:
     return suite.summary["green"]
 
 
+def own_coverage_data(scratch: Path) -> dict[str, str]:
+    """COVERAGE_FILE inside `scratch`: a run's coverage files never meet another run's (nested or concurrent)."""
+    testing = settings().testing
+    return {testing.coverage_data_variable: str(scratch / testing.coverage_data_file)}
+
+
+def run_whole_suite(pytest_args: list[str]) -> int:
+    """The whole suite with the total coverage floor, then every module against its own floor; the exit status."""
+    testing = settings().testing
+    floors = (f"--cov-fail-under={testing.repo_coverage_floor}", *testing.coverage_options)
+    with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=scratch_root()) as scratch_dir:
+        report_path = Path(scratch_dir) / testing.coverage_file
+        command = [*checked_pytest(), *floors, f"--cov-report=json:{report_path}", *pytest_args]
+        status = run_attached_with(command, own_coverage_data(Path(scratch_dir)))
+        shortfalls = coverage_shortfalls(report_path) if report_path.exists() else []
+    for shortfall in shortfalls:
+        print(f"module coverage: {shortfall}")
+    return status or int(bool(shortfalls))
+
+
 def main() -> None:
     """CLI entry point: the whole suite, or one day's tests when the first argument is a day number."""
     parser = argparse.ArgumentParser(prog="aoc-test", description=__doc__, allow_abbrev=False)
@@ -172,9 +177,7 @@ def main() -> None:
     if pytest_args and pytest_args[0].isdecimal():
         green = run_day_tests(int(pytest_args[0]), pytest_args[1:])
         exit_with(0 if green else 1)
-    testing = settings().testing
-    coverage_floor = f"--cov-fail-under={testing.repo_coverage_floor}"
-    exit_with(run_attached([*checked_pytest(), *testing.coverage_options, coverage_floor, *pytest_args]))
+    exit_with(run_whole_suite(pytest_args))
 
 
 if __name__ == "__main__":

@@ -108,8 +108,16 @@ class TestingSettings(Section):
     """aoc-test: runtime type checking, coverage floors and the per-day test phase."""
 
     required_day_kinds: tuple[str, ...] = ("smoke", "unit", "functional", "acceptance", "property", "fuzz")
+    optional_day_kinds: tuple[str, ...] = ("component", "regression", "performance", "contract")
+    test_plan_heading: str = "## Test plan"
+    kind_heading_prefix: str = "### "
+    kind_heading_separator: str = " — "
+    min_reason_words: PositiveInt = 3
     day_coverage_floor: PositiveFloat = 90
-    repo_coverage_floor: PositiveFloat = 50
+    repo_coverage_floor: PositiveFloat = 95
+    module_coverage_floor: PositiveFloat = 80
+    module_coverage_exceptions: dict[str, PositiveFloat] = Field(default_factory=dict)
+    coverage_ratchet_margin: PositiveFloat = 5
     fix_rounds: PositiveInt = 2
     report_plugin: str = "tools.verify.kind_report"
     random_order_plugin: str = "randomly"
@@ -121,7 +129,27 @@ class TestingSettings(Section):
     scratch_root: str = ".pytest-tmp"
     kind_summary_file: str = "kinds.json"
     coverage_file: str = "coverage.json"
+    coverage_data_file: str = ".coverage"
+    coverage_data_variable: str = "COVERAGE_FILE"
     mutation_max_survivors: NonNegativeInt = 14
+    day_mutation_floor: PositiveFloat = 80
+    mutation_timeout_s: PositiveFloat = 900
+    mutation_scratch: str = "mutation"
+    mutation_record_file: str = "mutation.json"
+    mutants_folder: str = "mutants"
+    mutation_stats_file: str = "mutmut-cicd-stats.json"
+    mutation_survivors_shown: PositiveInt = 10
+    mutation_copied_folders: tuple[str, ...] = ("config", "lib", "tools")
+    mutation_copied_files: tuple[str, ...] = (
+        "days/__init__.py",
+        "days/conftest.py",
+        "tests/__init__.py",
+        "tests/conftest.py",
+        "tests/beartype_plugin.py",
+        "tests/isolation.py",
+        "tests/test_days.py",
+        "pyproject.toml",
+    )
     crosshair_condition_timeout_s: PositiveFloat = 2
     crosshair_run_timeout_s: PositiveFloat = 50
     check_budget_s: PositiveFloat = 20

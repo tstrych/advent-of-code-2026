@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from config.sections.automation import MailSettings, PipelineSettings, ScheduleSettings
-from config.sections.formats import FormatSettings
+from config.sections.formats import DiagramSettings, FormatSettings
 from config.sections.publishing import AgentLogSettings, GuardSettings, PublishingSettings
 from config.sections.quality import HookSettings, LintSettings, TestingSettings
 from config.sections.solving import (
@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     hook: HookSettings = HookSettings()
     testing: TestingSettings = TestingSettings()
     formats: FormatSettings = FormatSettings()
+    diagram: DiagramSettings = DiagramSettings()
 
 
 @functools.cache

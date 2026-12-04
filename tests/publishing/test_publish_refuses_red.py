@@ -72,3 +72,9 @@ def test_green_suite_is_published(monkeypatch: pytest.MonkeyPatch, published: li
     monkeypatch.setattr(github, "run_in_root", SuiteRun(0))
     github.main()
     assert published == [DAY]
+
+
+def test_silent_red_suite_names_its_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A red `aoc-test DAY` that printed nothing is summed up by its exit status."""
+    monkeypatch.setattr(github, "run_in_root", lambda command: Completed(tuple(command), 2, "", ""))
+    assert github.suite_before_publishing(DAY) == github.RedSuite(f"aoc-test {DAY} exited 2")

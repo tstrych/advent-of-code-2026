@@ -1,0 +1,117 @@
+"""A scripted world for PartSolver: planner and implementer replies, check results and AoC verdicts, in order.
+
+Each queue hands out one entry per call and repeats its last entry once exhausted; every call is recorded.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from config.sections.automation import PipelineSettings
+from config.settings import settings
+from tools.answers import Part
+from tools.aoc.attempts import Outcome, Verdict
+from tools.pipeline.accounting.usage import ModelUsage
+from tools.pipeline.headless import ClaudeRun, Resume, Session
+from tools.pipeline.ledger import RunMode, Solved, Stuck
+from tools.pipeline.solver import PartSolver
+from tools.process import Completed
+from tools.runner.wire import Answered, RunOutcome
+
+DAY = 3
+ANSWER = "42"
+RUN_COST_USD = 0.25
+REAL_SECONDS = 1.5
+CHECK_PASSED = "day03 ex.p1=OK in.p1=42?"
+CHECK_FAILED = "day03 ex.p1=FAIL (expected 7, got 8)"
+
+
+def reply(text: str, session_id: str = "plan-session") -> ClaudeRun:
+    """A finished headless run replying `text`, resumable as `session_id`."""
+    tokens = {"model": ModelUsage(output_tokens=1, cost_usd=RUN_COST_USD)}
+    return ClaudeRun(reply=text, cost_usd=RUN_COST_USD, session=Resume(session_id), turns=1, tokens=tokens)
+
+
+def crashed_run(text: str) -> ClaudeRun:
+    """A run the CLI reported as an error (timeout, budget exhausted, crash), leaving no session."""
+    return ClaudeRun(reply=text, is_error=True)
+
+
+@dataclass(frozen=True)
+class Verification:
+    """What `aoc-check` printed (and whether it passed) plus the real-input run's outcome."""
+
+    passed: bool
+    real_run: RunOutcome
+    check_output: str = CHECK_PASSED
+
+
+def passing(answer: str = ANSWER) -> Verification:
+    """The check passes and the real input answers `answer`."""
+    return Verification(passed=True, real_run=Answered(answer, REAL_SECONDS))
+
+
+def failing(real_run: RunOutcome, check_output: str = CHECK_FAILED) -> Verification:
+    """The check fails; the real input gives `real_run`."""
+    return Verification(passed=False, real_run=real_run, check_output=check_output)
+
+
+def aoc_outcome(kind: Verdict, detail: str = "") -> Outcome:
+    """An AoC outcome."""
+    return Outcome(kind, detail)
+
+
+def _next[Entry](queue: list[Entry], calls: int) -> Entry:
+    return queue[min(calls, len(queue)) - 1]
+
+
+@dataclass
+class SolverScript:
+    """The replies, checks and verdicts a PartSolver meets, and what it asked for."""
+
+    plans: list[ClaudeRun] = field(default_factory=lambda: [reply("plan written")])
+    implementations: list[ClaudeRun] = field(default_factory=lambda: [reply("implemented", "impl-session")])
+    verifications: list[Verification] = field(default_factory=lambda: [passing()])
+    verdicts: list[Outcome] = field(default_factory=lambda: [aoc_outcome(Verdict.RIGHT)])
+    plan_calls: list[tuple[str, Session]] = field(default_factory=list)
+    implement_calls: list[tuple[str, Session]] = field(default_factory=list)
+    checks: int = 0
+    submissions: list[tuple[str, bool]] = field(default_factory=list)
+    fetched: list[int] = field(default_factory=list)
+
+    def claude(self, instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
+        """Mimic headless.claude: the planner is recognised by its model."""
+        if model == pipeline.plan_model:
+            self.plan_calls.append((instruction, session))
+            return _next(self.plans, len(self.plan_calls))
+        self.implement_calls.append((instruction, session))
+        return _next(self.implementations, len(self.implement_calls))
+
+    def run_check(self, command: list[str]) -> Completed:
+        """Mimic run_in_root for `aoc-check DAY`."""
+        self.checks += 1
+        planned = _next(self.verifications, self.checks)
+        return Completed(tuple(command), 0 if planned.passed else 1, planned.check_output, "")
+
+    def run_real(self, _day: int, _part: Part, _filename: str, _timeout: float) -> RunOutcome:
+        """Mimic run_part on the real input (called right after the check)."""
+        return _next(self.verifications, self.checks).real_run
+
+    def submit(self, _day: int, _part: Part, answer: str, *, offline: bool = False) -> Outcome:
+        """Mimic api.submit."""
+        self.submissions.append((answer, offline))
+        return _next(self.verdicts, len(self.submissions))
+
+    def fetch_puzzle(self, day: int) -> None:
+        """Mimic api.fetch_puzzle."""
+        self.fetched.append(day)
+
+
+def quick_pipeline(**overrides: object) -> PipelineSettings:
+    """The configured pipeline settings with no real rate-limit wait, plus `overrides`."""
+    return settings().pipeline.model_copy(update={"rate_limit_sleep_s": 0.001, **overrides})
+
+
+def solve_part_one(**overrides: object) -> Solved | Stuck:
+    """Solve part 1 of DAY on a submit run with quick_pipeline(**overrides)."""
+    return PartSolver(DAY, Part.ONE, quick_pipeline(**overrides), RunMode.SUBMIT).solve()
