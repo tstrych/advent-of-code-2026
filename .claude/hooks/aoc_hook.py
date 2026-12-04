@@ -1,24 +1,27 @@
 """Claude Code hooks. Silent on success; on failure one compact stderr message + exit 2 (fed back to Claude).
 
-post  (PostToolUse Edit|Write): ruff format + fix the edited .py file silently and report what ruff still finds;
-      for a days/dayNN/* file also run that day's examples. Marks the day (or the repo file) dirty.
+post  (PostToolUse Edit|Write|MultiEdit|NotebookEdit): ruff format + fix the edited .py file silently and report
+      what ruff still finds; for a days/dayNN/* file also run that day's examples. Marks the day (or the repo
+      file) dirty.
 stop  (Stop): dirty days get the full check, the quality gate and, once days/dayNN/tests/ has test modules,
-      `aoc-test N` (kinds, coverage, failures); dirty repo files (settings().hook.repo_code_dirs)
-      get the gate, the declared architecture (tach) and the test suite. Blocks "done" up to
-      settings().hook.max_blocks times, then lets go so Claude can report the failure honestly.
+      `aoc-test N` (kinds, coverage, failures); dirty repo files (code under settings().hook.repo_code_dirs and
+      the gate's configuration, settings().hook.repo_files) get exactly what prek runs: the whole-repo `aoc-lint`
+      (tach included) and the whole `aoc-test` with its plugins. Blocks "done" up to settings().hook.max_blocks
+      times, then lets go so Claude can report the failure honestly.
+Edits made through Bash (sed, redirections, scripts) raise no PostToolUse edit event and cannot be seen here;
+prek runs the same gate on every commit, which catches them.
 Run as: uv run --project "$CLAUDE_PROJECT_DIR" "$CLAUDE_PROJECT_DIR"/.claude/hooks/aoc_hook.py post|stop
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 
 from config.settings import project_root, settings
 from tools.day_files import day_dir, day_tests_dir
 from tools.ops.hook_checks import Check, failure_tails, failures, run_check
-from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit
+from tools.ops.hook_state import DayEdit, EditedFile, HookState, OtherEdit, edited_paths, parsed_event
 from tools.runtime import exit_with, python_executable, read_stdin, warn
 
 
@@ -38,21 +41,26 @@ def ruff_problems(path: str) -> list[str]:
 def examples_check(day: int) -> Check:
     """The day's examples (aoc-check DAY --examples)."""
     command = [python_executable(), "-m", "tools.verify.check", str(day), "--examples"]
-    return Check(command, settings().hook.examples_timeout_s, "")
+    hook = settings().hook
+    return Check(command, hook.examples_timeout_s, hook.examples_hint)
 
 
-def after_edit(event: dict[str, object]) -> int:
-    """PostToolUse: lint the edited file; for a day file also run that day's examples."""
-    edit = EditedFile.of(event).classified()
+def edit_problems(path: str) -> list[str]:
+    """Remember the edited day or repo file; what ruff and (for a day file) the day's examples still report."""
+    edit = EditedFile(path).classified()
     if isinstance(edit, OtherEdit):
-        return 0
+        return []
     HookState.load().track(edit)
     examples = (examples_check(edit.day),) if isinstance(edit, DayEdit) else ()
-    problems = [*ruff_problems(edit.path), *failures(examples)]
-    report = "\n".join(problem for problem in problems if problem)
-    if not report:
+    return [*ruff_problems(edit.path), *failures(examples)]
+
+
+def after_edit(stdin_text: str) -> int:
+    """PostToolUse: lint each edited file; for a day file also run that day's examples."""
+    problems = [problem for path in edited_paths(parsed_event(stdin_text)) for problem in edit_problems(path)]
+    if not problems:
         return 0
-    warn(report)
+    warn("\n".join(problems))
     return settings().hook.block_exit_code
 
 
@@ -78,26 +86,13 @@ def day_problems(days: list[int]) -> list[str]:
     return failures(checks) + failure_tails(suites, hook.report_chars)
 
 
-def quality_gate(files: list[str]) -> Check:
-    """The quality gate on the edited repo files that still exist; the whole-repo gate when all were deleted."""
-    hook = settings().hook
-    existing = [path for path in files if (project_root() / path).exists()]
-    command = [python_executable(), "-m", "tools.lint.quality", *existing]
-    return Check(command, hook.quality_timeout_s, hook.quality_hint)
-
-
-def repo_problems(files: list[str]) -> list[str]:
-    """Quality gate on edited repo files, the declared architecture (tach.toml), and the test suite."""
+def repo_problems() -> list[str]:
+    """What prek runs on a commit: the whole-repo quality gate (tach included) and the whole test suite."""
     hook = settings().hook
     python = python_executable()
     checks = (
-        quality_gate(files),
-        Check([python, "-m", "tach", "check"], hook.tach_timeout_s, hook.architecture_hint),
-        Check(
-            [python, "-m", "pytest", "-p", settings().testing.report_plugin, "-q", "-x", "tests"],
-            hook.tests_timeout_s,
-            hook.tests_hint,
-        ),
+        Check([python, "-m", "tools.lint.quality"], hook.quality_timeout_s, hook.quality_hint),
+        Check([python, "-m", "tools.verify.testing"], hook.tests_timeout_s, hook.tests_hint),
     )
     return failure_tails(checks, hook.report_chars)
 
@@ -109,7 +104,7 @@ def before_stop() -> int:
         return 0
     problems = day_problems(state.dirty_days) if state.dirty_days else []
     if state.dirty_files:
-        problems.extend(repo_problems(state.dirty_files))
+        problems.extend(repo_problems())
     state.blocks += 1
     max_blocks = settings().hook.max_blocks
     if not problems or state.blocks > max_blocks:
@@ -125,8 +120,7 @@ def main() -> None:
     """Dispatch `post` (with the hook event JSON from stdin) or `stop`, exiting with the hook's code."""
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=("post", "stop"))
-    event: dict[str, object] = json.loads(read_stdin() or "{}")
-    exit_with(after_edit(event) if parser.parse_args().stage == "post" else before_stop())
+    exit_with(after_edit(read_stdin()) if parser.parse_args().stage == "post" else before_stop())
 
 
 if __name__ == "__main__":

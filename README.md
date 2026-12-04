@@ -149,7 +149,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 **Agent workflow**
 | Mechanism | Impact over time |
 |---|---|
-| Edit hook (ruff fix + examples) and Stop hook (`aoc-check` + `aoc-lint`) | Claude cannot hand over code that fails tests or the gate, so quality doesn't depend on the prompt being followed. |
+| Edit hook (ruff fix + examples; Edit, Write, MultiEdit and NotebookEdit) and Stop hook (`aoc-check` + `aoc-lint` + `aoc-test N` for edited days; for edited repo code or gate configuration such as `pyproject.toml`, `tach.toml`, `days/conftest.py`, the same whole-repo `aoc-lint` and `aoc-test` that prek runs) | Claude cannot hand over code that fails tests or the gate, so quality doesn't depend on the prompt being followed. Files changed through Bash (sed, redirects, scripts) raise no edit event and are invisible to the hooks; prek's identical gate at commit time is what catches those. |
 | `CLAUDE.md` rules (test first, evidence before claims, root cause before fixes, tidy first) | Every session works the same disciplined way, whoever or whatever starts it. |
 | Opus plan → Sonnet implement, `output/PLAN.md` hand-off | Design decisions are written down and reviewable before code exists. |
 | `aoc-check` / `aoc-scale` (60 s budget, complexity fit) | Slow algorithms are rejected by measurement, not discovered at midnight. |

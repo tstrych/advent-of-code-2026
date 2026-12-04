@@ -12,7 +12,7 @@ from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Verdict
 from tools.day_files import day_dir
-from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit
+from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit, edited_paths
 
 pytestmark = pytest.mark.fuzz
 
@@ -23,7 +23,7 @@ LAST_DAY_FOLDER = 99
 HTML_PIECES = ("<article>", "</article>", "<pre>", "</pre>", "<code>", "</code>", "<em>", "</em>", "<p>", "<", ">")
 REPLY_PIECES = ("<article>", "</article>", "<p>", "That's the right answer", "too high", "You have ", " left")
 PATH_PIECES = ("days/day", "/", "0", "7", "12", "x", ".py", "tests/", "")
-EVENT_KEYS = ("tool_input", "tool_name", "file_path")
+EVENT_KEYS = ("tool_input", "tool_name", "file_path", "notebook_path")
 
 
 def joined(pieces: tuple[str, ...]) -> st.SearchStrategy[str]:
@@ -67,10 +67,11 @@ def test_reply_verdict_is_always_a_known_verdict(page: str) -> None:
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)
 @given(hook_events)
 def test_hook_event_file_path_never_raises(event: dict[str, object]) -> None:
-    """Any event JSON yields a file path (maybe empty) and its classification without raising."""
-    edited = EditedFile.of(event)
-    assert isinstance(edited.path, str)
-    assert isinstance(edited.classified(), DayEdit | RepoEdit | OtherEdit)
+    """Any event JSON yields its edited paths (none, or non-empty strings), each classified without raising."""
+    paths = edited_paths(event)
+    assert all(isinstance(path, str) and path for path in paths)
+    for path in paths:
+        assert isinstance(EditedFile(path).classified(), DayEdit | RepoEdit | OtherEdit)
 
 
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)

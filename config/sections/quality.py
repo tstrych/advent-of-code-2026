@@ -70,7 +70,6 @@ class HookSettings(Section):
     max_blocks: PositiveInt = 3
     block_exit_code: PositiveInt = 2
     ruff_timeout_s: PositiveFloat = 20
-    tach_timeout_s: PositiveFloat = 30
     examples_timeout_s: PositiveFloat = 60
     check_timeout_s: PositiveFloat = 200
     quality_timeout_s: PositiveFloat = 100
@@ -78,13 +77,27 @@ class HookSettings(Section):
     ruff_report_chars: PositiveInt = 600
     report_chars: PositiveInt = 1500
     repo_code_dirs: tuple[str, ...] = ("config", "lib", "tools", "tests", ".claude/hooks")
-    architecture_hint: str = "Architecture: imports must follow the layers declared in tach.toml."
-    tests_hint: str = "Tests: fix the code (or the test, if the behaviour change was intended)."
+    repo_files: tuple[str, ...] = (
+        "days/conftest.py",
+        "days/__init__.py",
+        "pyproject.toml",
+        "tach.toml",
+        ".flake8",
+        "_typos.toml",
+        ".pre-commit-config.yaml",
+    )
+    edited_path_keys: tuple[str, ...] = ("file_path", "notebook_path")
+    examples_hint: str = "Examples: the day's examples must reproduce output/answers.json (aoc-check N --examples)."
+    tests_hint: str = (
+        "Tests (aoc-test, as prek runs it): fix the code (or the test, if the behaviour change was intended)."
+    )
     day_tests_hint: str = (
         "Day tests: fix a real bug in the solution; add the missing kinds or cases for coverage; never weaken a test."
     )
     slow_hint: str = "If SLOW: change the algorithm (see CLAUDE.md escape routes), don't micro-optimise."
-    quality_hint: str = "Quality: fix the reported lines properly (types, names, config, small functions)."
+    quality_hint: str = (
+        "Quality (aoc-lint, incl. tach architecture): fix the reported lines properly (types, names, config, sizes)."
+    )
 
 
 class TestingSettings(Section):

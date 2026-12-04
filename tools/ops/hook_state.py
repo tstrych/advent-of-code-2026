@@ -1,24 +1,42 @@
 """What the Claude Code hook (.claude/hooks/aoc_hook.py) remembers between events, and how it reads them.
 
-HookState is the dirty days / repo files since the last clean Stop (settings().paths.hook_state); EditedFile is
-the file a PostToolUse event names, mapped to its day or to repo code.
+HookState is the dirty days / repo files since the last clean Stop (settings().paths.hook_state), validated by
+pydantic on every read. edited_paths gives the file(s) a PostToolUse event names (Edit, Write, MultiEdit:
+`file_path`; NotebookEdit: `notebook_path`); EditedFile maps one to its day, to repo code or configuration
+(settings().hook.repo_code_dirs and repo_files), or to anything else.
 """
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
+
+from pydantic import BaseModel, Field, TypeAdapter
 
 from config.settings import project_root, settings
 
+type HookEvent = dict[str, object]
 
-@dataclass
-class HookState:
-    """Days edited since the last clean Stop, and how often Stop was blocked for them."""
 
-    dirty_days: list[int] = field(default_factory=list)
-    dirty_files: list[str] = field(default_factory=list)
+def parsed_event(text: str) -> HookEvent:
+    """The hook event JSON Claude Code writes to stdin, validated as an object."""
+    return TypeAdapter(HookEvent).validate_json(text)
+
+
+def edited_paths(event: HookEvent) -> tuple[str, ...]:
+    """The path(s) the tool call edited, from settings().hook.edited_path_keys of its tool_input (none if absent)."""
+    tool_input = event.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return ()
+    named = (tool_input.get(key) for key in settings().hook.edited_path_keys)
+    return tuple(path for path in named if isinstance(path, str) and path)
+
+
+class HookState(BaseModel):
+    """Days and repo files edited since the last clean Stop, and how often Stop was blocked for them."""
+
+    dirty_days: list[int] = Field(default_factory=list)
+    dirty_files: list[str] = Field(default_factory=list)
     blocks: int = 0
 
     @classmethod
@@ -28,27 +46,25 @@ class HookState:
 
     @classmethod
     def load(cls) -> HookState:
-        """Read the state file (fresh state if missing)."""
+        """Read and validate the state file (fresh state if missing)."""
         if not cls.path().exists():
             return cls()
-        stored = json.loads(cls.path().read_text())
-        dirty_days = [int(day) for day in stored["dirty_days"]]
-        dirty_files = [str(path) for path in stored["dirty_files"]]
-        return cls(dirty_days=dirty_days, dirty_files=dirty_files, blocks=int(stored["blocks"]))
+        return cls.model_validate_json(cls.path().read_text())
 
     def save(self) -> None:
         """Write the state file."""
-        snapshot = {"dirty_days": self.dirty_days, "dirty_files": self.dirty_files, "blocks": self.blocks}
-        self.path().write_text(json.dumps(snapshot))
+        self.path().write_text(self.model_dump_json())
 
     def track(self, edit: DayEdit | RepoEdit) -> None:
-        """Remember an edited day / repo file until the next clean Stop, and save."""
+        """Save this state plus an edited day / repo file, remembered until the next clean Stop."""
         match edit:
             case DayEdit(day=day):
-                self.dirty_days = sorted({*self.dirty_days, day})
+                days = sorted({*self.dirty_days, day})
+                self.model_copy(update={"dirty_days": days}).save()
             case RepoEdit(path=path):
-                self.dirty_files = sorted({*self.dirty_files, path.removeprefix(f"{project_root()}/")})
-        self.save()
+                relative = path.removeprefix(f"{project_root()}/")
+                files = sorted({*self.dirty_files, relative})
+                self.model_copy(update={"dirty_files": files}).save()
 
 
 @dataclass(frozen=True)
@@ -61,7 +77,7 @@ class DayEdit:
 
 @dataclass(frozen=True)
 class RepoEdit:
-    """An edited .py file under one of settings().hook.repo_code_dirs: the repo gate runs."""
+    """An edited repo .py file or gate configuration (settings().hook.repo_code_dirs, repo_files): the gate runs."""
 
     path: str
 
@@ -78,25 +94,21 @@ type Edit = DayEdit | RepoEdit | OtherEdit
 
 @dataclass(frozen=True)
 class EditedFile:
-    """The file an Edit/Write tool call touched, as given by Claude Code (absolute or repo-relative)."""
+    """A file a tool call touched, as given by Claude Code (absolute or repo-relative)."""
 
     path: str
 
-    @classmethod
-    def of(cls, event: dict[str, object]) -> EditedFile:
-        """The file_path of the tool call ("" if none)."""
-        tool_input = event.get("tool_input")
-        return cls(str(tool_input.get("file_path", "")) if isinstance(tool_input, dict) else "")
-
     def classified(self) -> Edit:
-        """A day file (with its day number), repo code, or anything else."""
+        """A day file (with its day number), repo code or configuration, or anything else."""
         _, found, rest = self.path.partition(f"{settings().paths.days}/day")
         digits, separator = rest[:2], rest[2:3]
         if found and len(digits) == len("NN") and digits.isdecimal() and separator == "/":
             return DayEdit(self.path, int(digits))
-        return RepoEdit(self.path) if self._is_repo_code() else OtherEdit(self.path)
+        return RepoEdit(self.path) if self._is_repo_edit() else OtherEdit(self.path)
 
-    def _is_repo_code(self) -> bool:
+    def _is_repo_edit(self) -> bool:
+        hook = settings().hook
         anchored = f"/{self.path}"
-        in_code_dir = any(f"/{folder}/" in anchored for folder in settings().hook.repo_code_dirs)
-        return in_code_dir and self.path.endswith(".py")
+        in_code_dir = any(f"/{folder}/" in anchored for folder in hook.repo_code_dirs)
+        is_repo_file = any(anchored.endswith(f"/{name}") for name in hook.repo_files)
+        return (in_code_dir and self.path.endswith(".py")) or is_repo_file
