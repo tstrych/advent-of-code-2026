@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from config.settings import project_root, settings
-from lib.parsing import strip_elements, strip_tags
+from lib.parsing import collapsed, strip_elements, strip_tags
 
 
 def project_key() -> str:
@@ -36,7 +36,7 @@ def without_command_noise(text: str) -> str:
 
 def clip(text: str, limit: int) -> str:
     """Whitespace collapsed to single spaces, cut to `limit` characters with an ellipsis."""
-    flat = " ".join(text.split())
+    flat = collapsed(text)
     return flat if len(flat) <= limit else f"{flat[:limit]}…"
 
 

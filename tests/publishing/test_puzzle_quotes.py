@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import project_root, settings
+from lib.parsing import collapsed
 from tests.conftest import DayReservations
 from tests.tools.test_guard import scan_staged
 from tools.day_files import input_files
@@ -57,12 +58,12 @@ def test_committed_files_quote_no_puzzle() -> None:
 def test_rewrapped_quote_is_found() -> None:
     """Breaking the copied paragraph into new lines does not hide it."""
     document = f"# Plan\n\nThe story says:\n{rewrapped(INVENTED_PUZZLE, NARROW)}\n\nSo we sum columns.\n"
-    assert quotes.quoted_passages(document, INVENTED_PUZZLE) == [quotes.collapsed(INVENTED_PUZZLE)]
+    assert quotes.quoted_passages(document, INVENTED_PUZZLE) == [collapsed(INVENTED_PUZZLE)]
 
 
 def test_short_overlap_passes() -> None:
     """A phrase shorter than settings().guard.quote_chars (a name, a unit, a short rule) is not a quote."""
-    phrase = quotes.collapsed(INVENTED_PUZZLE)[: settings().guard.quote_chars - 1]
+    phrase = collapsed(INVENTED_PUZZLE)[: settings().guard.quote_chars - 1]
     assert not quotes.quoted_passages(f"Paraphrase: {phrase} ...", INVENTED_PUZZLE)
 
 
