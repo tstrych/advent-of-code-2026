@@ -6,7 +6,7 @@ import pytest
 
 from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
-from tools.pipeline.ledger import NotMeasured, PartResult, SolvedEarlier, Stuck
+from tools.pipeline.ledger import NotMeasured, PartResult, RunMode, SolvedEarlier, Stuck
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.roles import Role, Spend
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus
@@ -26,11 +26,11 @@ def quiet(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(phase, "log", ignore_log)
 
 
-def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, *, dry: bool = False) -> SuiteResult:
+def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = RunMode.SUBMIT) -> SuiteResult:
     """The phase for a day whose two parts are solved."""
     outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
     agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite)
-    return phase.suite_for(DAY, settings().pipeline, outcomes, dry=dry, agents=agents)
+    return phase.suite_for(DAY, settings().pipeline, outcomes, mode, agents)
 
 
 def test_green_first_try_needs_no_fix_round() -> None:
@@ -73,7 +73,7 @@ def test_red_after_every_fix_round_is_red() -> None:
 def test_dry_run_skips_the_phase() -> None:
     """--no-submit never plans or runs tests."""
     fake_claude, fake_suite = FakeClaude(), FakeSuite([green_summary()])
-    suite = run_phase(fake_claude, fake_suite, dry=True)
+    suite = run_phase(fake_claude, fake_suite, RunMode.DRY)
     assert suite.status is SuiteStatus.SKIPPED
     assert not fake_claude.calls
     assert not fake_suite.runs
@@ -84,6 +84,6 @@ def test_stuck_part_skips_the_phase() -> None:
     fake_claude, fake_suite = FakeClaude(), FakeSuite([green_summary()])
     stuck = Stuck("no plan", 1, NotMeasured(), Spend())
     agents = phase.SuiteAgents(ask=fake_claude, run_suite=fake_suite)
-    suite = phase.suite_for(DAY, settings().pipeline, {1: stuck}, dry=False, agents=agents)
+    suite = phase.suite_for(DAY, settings().pipeline, {1: stuck}, RunMode.SUBMIT, agents)
     assert suite.status is SuiteStatus.SKIPPED
     assert not fake_claude.calls

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from enum import Enum
 
 from whenever import Instant
 
@@ -15,6 +16,19 @@ from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeResult
 from tools.pipeline.suite.roles import Cost, Role, RoleUsage, Spend, combine, no_cost
 from tools.publishing import agent_log
+
+
+class RunMode(Enum):
+    """How aoc-auto runs a day: submit to AoC, dry (part 1 only, nothing sent), or re-run (checked offline)."""
+
+    SUBMIT = "submit"
+    DRY = "dry"
+    RERUN = "rerun"
+
+    @property
+    def parts(self) -> tuple[int, ...]:
+        """The parts to solve: a dry run stops after part 1, whose answer it cannot submit to unlock part 2."""
+        return (1,) if self is RunMode.DRY else (1, 2)
 
 
 @dataclass(frozen=True)

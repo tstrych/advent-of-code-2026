@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
 from tools.pipeline import metrics, usage
-from tools.pipeline.ledger import PartResult, Seconds, Solved, SolvedEarlier, Stuck
+from tools.pipeline.ledger import PartResult, RunMode, Seconds, Solved, SolvedEarlier, Stuck
 from tools.pipeline.suite.roles import Role, RoleUsage, combine, split_lines, total_cost
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, red_digest, section_lines, subject_tag
 from tools.publishing import github
@@ -60,7 +60,7 @@ class DayReport:
     day: int
     outcomes: dict[int, PartResult]
     pipeline: PipelineSettings
-    dry: bool
+    mode: RunMode
     suite: SuiteResult
     tokens: usage.Usage = field(default_factory=dict)
 
@@ -77,9 +77,10 @@ class DayReport:
             failed = next(iter(stuck))
             return f"{self._failure_subject(failed, stuck[failed])} · {cost_tag}"
         rounds = solved_rounds(self.outcomes)
-        if self.dry:
+        if self.mode is RunMode.DRY:
             return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
-        verb = "re-solved (verified against accepted answers, not submitted)" if self.pipeline.rerun else "solved"
+        rerun = self.mode is RunMode.RERUN
+        verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
         tags = " · ".join(filter(None, (subject_tag(self.suite), cost_tag)))
         return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
@@ -102,7 +103,7 @@ class DayReport:
 
     def publish(self) -> str:
         """Push the day (when solved and green) and this e-mail to GitHub; dry runs and red suites push nothing."""
-        if self.dry:
+        if self.mode is RunMode.DRY:
             return "dry run, not published"
         if self.suite.status is SuiteStatus.RED:
             archived = github.archive_email(self.day, self.subject(), self.body())

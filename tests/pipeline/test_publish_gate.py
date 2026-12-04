@@ -10,7 +10,7 @@ from config.settings import settings
 from tests.pipeline.fakes import FakeClaude, FakeSuite, green_summary, red_summary
 from tools.kinds import SuiteSummary
 from tools.pipeline import metrics
-from tools.pipeline.ledger import PartResult, SolvedEarlier
+from tools.pipeline.ledger import PartResult, RunMode, SolvedEarlier
 from tools.pipeline.report import DayReport
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.verdict import SuiteResult
@@ -68,14 +68,14 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
 def day_report(suite: SuiteResult) -> DayReport:
     """A submit-mode report for a solved day with the given suite."""
     outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
-    return DayReport(DAY, outcomes, settings().pipeline, dry=False, suite=suite, tokens=suite.spend.tokens)
+    return DayReport(DAY, outcomes, settings().pipeline, RunMode.SUBMIT, suite=suite, tokens=suite.spend.tokens)
 
 
 def suite_with(*summaries: SuiteSummary) -> SuiteResult:
     """Run the phase against queued aoc-test summaries."""
     agents = phase.SuiteAgents(ask=FakeClaude(), run_suite=FakeSuite(list(summaries)))
     outcomes: dict[int, PartResult] = {1: SolvedEarlier("1"), 2: SolvedEarlier("2")}
-    return phase.suite_for(DAY, settings().pipeline, outcomes, dry=False, agents=agents)
+    return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 
 def test_green_suite_is_published_with_its_runs(spy: GitHubSpy) -> None:

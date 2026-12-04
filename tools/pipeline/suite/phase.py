@@ -16,7 +16,7 @@ from config.settings import prompt, settings
 from tools.kinds import SuiteSummary, missing_kinds
 from tools.pipeline.headless import ClaudeResult, claude
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import PartLedger, PartResult, RunStart, Stuck
+from tools.pipeline.ledger import PartLedger, PartResult, RunMode, RunStart, Stuck
 from tools.pipeline.suite.aoc_test import run_aoc_test
 from tools.pipeline.suite.roles import Role
 from tools.pipeline.suite.verdict import SuiteResult, SuiteStatus, empty_summary, passes, skipped
@@ -91,10 +91,10 @@ class SuitePhase:
 
 
 def suite_for(
-    day: int, pipeline: PipelineSettings, outcomes: dict[int, PartResult], *, dry: bool, agents: SuiteAgents
+    day: int, pipeline: PipelineSettings, outcomes: dict[int, PartResult], mode: RunMode, agents: SuiteAgents
 ) -> SuiteResult:
     """Run the test phase after a submit or re-run whose parts are all solved; skip it on dry runs and stuck parts."""
-    if dry:
+    if mode is RunMode.DRY:
         return skipped("dry run")
     stuck = [part for part, outcome in outcomes.items() if isinstance(outcome, Stuck)]
     if stuck:

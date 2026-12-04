@@ -73,19 +73,20 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     return pending
 
 
-def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int, ledger.PartResult]:
-    """Solve part 1 then part 2; stop at the first unsolved part.
+def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dict[int, ledger.PartResult]:
+    """Solve the mode's parts in order; stop at the first unsolved part.
 
-    Parts AoC already accepted are skipped, except on a re-run, whose whole point is to solve them again.
+    On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
-    solved = {} if pipeline.rerun else load_answers(day).get(settings().paths.input_file, {})
+    submitting = mode is ledger.RunMode.SUBMIT
+    solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
     outcomes: dict[int, ledger.PartResult] = {}
-    for part in (1, 2) if submit else (1,):
+    for part in mode.parts:
         earlier = solved.get(f"p{part}")
-        if earlier and submit:
+        if earlier:
             outcomes[part] = ledger.SolvedEarlier(str(earlier))
             continue
-        outcome = PartSolver(day, part, pipeline, submit=submit).solve()
+        outcome = PartSolver(day, part, pipeline, mode).solve()
         outcomes[part] = outcome
         if isinstance(outcome, ledger.Stuck):
             log(f"day{day:02d} p{part} STUCK: {outcome.reason}")
@@ -94,41 +95,50 @@ def solve_day(day: int, pipeline: PipelineSettings, *, submit: bool) -> dict[int
     return outcomes
 
 
-def run_day(day: int, pipeline: PipelineSettings, *, dry: bool) -> bool:
+def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> bool:
     """Scaffold, solve, test, report, record usage, publish and e-mail one day; True when a part is stuck."""
     new_day.scaffold(day)
-    outcomes = solve_day(day, pipeline, submit=not dry)
-    suite = suite_for(day, pipeline, outcomes, dry=dry, agents=SuiteAgents())
+    outcomes = solve_day(day, pipeline, mode)
+    suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
     part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
     report = DayReport(
         day,
         outcomes,
         pipeline,
-        dry=dry,
+        mode,
         suite=suite,
         tokens=usage.combine([*part_tokens, suite.spend.tokens]),
     )
     usage.record(day, report.tokens)
     published = report.publish()
-    if pipeline.rerun:
+    if mode is ledger.RunMode.RERUN:
         log(f"{report.subject()} | {published}")
     else:
         notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
     return bool(report.stuck_parts)
 
 
+def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
+    """The RunMode the CLI flags select (they are mutually exclusive)."""
+    if no_submit:
+        return ledger.RunMode.DRY
+    return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
+
+
 def main() -> None:
     """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
     parser.add_argument("day", nargs="?", type=int, default=0, help="one day only; default: catch up")
-    parser.add_argument("--no-submit", action="store_true")
-    parser.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--no-submit", action="store_true")
+    modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
     args = parser.parse_args()
-    pipeline = settings().pipeline.model_copy(update={"rerun": args.rerun})
-    catch_up = not (args.no_submit or args.rerun)
+    mode = run_mode(no_submit=args.no_submit, rerun=args.rerun)
+    pipeline = settings().pipeline
     log(pull_request.sync_base())
+    catch_up = mode is ledger.RunMode.SUBMIT
     days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
-    stuck = [run_day(day, pipeline, dry=args.no_submit) for day in days]
+    stuck = [run_day(day, pipeline, mode) for day in days]
     if any(stuck):
         fail(1)
 

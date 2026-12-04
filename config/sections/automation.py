@@ -19,7 +19,6 @@ class PipelineSettings(Section):
     budget_usd: PositiveFloat = 3
     claude_timeout_s: PositiveFloat = 2400
     grace_hours: NonNegativeFloat = 23.5
-    rerun: bool = False
     max_rounds: PositiveInt = 4
     max_submits: PositiveInt = 3
     rate_limit_sleep_s: PositiveFloat = 65

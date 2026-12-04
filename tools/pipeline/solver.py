@@ -19,7 +19,7 @@ from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline.headless import ClaudeResult, claude
 from tools.pipeline.journal import log
-from tools.pipeline.ledger import NextRound, PartLedger, RunStart, Seconds, Solved, Step, Stuck
+from tools.pipeline.ledger import NextRound, PartLedger, RunMode, RunStart, Seconds, Solved, Step, Stuck
 from tools.pipeline.suite.roles import Role
 from tools.runner import Answered, run_part
 from tools.runtime import python_executable
@@ -66,11 +66,11 @@ class PartSolver:
 
     accepted_verdicts: ClassVar[frozenset[Verdict]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
-    def __init__(self, day: int, part: int, pipeline: PipelineSettings, *, submit: bool) -> None:
-        """Set up a fresh ledger for the part; `submit` decides whether answers go to AoC."""
+    def __init__(self, day: int, part: int, pipeline: PipelineSettings, mode: RunMode) -> None:
+        """Set up a fresh ledger for the part; `mode` decides whether answers go to AoC, are checked offline, or not."""
         self.day = day
         self.part = part
-        self.submit = submit
+        self.mode = mode
         self._pipeline = pipeline
         self._tag = f"day{day:02d} p{part}"
         self._plan_prompt = pipeline.plan_commands[part - 1].format(day=day)
@@ -153,14 +153,14 @@ class PartSolver:
             self._ledger.history.append(f"round {round_no}: {problem}")
             self._plan_prompt = prompt("revise_after_problem").format(problem=problem, part=self.part, day=self.day)
             return NextRound()
-        if not self.submit:
+        if self.mode is RunMode.DRY:
             self._ledger.history.append(f"round {round_no}: answer {answer} (dry run, not submitted)")
             return self._ledger.solved(round_no, answer)
         return self._submit_answer(round_no, answer)
 
     def _submit_answer(self, round_no: int, answer: str) -> Step:
         """Submit step (waits out rate limits); a wrong answer sends the verdict back to the planner."""
-        rerun = self._pipeline.rerun
+        rerun = self.mode is RunMode.RERUN
         outcome = api.submit(self.day, self.part, answer, offline=rerun)
         self._ledger.submissions += 1
         while outcome.verdict is Verdict.RATE_LIMITED:
