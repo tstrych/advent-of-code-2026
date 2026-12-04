@@ -76,6 +76,8 @@ class VerifySettings(Section):
     scale_acceleration_min_slope: PositiveFloat = 1.5
     scale_acceleration_ratio: PositiveFloat = 1.5
     scale_min_fit_points: PositiveInt = 2
+    scale_too_fast_note: str = " | too fast to fit — use bigger sizes"
+    scale_accelerating_note: str = " ACCELERATING (exponential/state blow-up?)"
 
 
 class ParallelSettings(Section):

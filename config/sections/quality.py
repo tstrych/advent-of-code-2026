@@ -27,6 +27,11 @@ class LintSettings(Section):
     )
     none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
     none_allowed: tuple[str, ...] = ("tools/aoc/article.py::Article2Md.handle_starttag",)
+    check_command: str = "check"
+    mypy_no_files: str = "There are no .py[i] files"
+    python_location: str = ".py:"
+    deptry_code_prefix: str = "DEP"
+    deptry_code_digits: PositiveInt = 3
 
 
 class HookSettings(Section):
