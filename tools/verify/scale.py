@@ -19,7 +19,8 @@ from config.settings import settings
 from lib.parsing import lines
 from tools.answers import Part
 from tools.day_files import input_dir
-from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
+from tools.runner.launch import run_part
+from tools.runner.wire import Answered, Crashed, RunOutcome, TimedOut, Todo
 from tools.runtime import exit_with
 from tools.verify.fit import Timing, above_noise, fit_exponent, format_estimate, is_accelerating
 

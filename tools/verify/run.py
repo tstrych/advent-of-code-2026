@@ -23,7 +23,7 @@ from config.settings import settings
 from lib.parsing import lines
 from tools.answers import Part
 from tools.day_files import input_dir
-from tools.runner import solution_module
+from tools.runner.launch import solution_module
 from tools.runtime import allow_deep_recursion
 
 type KwValue = int | float | str

@@ -13,7 +13,7 @@ import pprint
 
 from config.settings import settings
 from tools.day_files import input_dir, solution_files
-from tools.runner import solution_module
+from tools.runner.launch import solution_module
 
 
 def capped_output(text: str) -> str:

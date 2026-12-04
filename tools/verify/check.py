@@ -20,7 +20,8 @@ from config.settings import settings
 from lib.answer import Answer
 from tools.answers import Part, PartAnswers, load_answers
 from tools.day_files import existing_days, input_dir, solution_files
-from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
+from tools.runner.launch import run_part
+from tools.runner.wire import Answered, Crashed, RunOutcome, TimedOut, Todo
 from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
 

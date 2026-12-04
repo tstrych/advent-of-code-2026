@@ -1,0 +1,51 @@
+"""Run one part of a day's solution in a subprocess (tools/verify/run.py), so the time budget is a hard limit."""
+
+from __future__ import annotations
+
+from typing import TypedDict, Unpack
+
+from config.settings import settings
+from tools.answers import Part
+from tools.process import Expired, run_in_root_within
+from tools.runner.wire import Crashed, RunOutcome, TimedOut, run_outcome
+from tools.runtime import python_executable
+
+
+def solution_module(day: int, name: str = "solve") -> str:
+    """Import path of a module in the day's solution package."""
+    return f"days.day{day:02d}.solution.{name}"
+
+
+class RunOptions(TypedDict, total=False):
+    """Optional knobs of run_part: keyword assignments (`name=value`), input truncation, run|diff mode."""
+
+    assignments: list[str]
+    lines: int
+    mode: str
+
+
+def run_part(
+    day: int,
+    part: Part,
+    filename: str,
+    timeout: float,
+    **options: Unpack[RunOptions],
+) -> RunOutcome:
+    """Run one part in a subprocess (so timeouts are hard)."""
+    mode = options.get("mode", "run")
+    cmd = [python_executable(), "-m", "tools.verify.run", str(day), str(part), filename, "--mode", mode]
+    for assignment in options.get("assignments", []):
+        cmd.extend(("--kw", assignment))
+    match options:
+        case {"lines": int() as line_count}:
+            cmd.extend(("--lines", str(line_count)))
+        case _:
+            pass
+    finished = run_in_root_within(cmd, timeout)
+    if isinstance(finished, Expired):
+        return TimedOut()
+    if not finished.succeeded:
+        tail = finished.stderr.strip().splitlines() or ["?"]
+        limits = settings().limits
+        return Crashed(" / ".join(tail[-limits.error_tail_lines :])[: limits.error_max_chars])
+    return run_outcome(finished.stdout)

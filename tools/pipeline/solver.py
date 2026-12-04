@@ -18,12 +18,12 @@ from tools.answers import Part
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.commands import check_command
-from tools.pipeline import ledger
+from tools.pipeline import journal, ledger
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
-from tools.pipeline.journal import log
 from tools.process import Completed, run_in_root
-from tools.runner import Answered, RunOutcome, run_part
+from tools.runner.launch import run_part
+from tools.runner.wire import Answered, RunOutcome
 
 
 def package_request(text: str, pipeline: PipelineSettings) -> str:
@@ -126,7 +126,7 @@ class PartSolver:
         """One headless Claude run, logged and recorded in the ledger."""
         planner = role is Role.PLAN
         model = self._pipeline.plan_model if planner else self._pipeline.impl_model
-        log(f"{self._tag} round {round_number}: {role} ({model})")
+        journal.log(f"{self._tag} round {round_number}: {role} ({model})")
         start = ledger.RunStart.now(self.part, round_number, role, model)
         reply = claude(instruction, self._plan_session if planner else NewSession(), model, self._pipeline)
         self._ledger.add_run(reply, start)
@@ -166,7 +166,7 @@ class PartSolver:
                 self._ledger.history.append(f"round {round_number}: implementer requests a package: {excerpt}")
                 return self._ledger.stuck(round_number, package_request(package, self._pipeline))
             case ledger.Problem(reason=problem):
-                log(f"{self._tag} {problem}")
+                journal.log(f"{self._tag} {problem}")
                 self._ledger.history.append(f"round {round_number}: {problem}")
                 revise = prompt("revise_after_problem")
                 self._plan_prompt = revise.format(problem=problem, part=self.part, day=self.day)
@@ -183,11 +183,11 @@ class PartSolver:
         outcome = api.submit(self.day, self.part, answer, offline=rerun)
         self._ledger.submissions += 1
         while outcome.verdict is Verdict.RATE_LIMITED:
-            log(f"{self._tag} {outcome}; sleeping {self._pipeline.rate_limit_sleep_s}s")
+            journal.log(f"{self._tag} {outcome}; sleeping {self._pipeline.rate_limit_sleep_s}s")
             time.sleep(self._pipeline.rate_limit_sleep_s)
             outcome = api.submit(self.day, self.part, answer)
         action = "checked against the accepted answer" if rerun else "submitted"
-        log(f"{self._tag} {action} {answer}: {outcome}")
+        journal.log(f"{self._tag} {action} {answer}: {outcome}")
         self._ledger.history.append(f"round {round_number}: {action} {answer} → {outcome}")
         if outcome.verdict in self.accepted_verdicts:
             return self._ledger.solved(round_number, answer)
