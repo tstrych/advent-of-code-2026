@@ -17,7 +17,9 @@ def run_aoc_test(day: int) -> SuiteSummary:
     command = [python_executable(), "-m", "tools.verify.testing", str(day)]
     timeout = settings().pipeline.suite_timeout_s
     try:
-        completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, timeout=timeout)
+        completed = subprocess.run(
+            command, cwd=project_root(), capture_output=True, text=True, timeout=timeout, check=False
+        )
     except subprocess.TimeoutExpired:
         return empty_summary(f"aoc-test {day} timed out after {timeout:.0f}s")
     try:

@@ -72,7 +72,7 @@ def run_plugin(folder: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     plugin = settings().testing.report_plugin
     command = [python_executable(), "-m", "pytest", "-p", plugin, "-q", "-p", "no:randomly"]
     command.extend((*extra, str(folder)))
-    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True)
+    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
 
 
 @pytest.mark.unit

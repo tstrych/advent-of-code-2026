@@ -44,7 +44,9 @@ def check_examples(day: int) -> str:
     """The one-line verdict of `aoc-check DAY --examples -v`."""
     command = [python_executable(), "-m", "tools.verify.check", str(day), "--examples", "-v"]
     timeout = settings().limits.example_hang_timeout_s * 2
-    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, timeout=timeout)
+    completed = subprocess.run(
+        command, cwd=project_root(), capture_output=True, text=True, timeout=timeout, check=False
+    )
     return completed.stdout.strip()
 
 

@@ -93,7 +93,7 @@ def toy_day(reservations: DayReservations) -> int:
 def aoc_test(day: int) -> subprocess.CompletedProcess[str]:
     """`aoc-test DAY`, as the hook and the pipeline run it."""
     command = [python_executable(), "-m", "tools.verify.testing", str(day), "-p", "no:randomly"]
-    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True)
+    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
 
 
 def test_full_suite_is_green(throwaway_day: DayReservations) -> None:

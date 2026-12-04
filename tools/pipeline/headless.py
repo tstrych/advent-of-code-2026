@@ -73,7 +73,7 @@ def claude(instruction: str, session: str, model: str, pipeline: PipelineSetting
     command = _command(instruction, session, model, pipeline)
     try:
         completed = subprocess.run(
-            command, cwd=project_root(), capture_output=True, text=True, timeout=pipeline.claude_timeout_s
+            command, cwd=project_root(), capture_output=True, text=True, timeout=pipeline.claude_timeout_s, check=False
         )
     except subprocess.TimeoutExpired:
         return ClaudeResult(reply="claude timed out", is_error=True)

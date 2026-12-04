@@ -128,6 +128,7 @@ class PartSolver:
             cwd=project_root(),
             capture_output=True,
             text=True,
+            check=False,
         )
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
         self._ledger.runtime = real_run.get("seconds", self._ledger.runtime)
