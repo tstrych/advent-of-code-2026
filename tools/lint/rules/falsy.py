@@ -4,8 +4,9 @@ Two precise patterns, both in plain ast:
   - a parameter defaulting to 0, 0.0 or "" that the function body tests for truth (`if x`, `not x`, `x or y`,
     `a if x else b`, `while x`): the default means "not given", so it wants a variant, a split function or
     argparse presence handling instead;
-  - a function annotated `-> str` or `-> int` that returns a literal "" or 0 in one branch and a computed value
-    in another: the literal means "nothing", so it wants a typed result or an exception instead.
+  - a function annotated `-> str` that returns a literal "" in one branch and a computed value in another: the
+    literal means "nothing", so it wants a typed result or an exception instead. Integer returns are left alone:
+    0 is the honest result of counting or summing nothing.
 """
 
 from __future__ import annotations
@@ -76,7 +77,7 @@ def _parameter_findings(function: Function, qualname: str) -> Iterator[ScopedFin
 
 def _return_findings(function: Function, qualname: str) -> Iterator[ScopedFinding]:
     returned = function.returns
-    if not (isinstance(returned, ast.Name) and returned.id in {"str", "int"}):
+    if not (isinstance(returned, ast.Name) and returned.id == "str"):
         return
     statements = [node for node in _own_nodes(function) if isinstance(node, ast.Return)]
     expressions = [statement.value for statement in statements if statement.value]

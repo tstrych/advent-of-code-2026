@@ -65,14 +65,13 @@ FALSY_SOURCE = textwrap.dedent(
 
 
 def test_finds_tested_defaults_and_mixed_returns() -> None:
-    """Defaults of 0 / "" / 0.0 tested for truth, and str/int functions mixing a literal "" or 0 with values."""
+    """Defaults of 0 / "" / 0.0 tested for truth, and str functions mixing "" with values; a count of 0 is real."""
     found = [(finding.qualname, finding.line, finding.message) for finding in falsy.falsy_findings(FALSY_SOURCE)]
     assert found == [
         ("tail", 2, "parameter keep_chars defaults to 0 and is tested for truth"),
         ("emit", 6, "parameter note defaults to '' and is tested for truth"),
         ("scaled", 12, "parameter factor defaults to 0.0 and is tested for truth"),
         ("label", 22, "returns '' in one branch and a computed str in another"),
-        ("total", 28, "returns 0 in one branch and a computed int in another"),
         ("Box.size", 39, "parameter extra defaults to 0 and is tested for truth"),
     ]
 
