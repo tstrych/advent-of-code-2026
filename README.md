@@ -103,7 +103,7 @@ acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
 | Runtime type checks | [beartype](https://github.com/beartype/beartype) during every test run | same | annotations are verified at runtime, so they can't silently lie | ✅ |
 | Random test order | [pytest-randomly](https://github.com/pytest-dev/pytest-randomly) | same | hidden shared state between tests surfaces before it becomes flaky | ✅ |
 | Penetration | n/a: solutions have no untrusted input or network surface | tries to sneak secrets, home paths and puzzle files past `aoc-guard`, feeds malicious hook events | the publishing safety net is attacked on purpose, not just trusted | ✅ guard rules · ✅ hook-event fuzz |
-| Threat modeling | n/a | `docs/THREAT_MODEL.md`: cookie, SMTP credentials, publishing, the unattended agent, supply chain, each mapped to its test | risks are written down and every one has a mitigation and a test | 🔜 |
+| Threat modeling | n/a | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): cookie, SMTP credentials, OAuth token, puzzle text, prompt injection, supply chain, cost, AoC traffic, each mapped to its test | risks are written down and every one has a mitigation and a test (known gaps listed there) | ✅ |
 | Usability, UI/UX | n/a: no UI | partly: CLI help text and error messages get functional tests | there is no graphical UI to test | 🔜 |
 
 ### How tests are applied to each day
