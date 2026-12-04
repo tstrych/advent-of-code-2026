@@ -49,7 +49,8 @@
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
 
 ## Architecture (enforced by tach, see `tach.toml`)
-- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user) sit under everything.
+- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user, also `git()`) sit under everything;
+  `tools.commands` builds the aoc-check / aoc-lint / aoc-test command lines, `config.settings.repo_relative` makes paths repo-relative.
 - `tools/` layers: `day_files` (a day's paths) / `answers` (answers.json) / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
   gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `day_files` and `lib`; `lib` is the one home of text parsing. `days` may import
