@@ -95,8 +95,8 @@ def solve_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> dic
     return outcomes
 
 
-def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> bool:
-    """Scaffold, solve, test, report, record usage, publish and e-mail one day; True when a part is stuck."""
+def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> DayReport:
+    """Scaffold, solve, test, report, record usage, publish and e-mail one day; returns the day's report."""
     new_day.scaffold(day)
     outcomes = solve_day(day, pipeline, mode)
     suite = suite_for(day, pipeline, outcomes, mode, SuiteAgents())
@@ -115,7 +115,7 @@ def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode) -> bool:
         log(f"{report.subject()} | {published}")
     else:
         notify.send(report.subject(), f"{report.body()}\nGitHub: {published}")
-    return bool(report.stuck_parts)
+    return report
 
 
 def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
@@ -138,8 +138,8 @@ def main() -> None:
     log(pull_request.sync_base())
     catch_up = mode is ledger.RunMode.SUBMIT
     days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
-    stuck = [run_day(day, pipeline, mode) for day in days]
-    if any(stuck):
+    reports = [run_day(day, pipeline, mode) for day in days]
+    if any(report.stuck_parts for report in reports):
         fail(1)
 
 
