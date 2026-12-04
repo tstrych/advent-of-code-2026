@@ -54,26 +54,6 @@ def has_archived_email(day: int) -> bool:
     return any(output_files(day).emails.glob("*.md"))
 
 
-def _is_name(text: str) -> bool:
-    letters = "".join(char for char in text if char not in "_.-")
-    return bool(text) and (not letters or letters.isalnum())
-
-
-class NotGitHubRemoteError(ValueError):
-    """A remote URL that does not name a GitHub `owner/name` repository."""
-
-
-def github_repo(remote_url: str) -> str:
-    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git); NotGitHubRemoteError otherwise."""
-    _, host, after_host = remote_url.partition("github.com")
-    owner, slash, name_with_suffix = after_host[1:].partition("/")
-    name = name_with_suffix.removesuffix(".git") or name_with_suffix
-    on_github = bool(host) and after_host[:1] in {":", "/"}
-    if not (on_github and slash and _is_name(owner) and _is_name(name)):
-        raise NotGitHubRemoteError(f"expected a github.com/<owner>/<name> remote, got {remote_url!r}")
-    return f"{owner}/{name}"
-
-
 def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
     """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
