@@ -31,6 +31,7 @@ from collections.abc import Callable, Mapping
 from config.settings import project_root, settings
 from tools.lint import rules, size, stages
 from tools.lint.comments import comment_issues
+from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
 type RepoStage = Callable[[], list[str]]
@@ -87,7 +88,7 @@ def main() -> None:
     try:
         issues = collect_issues(paths, fix=not args.no_fix, repo_wide=not args.paths)
     except FileNotFoundError as missing_tool:
-        parser.exit(1, f"{missing_tool}\n")
+        fail(str(missing_tool))
     if not issues:
         print("quality: clean")
         return
@@ -95,7 +96,7 @@ def main() -> None:
     print("\n".join(issues[: args.max]))
     if len(issues) > args.max:
         print(f"... {len(issues) - args.max} more (aoc-lint --max {len(issues)})")
-    parser.exit(1)
+    exit_with(1)
 
 
 if __name__ == "__main__":

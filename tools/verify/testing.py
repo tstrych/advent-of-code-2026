@@ -25,7 +25,7 @@ from config.settings import project_root, settings
 from tools.common import day_dir, solution_dir
 from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
 from tools.process import run_attached, run_in_root
-from tools.runtime import python_executable
+from tools.runtime import exit_with, python_executable
 
 type CoverageReport = dict[str, dict[str, dict[str, dict[str, float]]]]
 
@@ -154,8 +154,8 @@ def main() -> None:
     _, pytest_args = parser.parse_known_args()
     if pytest_args and pytest_args[0].isdecimal():
         green = run_day(int(pytest_args[0]), pytest_args[1:])
-        parser.exit(0 if green else 1)
-    parser.exit(run_attached(pytest_command(pytest_args)))
+        exit_with(0 if green else 1)
+    exit_with(run_attached(pytest_command(pytest_args)))
 
 
 if __name__ == "__main__":

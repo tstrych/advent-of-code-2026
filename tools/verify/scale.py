@@ -19,6 +19,7 @@ from config.settings import settings
 from lib.parsing import lines
 from tools.common import input_dir
 from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
+from tools.runtime import exit_with
 from tools.verify.fit import Point, above_noise, fit_exponent, format_duration, is_accelerating
 
 
@@ -151,10 +152,10 @@ def main() -> None:
         points, timings = measure(probe, sizes)
     except ScaleCrashError as crash:
         print(crash)
-        parser.exit(1)
+        exit_with(1)
     summary, passed = summarize(probe, sizes, points, args.target)
     print(f"{probe.label} {' '.join(timings)}{summary}")
-    parser.exit(0 if passed else 1)
+    exit_with(0 if passed else 1)
 
 
 if __name__ == "__main__":

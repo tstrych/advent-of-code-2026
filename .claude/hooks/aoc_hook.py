@@ -21,7 +21,7 @@ from tools.common import day_dir
 from tools.ops.hook_state import EditedFile, HookState
 from tools.ops.new_day import day_tests_dir
 from tools.process import Expired, run_in_root_within
-from tools.runtime import python_executable, read_stdin, warn
+from tools.runtime import exit_with, python_executable, read_stdin, warn
 
 
 class Check(NamedTuple):
@@ -153,7 +153,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=("post", "stop"))
     event: dict[str, object] = json.loads(read_stdin() or "{}")
-    parser.exit(post(event) if parser.parse_args().stage == "post" else stop())
+    exit_with(post(event) if parser.parse_args().stage == "post" else stop())
 
 
 if __name__ == "__main__":

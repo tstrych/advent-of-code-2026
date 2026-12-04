@@ -1,6 +1,7 @@
 """The single home of `sys`: the running interpreter, the standard streams and the recursion limit.
 
-Everything else uses argparse for arguments and `fail(message)` to stop with an error.
+Everything else uses argparse for arguments, `fail(message)` to stop with an error and `exit_with(status)` to
+stop with a given exit status; nothing else calls sys.exit, parser.exit or raises SystemExit (lint rule EXIT001).
 """
 
 from __future__ import annotations
@@ -29,6 +30,12 @@ def allow_deep_recursion(limit: int) -> None:
     sys.setrecursionlimit(limit)
 
 
-def fail(message: str | int = 1) -> Never:
-    """Stop the process: a message goes to stderr with exit status 1, a number is the exit status."""
-    sys.exit(message)
+def fail(message: str) -> Never:
+    """Stop the process with an error: the message goes to stderr, the exit status is 1."""
+    warn(message)
+    sys.exit(1)
+
+
+def exit_with(status: int) -> Never:
+    """Stop the process with this exit status and nothing printed."""
+    sys.exit(status)

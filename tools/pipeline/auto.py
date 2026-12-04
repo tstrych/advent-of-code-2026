@@ -37,7 +37,7 @@ from tools.pipeline.review.phase import ReviewAgents, review_for
 from tools.pipeline.solver import PartSolver
 from tools.pipeline.suite.phase import SuiteAgents, suite_for
 from tools.publishing import pull_request
-from tools.runtime import fail
+from tools.runtime import exit_with
 
 
 class OutsideEventError(LookupError):
@@ -144,7 +144,7 @@ def main() -> None:
     days = [args.day] if args.day else scheduled_days(pipeline, Instant.now(), catch_up=catch_up)
     reports = [run_day(day, pipeline, mode) for day in days]
     if any(report.stuck_parts for report in reports):
-        fail(1)
+        exit_with(1)
 
 
 if __name__ == "__main__":

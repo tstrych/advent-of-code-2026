@@ -24,7 +24,7 @@ from config.settings import project_root, settings
 from tools.aoc import cookie
 from tools.ops import notify
 from tools.process import run_in_root
-from tools.runtime import fail
+from tools.runtime import exit_with
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,7 @@ def main() -> None:
         return
     print(f"aoc-guard: BLOCKED, {len(findings)} finding(s)")
     print("\n".join(map(str, findings)))
-    fail(1)
+    exit_with(1)
 
 
 if __name__ == "__main__":

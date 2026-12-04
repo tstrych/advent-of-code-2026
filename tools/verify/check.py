@@ -19,6 +19,7 @@ from typing import ClassVar
 from config.settings import project_root, settings
 from tools.common import Answer, PartAnswers, input_dir, load_answers, solution_dir
 from tools.runner import Answered, Crashed, RunResult, TimedOut, Todo, run_part
+from tools.runtime import exit_with
 from tools.verify.run import DiffVerdict
 
 
@@ -173,7 +174,7 @@ def main() -> None:
         parser.error("give a day or --all")
     options = CheckOptions(examples_only=args.examples, diff=args.diff, timeout=args.timeout, verbose=args.verbose)
     outcomes = [check_day(day, options) for day in days]
-    parser.exit(0 if all(outcomes) else 1)
+    exit_with(0 if all(outcomes) else 1)
 
 
 if __name__ == "__main__":
