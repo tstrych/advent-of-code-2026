@@ -23,6 +23,7 @@ __pycache__/
 coverage.xml
 htmlcov/
 mutants/
+.benchmarks/
 .tach/
 .DS_Store
 
