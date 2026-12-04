@@ -14,13 +14,13 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 from typing import NamedTuple
 
 from config.settings import project_root, settings
 from tools.common import day_dir
 from tools.ops.hook_state import EditedFile, HookState
 from tools.ops.new_day import day_tests_dir
+from tools.process import Expired, run_in_root_within
 from tools.runtime import python_executable, read_stdin, warn
 
 
@@ -34,13 +34,10 @@ class Check(NamedTuple):
 
 def run(command: list[str], timeout: float) -> tuple[int, str]:
     """Run in the project root; return (exit code, combined output)."""
-    try:
-        completed = subprocess.run(
-            command, cwd=project_root(), capture_output=True, text=True, timeout=timeout, check=False
-        )
-    except subprocess.TimeoutExpired:
+    completed = run_in_root_within(command, timeout)
+    if isinstance(completed, Expired):
         return 1, " ".join([*command[1:3], "hook timeout"])
-    return completed.returncode, (completed.stdout + completed.stderr).strip()
+    return completed.status, completed.output.strip()
 
 
 def ruff_report(edited: EditedFile) -> str:

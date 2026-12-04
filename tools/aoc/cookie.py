@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import subprocess
-
 from config.settings import settings
+from tools.process import run_in_root
 from tools.runtime import fail
 
 
@@ -31,12 +30,7 @@ def session() -> str:
 
 def keychain(service: str) -> str:
     """Password of a macOS Keychain generic-password item, or "" if missing/empty."""
-    lookup = subprocess.run(
-        ["security", "find-generic-password", "-s", service, "-w"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if lookup.returncode != 0:
+    lookup = run_in_root(["security", "find-generic-password", "-s", service, "-w"])
+    if not lookup.succeeded:
         return ""
     return lookup.stdout.strip()

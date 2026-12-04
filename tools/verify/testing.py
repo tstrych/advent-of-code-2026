@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from enum import IntEnum
@@ -25,6 +24,7 @@ from pathlib import Path
 from config.settings import project_root, settings
 from tools.common import day_dir, solution_dir
 from tools.kinds import KindRun, SuiteSummary, read_kind_run, red_reasons, save_summary, summary_line
+from tools.process import run_attached, run_in_root
 from tools.runtime import python_executable
 
 type CoverageReport = dict[str, dict[str, dict[str, dict[str, float]]]]
@@ -126,10 +126,10 @@ def run_pytest(day: int, extra: list[str]) -> DayRun:
     with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=project_root()) as scratch_dir:
         scratch = Path(scratch_dir)
         command = day_command(day, scratch, extra)
-        completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
-        report = (completed.stdout + completed.stderr).strip()
+        completed = run_in_root(command)
+        report = completed.output.strip()
         kinds = read_kind_run(scratch / testing.kind_summary_file)
-        return DayRun(completed.returncode, report, kinds, day_coverage(scratch / testing.coverage_file))
+        return DayRun(completed.status, report, kinds, day_coverage(scratch / testing.coverage_file))
 
 
 def run_day(day: int, extra: list[str]) -> bool:
@@ -155,8 +155,7 @@ def main() -> None:
     if pytest_args and pytest_args[0].isdecimal():
         green = run_day(int(pytest_args[0]), pytest_args[1:])
         parser.exit(0 if green else 1)
-    completed = subprocess.run(pytest_command(pytest_args), cwd=project_root(), check=False)
-    parser.exit(completed.returncode)
+    parser.exit(run_attached(pytest_command(pytest_args)))
 
 
 if __name__ == "__main__":

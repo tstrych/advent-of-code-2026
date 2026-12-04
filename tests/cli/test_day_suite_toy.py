@@ -6,15 +6,13 @@ which the toy day does not have: that test is skipped (as on CI), not failed.
 
 from __future__ import annotations
 
-import subprocess
-
 import pytest
 
-from config.settings import project_root
 from tests.conftest import DayReservations
 from tools.common import day_dir, input_dir, save_answers, solution_dir
 from tools.kinds import load_summary
 from tools.ops.new_day import create_files, day_tests_dir
+from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
 
 pytestmark = pytest.mark.functional
@@ -90,10 +88,10 @@ def toy_day(reservations: DayReservations) -> int:
     return day
 
 
-def aoc_test(day: int) -> subprocess.CompletedProcess[str]:
+def aoc_test(day: int) -> Completed:
     """`aoc-test DAY`, as the hook and the pipeline run it."""
     command = [python_executable(), "-m", "tools.verify.testing", str(day), "-p", "no:randomly"]
-    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
+    return run_in_root(command)
 
 
 def test_full_suite_is_green(throwaway_day: DayReservations) -> None:
@@ -101,7 +99,7 @@ def test_full_suite_is_green(throwaway_day: DayReservations) -> None:
     day = toy_day(throwaway_day)
     completed = aoc_test(day)
     verdict = completed.stdout.strip().splitlines()[-1]
-    assert completed.returncode == 0, completed.stdout
+    assert completed.succeeded, completed.stdout
     assert verdict.startswith(f"{day_dir(day).name} tests GREEN | unit 1 · functional 1 · acceptance 1/2")
     assert verdict.endswith("| coverage 100%")
     assert load_summary(day)["green"]
@@ -112,6 +110,6 @@ def test_missing_kind_is_red(throwaway_day: DayReservations) -> None:
     day = toy_day(throwaway_day)
     (day_tests_dir(day) / "test_fuzz.py").unlink()
     completed = aoc_test(day)
-    assert completed.returncode == 1
+    assert completed.status == 1
     assert completed.stdout.strip().endswith("| missing fuzz")
     assert not load_summary(day)["green"]

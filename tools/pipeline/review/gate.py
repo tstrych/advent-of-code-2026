@@ -7,11 +7,11 @@ working tree against HEAD for days/dayNN plus the day's new (untracked, not igno
 
 from __future__ import annotations
 
-import subprocess
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
 from tools.common import day_dir
+from tools.process import Expired, run_in_root, run_in_root_within
 
 
 @dataclass(frozen=True)
@@ -25,26 +25,15 @@ class GateRun:
 def run_gate() -> GateRun:
     """Run the gate from scratch; red when it exits non-zero or times out."""
     pipeline = settings().pipeline
-    try:
-        completed = subprocess.run(
-            list(pipeline.gate_command),
-            cwd=project_root(),
-            capture_output=True,
-            text=True,
-            timeout=pipeline.gate_timeout_s,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
+    completed = run_in_root_within(pipeline.gate_command, pipeline.gate_timeout_s)
+    if isinstance(completed, Expired):
         return GateRun(green=False, output=f"the gate timed out after {pipeline.gate_timeout_s:.0f}s")
-    output = (completed.stdout + completed.stderr).strip()[-pipeline.gate_output_chars :]
-    return GateRun(green=completed.returncode == 0, output=output)
+    output = completed.output.strip()[-pipeline.gate_output_chars :]
+    return GateRun(green=completed.succeeded, output=output)
 
 
 def _git(*arguments: str) -> str:
-    completed = subprocess.run(
-        [settings().publishing.git, *arguments], cwd=project_root(), capture_output=True, text=True, check=False
-    )
-    return completed.stdout.strip()
+    return run_in_root([settings().publishing.git, *arguments]).stdout.strip()
 
 
 def day_changes(day: int) -> str:

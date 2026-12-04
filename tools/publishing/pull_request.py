@@ -8,29 +8,25 @@ it at the start of the next run.
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 from whenever import Instant
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tools.clock import file_stamp
+from tools.process import CommandFailedError, run_in_root
 
 
 class PublishError(RuntimeError):
     """A git or gh step failed; the message names the step and its error output."""
 
 
-def _run(*command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(list(command), cwd=project_root(), capture_output=True, text=True, check=False)
-
-
 def _checked(step: str, *command: str) -> str:
-    completed = _run(*command)
-    if completed.returncode:
-        error_output = (completed.stderr or completed.stdout).strip()
-        raise PublishError(f"{step} failed: {error_output[: settings().publishing.push_error_chars]}")
-    return completed.stdout.strip()
+    try:
+        return run_in_root(command).checked()
+    except CommandFailedError as failure:
+        reason = str(failure)[: settings().publishing.push_error_chars]
+        raise PublishError(f"{step} failed: {reason}") from failure
 
 
 def sync_base() -> str:

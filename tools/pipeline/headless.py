@@ -9,12 +9,12 @@ pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/r
 from __future__ import annotations
 
 import json
-import subprocess
 from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
-from config.settings import project_root, prompt
+from config.settings import prompt
 from tools.pipeline import usage
+from tools.process import Expired, run_in_root_within
 
 
 @dataclass(frozen=True)
@@ -96,11 +96,8 @@ def _json_object(stdout: str) -> dict[str, object]:
 def claude(instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeResult:
     """Run the Claude Code CLI headless with the unattended permissions, in a new or a resumed session."""
     command = _command(instruction, session, model, pipeline)
-    try:
-        completed = subprocess.run(
-            command, cwd=project_root(), capture_output=True, text=True, timeout=pipeline.claude_timeout_s, check=False
-        )
-    except subprocess.TimeoutExpired:
+    completed = run_in_root_within(command, pipeline.claude_timeout_s)
+    if isinstance(completed, Expired):
         return ClaudeResult(reply="claude timed out", is_error=True)
     try:
         return ClaudeResult.from_json(_json_object(completed.stdout))

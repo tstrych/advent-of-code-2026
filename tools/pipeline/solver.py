@@ -9,18 +9,18 @@ Budgets, models and commands come from the PipelineSettings passed in; revision 
 
 from __future__ import annotations
 
-import subprocess
 import time
 from typing import ClassVar
 
 from config.sections.automation import PipelineSettings
-from config.settings import project_root, prompt, settings
+from config.settings import prompt, settings
 from tools.aoc import api
 from tools.aoc.attempts import Verdict
 from tools.pipeline.headless import ClaudeResult, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
 from tools.pipeline.ledger import NextRound, PartLedger, RunMode, RunStart, Seconds, Solved, Step, Stuck
 from tools.pipeline.suite.roles import Role
+from tools.process import Completed, run_in_root
 from tools.runner import Answered, run_part
 from tools.runtime import python_executable
 
@@ -60,12 +60,12 @@ def _requested_package(reply: str, check_output: str, marker: str) -> str:
     return f"{marker} {module}: solution imports it, not installed"
 
 
-def _implementation_problem(reply: ClaudeResult, check: subprocess.CompletedProcess[str], answer: str) -> str:
+def _implementation_problem(reply: ClaudeResult, check: Completed, answer: str) -> str:
     """Why the implementation round failed, or "" when the check passes with an answer."""
     excerpt_chars = settings().pipeline.excerpt_chars
     if reply.gave_up:
         return f"The implementer gave up: {reply.reply[:excerpt_chars]}"
-    if check.returncode != 0 or not answer:
+    if not check.succeeded or not answer:
         return f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}"
     return ""
 
@@ -130,15 +130,9 @@ class PartSolver:
             return self._ledger.stuck(round_no, f"Opus (planner) couldn't produce a plan: {excerpt}")
         return NextRound()
 
-    def _verify(self) -> tuple[subprocess.CompletedProcess[str], str]:
+    def _verify(self) -> tuple[Completed, str]:
         """`tools.check` for the day plus the real-input answer ("" when none); its runtime goes to the ledger."""
-        check = subprocess.run(
-            [python_executable(), "-m", "tools.verify.check", str(self.day)],
-            cwd=project_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        check = run_in_root([python_executable(), "-m", "tools.verify.check", str(self.day)])
         match run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s):
             case Answered(ans=answer, seconds=seconds):
                 self._ledger.runtime = Seconds(seconds)

@@ -6,12 +6,11 @@ Every tool runs with NO_COLOR set, so its output is plain text.
 
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 from dataclasses import dataclass
 
-from config.settings import project_root, settings
+from config.settings import settings
+from tools.process import run_in_root
 from tools.runtime import python_executable
 
 
@@ -46,12 +45,8 @@ class Tool:
 
     def output(self, *arguments: str) -> tuple[int, str]:
         """(exit code, stdout + stderr)."""
-        environment = {**os.environ, "NO_COLOR": "1"}
-        command = [self.executable, *arguments]
-        completed = subprocess.run(
-            command, cwd=project_root(), capture_output=True, text=True, check=False, env=environment
-        )
-        return completed.returncode, completed.stdout + completed.stderr
+        completed = run_in_root([self.executable, *arguments])
+        return completed.status, completed.output
 
     def issues(self, *arguments: str) -> list[str]:
         """The non-blank output lines of a failed run ([] when the tool exits 0)."""

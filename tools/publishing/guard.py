@@ -18,12 +18,12 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import re
-import subprocess
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
 from tools.aoc import cookie
 from tools.ops import notify
+from tools.process import run_in_root
 from tools.runtime import fail
 
 
@@ -41,9 +41,7 @@ class Finding:
 
 
 def _git(*arguments: str) -> str:
-    command = ["git", *arguments]
-    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
-    return completed.stdout
+    return run_in_root([settings().publishing.git, *arguments]).stdout
 
 
 def known_secrets() -> list[str]:

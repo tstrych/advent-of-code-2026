@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
-from config.settings import project_root, settings
+from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, TestKind, red_reasons, summary_line
+from tools.process import Completed, run_in_root
 from tools.runtime import python_executable
 from tools.verify import testing
 from tools.verify.kind_report import KindReport, Outcome, next_outcome, registered_kinds
@@ -67,12 +67,12 @@ def green_summary() -> SuiteSummary:
     return SuiteSummary(green=True, kinds=tallies, coverage=100, failures=[])
 
 
-def run_plugin(folder: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+def run_plugin(folder: Path, *extra: str) -> Completed:
     """Run pytest with the kind plugin on one folder, in file order."""
     plugin = settings().testing.report_plugin
     command = [python_executable(), "-m", "pytest", "-p", plugin, "-q", "-p", "no:randomly"]
     command.extend((*extra, str(folder)))
-    return subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
+    return run_in_root(command)
 
 
 @pytest.mark.unit
@@ -157,7 +157,7 @@ class TestPluginRun:
         (project_scratch / "test_marked.py").write_text(MARKED_TESTS)
         summary_path = project_scratch / settings().testing.kind_summary_file
         completed = run_plugin(project_scratch, f"--kind-summary={summary_path}")
-        assert completed.returncode == pytest.ExitCode.TESTS_FAILED
+        assert completed.status == pytest.ExitCode.TESTS_FAILED
         rows = [line.split() for line in completed.stdout.splitlines()]
         assert ["kind", *Outcome] in rows
         assert [UNIT, "1", "1", "0"] in rows
@@ -176,5 +176,5 @@ class TestPluginRun:
         """Zero or several kinds is a usage error naming the test and what it has."""
         (project_scratch / "test_offender.py").write_text(source)
         completed = run_plugin(project_scratch)
-        assert completed.returncode == pytest.ExitCode.USAGE_ERROR
+        assert completed.status == pytest.ExitCode.USAGE_ERROR
         assert f"test_offender.py::{offender}" in completed.stderr

@@ -14,7 +14,6 @@ blocked is unstaged and reported, and nothing is pushed.
 from __future__ import annotations
 
 import argparse
-import subprocess
 from pathlib import Path
 
 from whenever import Instant
@@ -22,20 +21,17 @@ from whenever import Instant
 from config.settings import project_root, settings
 from tools.clock import file_stamp
 from tools.common import day_dir, output_dir
+from tools.process import Completed, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
 from tools.runtime import python_executable
 
 
-def _run(*command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(list(command), cwd=project_root(), capture_output=True, text=True, check=False)
+def _git(*arguments: str) -> Completed:
+    return run_in_root([settings().publishing.git, *arguments])
 
 
-def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return _run(settings().publishing.git, *arguments)
-
-
-def _first_line(completed: subprocess.CompletedProcess[str]) -> str:
+def _first_line(completed: Completed) -> str:
     lines = completed.stdout.strip().splitlines()
     return lines[0] if lines else "(no output)"
 
@@ -46,9 +42,9 @@ def _relative(path_text: object) -> str:
 
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
-    check = _first_line(_run(python_executable(), "-m", "tools.verify.check", str(day)))
+    check = _first_line(run_in_root([python_executable(), "-m", "tools.verify.check", str(day)]))
     solution_folder = _relative(day_dir(day) / "solution")
-    lint = _first_line(_run(python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder))
+    lint = _first_line(run_in_root([python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder]))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 
@@ -91,7 +87,7 @@ def commit_and_push(day: int, paths: list[str], message: str, body_file: Path) -
         shown = "; ".join(map(str, findings[: publishing.shown_findings]))
         return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
     committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
-    if committed.returncode:
+    if not committed.succeeded:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
     try:
         url = open_pull_request(branch_name(day, Instant.now()), message, body_file)

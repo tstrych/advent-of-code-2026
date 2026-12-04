@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from dataclasses import dataclass
 from typing import TypedDict, Unpack
 
-from config.settings import project_root, settings
+from config.settings import settings
+from tools.process import Expired, run_in_root_within
 from tools.runtime import python_executable
 
 
@@ -63,16 +63,14 @@ def run_part(
     lines = options.get("lines")
     if lines:
         cmd.extend(("--lines", str(lines)))
-    root = project_root()
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=root, check=False)
-    except subprocess.TimeoutExpired:
+    finished = run_in_root_within(cmd, timeout)
+    if isinstance(finished, Expired):
         return TimedOut()
-    if proc.returncode != 0:
-        tail = proc.stderr.strip().splitlines() or ["?"]
+    if not finished.succeeded:
+        tail = finished.stderr.strip().splitlines() or ["?"]
         limits = settings().limits
         return Crashed(" / ".join(tail[-limits.error_tail_lines :])[: limits.error_max_chars])
-    return _validated_run_result(proc.stdout)
+    return _validated_run_result(finished.stdout)
 
 
 def _validated_run_result(stdout: str) -> RunResult:
