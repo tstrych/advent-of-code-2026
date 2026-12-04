@@ -20,6 +20,8 @@ HEX_LIKE = "ab" * HEX_PAIRS
 LONG_SUFFIX = "k" * SUFFIX_LENGTH
 ENV_FILE = ".env"
 ENV_EXAMPLE = ".env.example"
+HOME_ROOT = "Users"
+MAIL_DOMAIN = "mail.test"
 
 
 @dataclass(frozen=True)
@@ -48,11 +50,11 @@ class TestGuard:
             (NOTES, HEX_LIKE, ["hex token"]),
             ("uv.lock", HEX_LIKE, []),
             (".github/workflows/gate.yml", f"uses: owner/action@{HEX_LIKE}", []),
-            (".github/workflows/gate.yml", "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
-            (NOTES, "".join((DASHES, "BEGIN OPENSSH PRIVATE KEY", DASHES)), ["private key"]),
-            (NOTES, "=".join(("api_key", LONG_SUFFIX)), ["credential assignment"]),
-            (NOTES, "/".join(("", "Users", "someone", NOTES)), ["home path"]),
-            (NOTES, "@".join(("someone", "mail.test")), ["e-mail address"]),
+            (".github/workflows/gate.yml", f"api_key={LONG_SUFFIX}", ["credential assignment"]),
+            (NOTES, f"{DASHES}BEGIN OPENSSH PRIVATE KEY{DASHES}", ["private key"]),
+            (NOTES, f"api_key={LONG_SUFFIX}", ["credential assignment"]),
+            (NOTES, f"/{HOME_ROOT}/someone/{NOTES}", ["home path"]),
+            (NOTES, f"someone@{MAIL_DOMAIN}", ["e-mail address"]),
             (NOTES, "bot@users.noreply.github.com, someone@example.com", []),
             (NOTES, f"value {PLANTED_VALUE} here", ["known secret value"]),
         ],

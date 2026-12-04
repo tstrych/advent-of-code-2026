@@ -13,6 +13,8 @@ from tools.verify import explore
 
 pytestmark = pytest.mark.unit
 
+GITHUB_HOST = "github.com"
+
 
 class TestTextHelpers:
     """agent_log.scrub, explore.capped, metrics.format_duration."""
@@ -68,7 +70,7 @@ class TestPublishingText:
     @pytest.mark.parametrize(
         ("remote", "repo"),
         [
-            ("@".join(("git", "github.com:someone/aoc-2026.git")), "someone/aoc-2026"),
+            (f"git@{GITHUB_HOST}:someone/aoc-2026.git", "someone/aoc-2026"),
             ("https://github.com/someone/aoc.py", "someone/aoc.py"),
             ("https://gitlab.com/someone/aoc", ""),
             ("https://github.com/someone/aoc/extra", ""),

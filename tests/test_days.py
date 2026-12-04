@@ -25,8 +25,8 @@ class AnswerCase(NamedTuple):
     @property
     def label(self) -> str:
         """Readable test id, e.g. day02-example3.txt-p1."""
-        part_label = f"{PART_PREFIX}{self.part}"
-        return "-".join((day_dir(self.day).name, self.filename, part_label))
+        folder = day_dir(self.day).name
+        return f"{folder}-{self.filename}-{PART_PREFIX}{self.part}"
 
 
 def day_numbers() -> list[int]:
