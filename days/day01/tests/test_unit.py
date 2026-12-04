@@ -9,13 +9,13 @@ pytestmark = pytest.mark.unit
 PICKED = 3
 
 
-def test_parse_ranks_by_frequency() -> None:
-    """Duplicates are counted once; the most frequent ID comes first."""
-    assert solve.parse("55\n57\n57\n") == (57, 55)
+def test_parse_keeps_input_order() -> None:
+    """Every ID is kept, duplicates included, in input order."""
+    assert solve.parse("55\n57\n57\n") == (55, 57, 57)
 
 
 def test_parse_without_trailing_newline() -> None:
-    """The final newline is optional; equal counts keep their order."""
+    """The final newline is optional."""
     assert solve.parse("1\n2\n3") == (1, 2, 3)
 
 
@@ -46,17 +46,17 @@ def test_rank_by_frequency_empty() -> None:
     assert not solve.rank_by_frequency(())
 
 
-def test_require_distinct_rejects_too_few() -> None:
+def test_ranking_to_pick_rejects_too_few() -> None:
     """Too few distinct IDs raise with the distinct count."""
     with pytest.raises(ValueError, match="2 distinct"):
-        solve.require_distinct((8, 7), PICKED)
+        solve.ranking_to_pick((8, 7), PICKED)
 
 
-def test_require_distinct_allows_exact_count() -> None:
-    """Exactly pick_count distinct IDs is accepted and returned unchanged."""
-    assert solve.require_distinct((3, 2, 1), PICKED) == (3, 2, 1)
+def test_ranking_to_pick_allows_exact_count() -> None:
+    """Exactly pick_count distinct IDs (each once) come back ranked in first-seen order."""
+    assert solve.ranking_to_pick((3, 2, 1), PICKED) == (3, 2, 1)
 
 
-def test_require_distinct_honours_pick_count() -> None:
+def test_ranking_to_pick_honours_pick_count() -> None:
     """The pick_count argument is not hard-coded."""
-    assert solve.require_distinct((5,), 1) == (5,)
+    assert solve.ranking_to_pick((5,), 1) == (5,)

@@ -71,8 +71,8 @@ def test_order_independent(ids: tuple[int, ...], rng: Random) -> None:
     ),
 )
 def test_parse_round_trip(ids: list[int]) -> None:
-    """Formatting then parsing gives the IDs' ranking back."""
-    assert solve.parse(as_text(ids)) == solve.rank_by_frequency(ids)
+    """Formatting then parsing gives the IDs back."""
+    assert solve.parse(as_text(ids)) == tuple(ids)
 
 
 @settings(max_examples=EXAMPLES)
