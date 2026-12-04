@@ -1,122 +1,93 @@
 """Send a status email over SMTP (e.g. a Gmail bot account with an app password).
 
-Reads SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_TO / MAIL_FROM from
-(1) the process environment, else (2) the env file named by "smtp_env" in .aoc-auto.json
-(a dotenv file kept outside the repo). Optional "email" in .aoc-auto.json overrides MAIL_TO.
-Nothing secret is copied into this repo.
+The SMTP settings are `settings().mail` (AOC_MAIL__* in the environment or .env) merged with the optional
+dotenv file at `settings().mail.env_file`, kept outside the repo, whose keys are unprefixed:
+SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_TO / MAIL_FROM. Non-empty AOC_MAIL__* values win
+over the file. Nothing secret is copied into this repo.
 
   aoc-notify "subject" "body"      (test it)
 """
 
 from __future__ import annotations
 
-import json
-import os
+import argparse
 import smtplib
 import ssl
-import sys
 from email.message import EmailMessage
-from pathlib import Path
-from typing import TypedDict
 
-from tools.common import ROOT
+from pydantic import SecretStr
 
-KEYS = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_TO", "MAIL_FROM")
-REQUIRED_KEYS = ("SMTP_USER", "SMTP_PASSWORD", "MAIL_TO")
-DEFAULT_SMTP_ENV = "~/.config/aoc/smtp.env"
-DEFAULT_SMTP_HOST = "smtp.gmail.com"
-SSL_PORT = 465
-SMTP_TIMEOUT_S = 60
+from config.sections.automation import MailSettings, SmtpFile
+from config.settings import settings
+from tools.runtime import warn
 
 
-class AutoConfig(TypedDict, total=False):
-    """Settings in .aoc-auto.json (every key optional)."""
-
-    plan_model: str
-    impl_model: str
-    budget_usd: float
-    timeout_s: float
-    last_day: int
-    grace_hours: float
-    rerun: bool
-    smtp_env: str
-    email: str
-    claude_bin: str
+def _filled(setting: object) -> bool:
+    """A setting that carries a value: non-empty text, a non-empty secret, a non-zero number."""
+    if isinstance(setting, SecretStr):
+        return bool(setting.get_secret_value())
+    return bool(setting)
 
 
-def config() -> AutoConfig:
-    """The .aoc-auto.json settings, or {} if the file is missing."""
-    config_path = ROOT / ".aoc-auto.json"
-    if not config_path.exists():
-        return {}
-    settings: AutoConfig = json.loads(config_path.read_text())
-    return settings
+def mail_settings() -> MailSettings:
+    """The SMTP settings: explicit non-empty AOC_MAIL__* values, else the external env file, else the defaults."""
+    configured = settings().mail
+    smtp_file = SmtpFile(configured.env_file.expanduser())
+    explicit = {name for name in configured.model_fields_set if _filled(getattr(configured, name))}
+    from_file = {
+        name: getattr(smtp_file, name)
+        for name in smtp_file.model_fields_set
+        if name not in explicit and _filled(getattr(smtp_file, name))
+    }
+    return MailSettings.model_validate({**configured.model_dump(), **from_file})
 
 
-def read_env_file(env_path: Path) -> dict[str, str]:
-    """KEY=VALUE lines of a dotenv file (comments, blanks and surrounding quotes stripped)."""
-    if not env_path.exists():
-        return {}
-    settings: dict[str, str] = {}
-    for raw_line in env_path.read_text().splitlines():
-        line = raw_line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, setting = line.split("=", 1)
-            settings[key.strip()] = setting.strip().strip('"').strip("'")
-    return settings
+def is_configured(mail: MailSettings) -> bool:
+    """True when the login and the recipient are known."""
+    return all((mail.smtp_user, mail.smtp_password.get_secret_value(), mail.mail_to))
 
 
-def smtp_settings() -> dict[str, str]:
-    """SMTP settings: env file first, overridden by the process environment, then by config "email"."""
-    auto_config = config()
-    settings = read_env_file(Path(auto_config.get("smtp_env", DEFAULT_SMTP_ENV)).expanduser())
-    present = [key for key in KEYS if os.environ.get(key)]
-    settings.update({key: os.environ[key] for key in present})
-    recipient = auto_config.get("email")
-    if recipient:
-        settings["MAIL_TO"] = recipient
-    return settings
-
-
-def _deliver(settings: dict[str, str], message: EmailMessage) -> None:
-    """Log in and send: implicit SSL on port 465, STARTTLS otherwise."""
-    host = settings.get("SMTP_HOST", DEFAULT_SMTP_HOST)
-    port = int(settings.get("SMTP_PORT", str(SSL_PORT)))
+def _deliver(mail: MailSettings, message: EmailMessage) -> None:
+    """Log in and send: implicit SSL on the SSL port, STARTTLS otherwise."""
     context = ssl.create_default_context()
-    if port == SSL_PORT:
-        smtp: smtplib.SMTP = smtplib.SMTP_SSL(host, port, context=context, timeout=SMTP_TIMEOUT_S)
+    implicit_ssl = mail.smtp_port == mail.ssl_port
+    if implicit_ssl:
+        smtp: smtplib.SMTP = smtplib.SMTP_SSL(mail.smtp_host, mail.smtp_port, context=context, timeout=mail.timeout_s)
     else:
-        smtp = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT_S)
+        smtp = smtplib.SMTP(mail.smtp_host, mail.smtp_port, timeout=mail.timeout_s)
     with smtp:
-        if port != SSL_PORT:
+        if not implicit_ssl:
             smtp.starttls(context=context)
-        smtp.login(settings["SMTP_USER"], settings["SMTP_PASSWORD"])
+        smtp.login(mail.smtp_user, mail.smtp_password.get_secret_value())
         smtp.send_message(message)
 
 
 def send(subject: str, body: str) -> bool:
-    """Email `body`; on missing settings or SMTP failure print it to stderr and return False."""
-    settings = smtp_settings()
-    if not all(settings.get(key) for key in REQUIRED_KEYS):
-        print(f"[email not configured] {subject}\n{body}", file=sys.stderr)
+    """Email `body`; on missing settings or SMTP failure write it to stderr and return False."""
+    mail = mail_settings()
+    if not is_configured(mail):
+        warn(f"[email not configured] {subject}\n{body}")
         return False
     message = EmailMessage()
-    message["From"] = settings.get("MAIL_FROM") or f"AoC bot <{settings['SMTP_USER']}>"
-    message["To"] = settings["MAIL_TO"]
+    message["From"] = mail.mail_from or f"AoC bot <{mail.smtp_user}>"
+    message["To"] = mail.mail_to
     message["Subject"] = subject
     message.set_content(body)
     try:
-        _deliver(settings, message)
+        _deliver(mail, message)
     except (smtplib.SMTPException, OSError) as error:
-        print(f"[email failed: {error}] {subject}\n{body}", file=sys.stderr)
+        warn(f"[email failed: {error}] {subject}\n{body}")
         return False
     return True
 
 
 def main() -> None:
     """CLI entry point: aoc-notify SUBJECT BODY."""
-    subject, body = sys.argv[1], sys.argv[2]
-    print("sent" if send(subject, body) else "not sent")
+    parser = argparse.ArgumentParser(description="Send a test status e-mail.")
+    parser.add_argument("subject")
+    parser.add_argument("body")
+    args = parser.parse_args()
+    print("sent" if send(args.subject, args.body) else "not sent")
 
 
 if __name__ == "__main__":

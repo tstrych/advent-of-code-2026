@@ -129,16 +129,21 @@ per-round history** (what failed in each round, each submitted answer and its ve
 1. **AoC session cookie** (Chrome): adventofcode.com, logged in → ⌥⌘I → Application → Storage → Cookies →
    `https://adventofcode.com` → copy the `session` value. Then in Terminal (hidden prompt, not in shell history):
    `security add-generic-password -U -s aoc-session -a aoc -w`
-2. **Email**: any SMTP account, e.g. a Gmail bot with an app password: `SMTP_HOST/PORT/USER/PASSWORD`
-   + `MAIL_TO` in a dotenv file outside the repo, path set by `"smtp_env"` in `.aoc-auto.json`). Optional `"email"` there overrides the recipient.
-3. Runtime limit: every part must finish in < 60s on the real input (`DEFAULT_TIMEOUT` in `tools/common.py`).
-4. Test: `uv run aoc-notify "AoC test" "hello"`, then `uv run aoc-auto 1 --no-submit`
-5. Schedule: `uv run aoc-schedule install` (daily 05:30 CET = 23:30 AoC time, so people get 23.5 hours
+2. **Settings**: `cp .env.example .env` (git-ignored) and set what you need. Every key is optional and
+   overrides a typed default in `config/sections/`.
+3. **Email**: any SMTP account, e.g. a Gmail bot with an app password. Either put `AOC_MAIL__SMTP_USER`,
+   `AOC_MAIL__SMTP_PASSWORD` and `AOC_MAIL__MAIL_TO` in `.env`, or point `AOC_MAIL__ENV_FILE` at an existing dotenv
+   file outside the repo that holds `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_TO`.
+4. Runtime limit: every part must finish in < 60s on the real input (`AOC_LIMITS__PART_TIMEOUT_S`).
+5. Test: `uv run aoc-notify "AoC test" "hello"`, then `uv run aoc-auto 1 --no-submit`
+6. Schedule: `uv run aoc-schedule install` (daily 05:30 CET = 23:30 AoC time, so people get 23.5 hours
    before the bot solves the day), `uv run aoc-schedule status`,
    `uv run aoc-schedule uninstall`. The Mac must be awake (on power, lid open or clamshell) and you logged in;
    a locked screen is fine. A run missed while asleep starts on wake.
 
-Settings: `.aoc-auto.json` (`plan_model`, `impl_model`, $ budget per Claude run, last day). Log: `logs/auto.log`.
+Settings: one typed, validated pydantic-settings object (`config/settings.py`). Precedence: environment >
+`.env` > defaults. Models, budgets, rounds, timeouts, schedule and limits are all `AOC_<SECTION>__<FIELD>` keys,
+documented in `.env.example`. Long prompts live in `config/prompts/*.md`. Log: `logs/auto.log`.
 
 ## Manual tools
 | command | what |

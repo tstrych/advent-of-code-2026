@@ -5,7 +5,6 @@ from typing import Final
 from unittest import TestCase
 
 from days.day02.solution.colors import (
-    CYCLE_LENGTH,
     Color,
     color_of,
     distance,
@@ -13,6 +12,7 @@ from days.day02.solution.colors import (
     greedy_order,
     total_distance,
 )
+from days.day02.solution.constants import CYCLE_LENGTH
 
 WORKED_PROGRAM: Final = "obbvb"
 WORKED_DISTANCE: Final = 16

@@ -2,9 +2,9 @@
 days/*/input/
 
 # local config, secrets and runtime state
-.aoc-auto.json
 .env
 .env.*
+!.env.example
 *.env
 *.pem
 *.key

@@ -4,59 +4,62 @@ and interval merging (work on ranges, never on individual values).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Hashable, Iterable
-from typing import overload
 
 type Low = int
 type High = int
 type Interval = tuple[Low, High]
+type Fingerprint[State] = Callable[[State], Hashable]
 
 
-@overload
-def find_cycle[State](
+def whole_state(state: Hashable) -> Hashable:
+    """The default fingerprint: the state itself."""
+    return state
+
+
+def _walk[State](
     state: State,
     step: Callable[[State], State],
-    key: Callable[[State], Hashable] | None = None,
-    total: None = None,
-) -> tuple[int, int]: ...
+    key: Fingerprint[State],
+    limit: float,
+) -> tuple[list[State], int]:
+    """States after 0, 1, 2, ... steps until a fingerprint repeats or `limit` steps were taken.
 
-
-@overload
-def find_cycle[State](
-    state: State,
-    step: Callable[[State], State],
-    key: Callable[[State], Hashable] | None = None,
-    *,
-    total: int,
-) -> State: ...
-
-
-def find_cycle[State](
-    state: State,
-    step: Callable[[State], State],
-    key: Callable[[State], Hashable] | None = None,
-    total: int | None = None,
-) -> tuple[int, int] | State:
-    """Iterate step() until the state (or key(state), when given) repeats.
-
-    Returns (cycle_start, cycle_length), or, if `total` is given, the state after `total` steps.
+    Returns (history, first index of the last state's fingerprint); history[i] is the state after i steps.
     """
-    if total == 0:
-        return state
     first_seen: dict[Hashable, int] = {}
-    history: list[State] = []
-    fingerprint = state if key is None else key(state)
-    while fingerprint not in first_seen:
-        first_seen[fingerprint] = len(history)
-        history.append(state)
+    history = [state]
+    fingerprint = key(state)
+    while fingerprint not in first_seen and len(history) <= limit:
+        first_seen[fingerprint] = len(history) - 1
         state = step(state)
-        if len(history) == total:
-            return state
-        fingerprint = state if key is None else key(state)
-    cycle_start = first_seen[fingerprint]
-    cycle_length = len(history) - cycle_start
-    if total is None:
-        return cycle_start, cycle_length
+        history.append(state)
+        fingerprint = key(state)
+    return history, first_seen.get(fingerprint, len(history) - 1)
+
+
+def find_cycle[State](
+    state: State,
+    step: Callable[[State], State],
+    key: Fingerprint[State] = whole_state,
+) -> tuple[int, int]:
+    """Iterate step() until the state (or key(state)) repeats: (cycle_start, cycle_length)."""
+    history, cycle_start = _walk(state, step, key, math.inf)
+    return cycle_start, len(history) - 1 - cycle_start
+
+
+def state_after[State](
+    state: State,
+    step: Callable[[State], State],
+    total: int,
+    key: Fingerprint[State] = whole_state,
+) -> State:
+    """The state after `total` steps, jumping over whole cycles once the state (or key(state)) repeats."""
+    history, cycle_start = _walk(state, step, key, total)
+    if total < len(history):
+        return history[total]
+    cycle_length = len(history) - 1 - cycle_start
     return history[cycle_start + (total - cycle_start) % cycle_length]
 
 

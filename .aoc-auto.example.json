@@ -1,8 +1,0 @@
-{
-  "plan_model": "claude-opus-5-5",
-  "impl_model": "claude-sonnet-5-5",
-  "budget_usd": 3,
-  "timeout_s": 2400,
-  "last_day": 12,
-  "smtp_env": "~/path/to/smtp.env"
-}

@@ -7,22 +7,19 @@ usage: aoc-explore DAY [FILE]
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import pprint
-import sys
 
+from config.settings import settings
 from tools.common import input_dir, solution_dir, solution_module
-
-MAX_LINES = 40
-MAX_CHARS = 4000
-RENDER_WIDTH = 110
-USAGE = "usage: aoc-explore DAY [FILE]; needs days/dayNN/solution/explore.py defining explore(text) -> object"
 
 
 def capped(text: str) -> str:
-    """At most MAX_LINES lines and MAX_CHARS characters, with a note when cut."""
+    """At most settings().verify.explore_max_lines lines and explore_max_chars characters, with a note when cut."""
+    caps = settings().verify
     lines = text.splitlines()
-    shown = "\n".join(lines[:MAX_LINES])[:MAX_CHARS]
+    shown = "\n".join(lines[: caps.explore_max_lines])[: caps.explore_max_chars]
     if len(shown) < len("\n".join(lines)):
         return f"{shown}\n... cut ({len(lines)} lines, {len(text)} chars): return a smaller summary"
     return shown
@@ -30,15 +27,18 @@ def capped(text: str) -> str:
 
 def main() -> None:
     """CLI entry point."""
-    if len(sys.argv) < 2:
-        sys.exit(USAGE)
-    day = int(sys.argv[1])
-    filename = sys.argv[2] if len(sys.argv) > 2 else "input.txt"
-    if not (solution_dir(day) / "explore.py").exists():
-        sys.exit(USAGE)
-    module = importlib.import_module(solution_module(day, "explore"))
-    summary = module.explore((input_dir(day) / filename).read_text())
-    rendered = summary if isinstance(summary, str) else pprint.pformat(summary, width=RENDER_WIDTH)
+    parser = argparse.ArgumentParser(
+        description="needs days/dayNN/solution/explore.py defining explore(text) -> object",
+    )
+    parser.add_argument("day", type=int)
+    parser.add_argument("file", nargs="?", default=settings().paths.input_file)
+    args = parser.parse_args()
+    if not (solution_dir(args.day) / "explore.py").exists():
+        parser.error(f"day {args.day} has no solution/explore.py defining explore(text) -> object")
+    module = importlib.import_module(solution_module(args.day, "explore"))
+    summary = module.explore((input_dir(args.day) / args.file).read_text())
+    width = settings().verify.explore_render_width
+    rendered = summary if isinstance(summary, str) else pprint.pformat(summary, width=width)
     print(capped(rendered))
 
 

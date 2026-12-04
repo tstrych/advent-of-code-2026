@@ -1,8 +1,9 @@
 """Headless Claude Code CLI runs with the unattended permissions and rules.
 
 `claude()` runs `claude -p --output-format json` (resuming a session when given) and returns the parts the
-runner uses as a ClaudeResult. The allowed tools let an agent read and edit files, run the `uv run aoc-*`
-commands, head and wc; installing packages and editing pyproject.toml/uv.lock is denied.
+runner uses as a ClaudeResult. The allowed and denied tools come from `settings().pipeline`: an agent may read
+and edit files, run the `uv run aoc-*` commands, head and wc; installing packages and editing
+pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
 """
 
 from __future__ import annotations
@@ -10,65 +11,20 @@ from __future__ import annotations
 import json
 import subprocess
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from tools.common import ROOT
-from tools.ops import notify
+from config.sections.automation import PipelineSettings
+from config.settings import project_root, prompt
 from tools.pipeline import usage
-
-CLAUDE = notify.config().get("claude_bin", str(Path.home() / ".local/bin/claude"))
-DEFAULT_BUDGET_USD = 3
-DEFAULT_CLAUDE_TIMEOUT_S = 2400
-CLAUDE_ERROR_TAIL_CHARS = 500
-ALLOWED = (
-    "Read",
-    "Edit",
-    "Write",
-    "Glob",
-    "Grep",
-    "Bash(uv run aoc-check:*)",
-    "Bash(uv run aoc-scale:*)",
-    "Bash(uv run aoc-peek:*)",
-    "Bash(uv run aoc-explore:*)",
-    "Bash(uv run aoc-lint:*)",
-    "Bash(uv run aoc-test:*)",
-    "Bash(head:*)",
-    "Bash(wc:*)",
-)
-DENIED = (
-    "Bash(uv add:*)",
-    "Bash(uv pip:*)",
-    "Bash(uv sync:*)",
-    "Bash(pip:*)",
-    "Bash(pip3:*)",
-    "Bash(python3 -m pip:*)",
-    "Bash(brew:*)",
-    "Bash(npm:*)",
-    "Edit(pyproject.toml)",
-    "Edit(uv.lock)",
-)
-NEED_PKG = "NEED PACKAGE:"
-RULES = (
-    "You are running unattended: nobody will answer questions. Do NOT submit; the runner does. "
-    "You may NOT install packages or edit pyproject.toml/uv.lock. Use the stdlib + what's in pyproject.toml. "
-    f"If a package is truly required, reply starting with '{NEED_PKG} <name>: <why the available tools fail>'. "
-    "Use Bash ONLY for single `uv run aoc-*` commands: no cd, &&, ;, pipes, cat, ls or python -c. "
-    "Read files with Read, list with Glob, search with Grep. To analyse the real input, write "
-    "days/dayNN/solution/explore.py with explore(text) -> summary and run `uv run aoc-explore N`. "
-    "Finish with one short line. If you cannot do your job trustworthily (ambiguous puzzle, plan "
-    "can't fit 60s, examples won't pass), reply starting with 'STUCK:' and one sentence saying "
-    "exactly where and why."
-)
 
 
 @dataclass(frozen=True)
 class ClaudeResult:
-    """What the runner uses from `claude -p --output-format json`."""
+    """What the runner uses from `claude -p --output-format json`; an empty session_id means none."""
 
     reply: str = ""
     is_error: bool = False
     cost_usd: float = 0
-    session_id: str | None = None
+    session_id: str = ""
     turns: int = 0
     tokens: usage.Usage = field(default_factory=dict)
 
@@ -82,7 +38,7 @@ class ClaudeResult:
             reply=str(output.get("result") or "").strip(),
             is_error=bool(output.get("is_error")),
             cost_usd=float(cost) if isinstance(cost, int | float) else 0,
-            session_id=session_id if isinstance(session_id, str) else None,
+            session_id=session_id if isinstance(session_id, str) else "",
             turns=turns if isinstance(turns, int) else 0,
             tokens=usage.from_cli_output(output),
         )
@@ -93,23 +49,36 @@ class ClaudeResult:
         return self.is_error or self.reply.startswith("STUCK")
 
 
-def claude(prompt: str, session: str | None, model: str, cfg: notify.AutoConfig) -> ClaudeResult:
-    """Run the Claude Code CLI headless with the unattended permissions; resume `session` if given."""
-    command = [CLAUDE, "-p", prompt, "--output-format", "json", "--model", model]
-    command += ["--max-budget-usd", str(cfg.get("budget_usd", DEFAULT_BUDGET_USD))]
-    command += ["--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED, "--disallowedTools", *DENIED]
-    command += ["--append-system-prompt", RULES]
+def _command(instruction: str, session: str, model: str, pipeline: PipelineSettings) -> list[str]:
+    """The CLI invocation: model, budget, permissions, the unattended rules and an optional resumed session."""
+    command = [str(pipeline.claude_bin.expanduser()), "-p", instruction, "--output-format", "json"]
+    command += ["--model", model, "--max-budget-usd", str(pipeline.budget_usd)]
+    command += ["--permission-mode", "acceptEdits", "--allowedTools", *pipeline.allowed_tools]
+    command += ["--disallowedTools", *pipeline.denied_tools, "--append-system-prompt", prompt("rules")]
     if session:
         command += ["--resume", session]
-    timeout = cfg.get("timeout_s", DEFAULT_CLAUDE_TIMEOUT_S)
+    return command
+
+
+def _json_object(stdout: str) -> dict[str, object]:
+    """The CLI's JSON object; ValueError when stdout is not JSON, TypeError when it is not an object."""
+    output = json.loads(stdout)
+    if not isinstance(output, dict):
+        raise TypeError(f"expected a JSON object from claude, got {type(output).__name__}")
+    return output
+
+
+def claude(instruction: str, session: str, model: str, pipeline: PipelineSettings) -> ClaudeResult:
+    """Run the Claude Code CLI headless with the unattended permissions; resume `session` unless it is empty."""
+    command = _command(instruction, session, model, pipeline)
     try:
-        completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        completed = subprocess.run(
+            command, cwd=project_root(), capture_output=True, text=True, timeout=pipeline.claude_timeout_s
+        )
     except subprocess.TimeoutExpired:
         return ClaudeResult(reply="claude timed out", is_error=True)
     try:
-        output = json.loads(completed.stdout)
-    except json.JSONDecodeError:
-        output = None
-    if isinstance(output, dict):
-        return ClaudeResult.from_json(output)
-    return ClaudeResult(reply=(completed.stderr or completed.stdout)[-CLAUDE_ERROR_TAIL_CHARS:], is_error=True)
+        return ClaudeResult.from_json(_json_object(completed.stdout))
+    except ValueError, TypeError:
+        failure = completed.stderr or completed.stdout
+        return ClaudeResult(reply=failure[-pipeline.claude_error_tail_chars :], is_error=True)

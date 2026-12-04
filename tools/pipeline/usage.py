@@ -12,12 +12,10 @@ import json
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from itertools import starmap
+from pathlib import Path
 from typing import NamedTuple
 
-from tools.common import ROOT
-
-USAGE_LOG = ROOT / "logs" / "usage.jsonl"
-MODEL_COLUMN_WIDTH = 18
+from config.settings import project_root, settings
 
 type Usage = dict[str, ModelUsage]
 
@@ -31,14 +29,20 @@ class UsageKeys(NamedTuple):
     cache_read_tokens: str
     cost_usd: str
 
+    @classmethod
+    def cli(cls) -> UsageKeys:
+        """The camelCase names of `claude -p --output-format json` modelUsage entries."""
+        return cls("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD")
 
-CLI_KEYS = UsageKeys("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD")
-LOG_KEYS = UsageKeys(*UsageKeys._fields)
+    @classmethod
+    def log(cls) -> UsageKeys:
+        """The field names themselves, as written to logs/usage.jsonl."""
+        return cls(*cls._fields)
 
 
-def _number(raw: dict[str, object], key: str) -> float:
-    amount = raw.get(key)
-    return float(amount) if isinstance(amount, int | float) else 0
+def usage_log() -> Path:
+    """logs/usage.jsonl: one line per recorded day."""
+    return project_root() / settings().paths.logs / settings().paths.usage_log
 
 
 @dataclass(frozen=True)
@@ -53,16 +57,22 @@ class ModelUsage:
 
     @classmethod
     def from_json(cls, raw: object, keys: UsageKeys) -> ModelUsage:
-        """Build from one JSON entry whose field names are given by `keys` (CLI_KEYS or LOG_KEYS)."""
+        """Build from one JSON entry whose field names are given by `keys` (UsageKeys.cli() or UsageKeys.log())."""
         if not isinstance(raw, dict):
             return cls()
         return cls(
-            input_tokens=int(_number(raw, keys.input_tokens)),
-            output_tokens=int(_number(raw, keys.output_tokens)),
-            cache_write_tokens=int(_number(raw, keys.cache_write_tokens)),
-            cache_read_tokens=int(_number(raw, keys.cache_read_tokens)),
-            cost_usd=_number(raw, keys.cost_usd),
+            input_tokens=int(cls.amount(raw, keys.input_tokens)),
+            output_tokens=int(cls.amount(raw, keys.output_tokens)),
+            cache_write_tokens=int(cls.amount(raw, keys.cache_write_tokens)),
+            cache_read_tokens=int(cls.amount(raw, keys.cache_read_tokens)),
+            cost_usd=cls.amount(raw, keys.cost_usd),
         )
+
+    @classmethod
+    def amount(cls, raw: dict[str, object], key: str) -> float:
+        """The number under `key`, 0 when it is missing or not a number."""
+        number = raw.get(key)
+        return float(number) if isinstance(number, int | float) else 0
 
     @property
     def total_tokens(self) -> int:
@@ -85,7 +95,8 @@ def from_cli_output(output: dict[str, object]) -> Usage:
     per_model = output.get("modelUsage")
     if not isinstance(per_model, dict):
         return {}
-    return {str(model): ModelUsage.from_json(entry, CLI_KEYS) for model, entry in per_model.items()}
+    keys = UsageKeys.cli()
+    return {str(model): ModelUsage.from_json(entry, keys) for model, entry in per_model.items()}
 
 
 def merge(first: Usage, second: Usage) -> Usage:
@@ -105,7 +116,8 @@ def combine(usages: Iterable[Usage]) -> Usage:
 
 
 def _from_log_models(models: dict[str, object]) -> Usage:
-    return {model: ModelUsage.from_json(raw, LOG_KEYS) for model, raw in models.items()}
+    keys = UsageKeys.log()
+    return {model: ModelUsage.from_json(raw, keys) for model, raw in models.items()}
 
 
 def total(usage: Usage) -> ModelUsage:
@@ -118,23 +130,25 @@ def total(usage: Usage) -> ModelUsage:
 
 def record(day: int, usage: Usage) -> None:
     """Append one day's usage to logs/usage.jsonl."""
-    USAGE_LOG.parent.mkdir(exist_ok=True)
+    log_path = usage_log()
+    log_path.parent.mkdir(exist_ok=True)
     entry = {
         "day": day,
         "at": dt.datetime.now().isoformat(timespec="seconds"),
         "models": {model: asdict(model_usage) for model, model_usage in usage.items()},
     }
-    with USAGE_LOG.open("a") as log_file:
+    with log_path.open("a") as log_file:
         log_file.write(f"{json.dumps(entry)}\n")
 
 
 def season() -> tuple[Usage, int]:
     """Usage summed over every recorded run, and the number of distinct days."""
-    if not USAGE_LOG.exists():
+    log_path = usage_log()
+    if not log_path.exists():
         return {}, 0
     summed: Usage = {}
     days: set[int] = set()
-    for line in USAGE_LOG.read_text().splitlines():
+    for line in log_path.read_text().splitlines():
         entry = json.loads(line)
         days.add(int(entry["day"]))
         summed = merge(summed, _from_log_models(entry.get("models", {})))
@@ -143,8 +157,9 @@ def season() -> tuple[Usage, int]:
 
 def describe(model: str, model_usage: ModelUsage) -> str:
     """One email line: token breakdown and list-price cost for a model."""
+    width = settings().pipeline.usage_model_column_width
     return (
-        f"  {model:<{MODEL_COLUMN_WIDTH}} input {model_usage.input_tokens:,} · output {model_usage.output_tokens:,}"
+        f"  {model:<{width}} input {model_usage.input_tokens:,} · output {model_usage.output_tokens:,}"
         f" · cache write {model_usage.cache_write_tokens:,} · cache read {model_usage.cache_read_tokens:,}"
         f" = {model_usage.total_tokens:,} tokens · ${model_usage.cost_usd:.2f}"
     )

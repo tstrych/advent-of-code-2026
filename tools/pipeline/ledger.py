@@ -1,16 +1,34 @@
-"""Bookkeeping of one part's rounds: cost, tokens, turns, runs, submissions, history and timing."""
+"""Bookkeeping of one part's rounds: cost, tokens, turns, runs, submissions, history and timing.
+
+`runtime` stays NaN until the solution has run on the real input.
+"""
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from tools.pipeline import usage
 from tools.pipeline.headless import ClaudeResult
 from tools.pipeline.report import Cost, PartResult
 from tools.publishing import agent_log
 
-PLAN_ROLE = "plan"
+
+@dataclass(frozen=True)
+class NextRound:
+    """A round step's verdict that the part goes on: to the implementer, or back to the planner next round."""
+
+
+type Step = PartResult | NextRound
+
+
+class Role(StrEnum):
+    """Who a headless Claude run worked as (also the agent-log `role`)."""
+
+    PLAN = "plan"
+    IMPLEMENT = "implement"
 
 
 def _no_cost() -> Cost:
@@ -28,12 +46,12 @@ class PartLedger:
     turns: int = 0
     submissions: int = 0
     wrong_answers: int = 0
-    runtime: float | None = None
+    runtime: float = math.nan
     started: float = field(default_factory=time.monotonic)
 
     def add_run(self, reply: ClaudeResult, run: agent_log.RunRecord) -> None:
         """Count one headless Claude run: cost under its role, tokens, turns and its agent-log record."""
-        if run["role"] == PLAN_ROLE:
+        if run["role"] == Role.PLAN:
             self.cost["plan"] += reply.cost_usd
         else:
             self.cost["impl"] += reply.cost_usd
@@ -41,7 +59,7 @@ class PartLedger:
         self.turns += reply.turns
         self.runs.append(run)
 
-    def outcome(self, round_no: int, *, reason: str = "", answer: str | None = None) -> PartResult:
+    def outcome(self, round_no: int, *, reason: str = "", answer: str = "") -> PartResult:
         """Final result; solved exactly when there is no failure reason."""
         return {
             "ok": not reason,

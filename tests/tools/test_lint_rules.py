@@ -1,0 +1,120 @@
+"""The custom ast rules of aoc-lint: module constants (CONST001) and None as a value (NONE001)."""
+
+from __future__ import annotations
+
+import textwrap
+
+from tools.lint import optionals, rules
+
+CONSTANTS_SOURCE = textwrap.dedent(
+    """
+    import os
+
+    LIMIT = 3
+    _PRIVATE_LIMIT: int = 4
+    FIRST, second = 1, 2
+    __all__ = ["x"]
+    lower_name = 5
+    type Alias = int
+
+
+    class Holder:
+        INSIDE = 6
+
+
+    def make() -> int:
+        LOCAL = 7
+        return LOCAL
+    """,
+)
+
+NONE_SOURCE = textwrap.dedent(
+    """
+    from typing import Optional
+
+    type MaybeInt = int | None
+
+
+    def returns_nothing(count: int = 0) -> None:
+        print(count)
+
+
+    def optional_arg(value: int | None) -> int:
+        return 0
+
+
+    def defaulted(value: int = None) -> Optional[int]:
+        return value
+
+
+    class Box:
+        content: None | str
+
+        def method(self, callback: Callable[[int], None]) -> str | None:
+            return ""
+
+
+    def outer() -> None:
+        def inner(flag: bool | None = None) -> None:
+            pass
+    """,
+)
+
+
+class TestConstants:
+    """CONST001: module-level UPPER_CASE names."""
+
+    def test_finds_module_level_upper_case_names(self) -> None:
+        """Plain, annotated, private and tuple-unpacked constants; not dunders, classes or locals."""
+        found = rules.constant_findings(CONSTANTS_SOURCE)
+        assert [name for _, name in found] == ["LIMIT", "_PRIVATE_LIMIT", "FIRST"]
+        assert found[0] == (4, "LIMIT")
+
+    def test_homes_are_exempt(self) -> None:
+        """config/ is the home of constants, so the stage reports nothing there."""
+        assert not rules.const_issues(["config"])
+
+    def test_issue_line_format(self) -> None:
+        """The issue names the code, the constant and where it belongs."""
+        issue = rules.const_issue("lib/x.py", 4, "LIMIT")
+        assert (
+            issue == "lib/x.py:4 CONST001 module constant LIMIT belongs in config/ (or days/NN/solution/constants.py)"
+        )
+
+
+class TestNone:
+    """NONE001: None in annotations and defaults."""
+
+    def test_reports_each_optional_and_default(self) -> None:
+        """Every optional annotation or None default, with its enclosing qualified name."""
+        found = [(finding.qualname, finding.line) for finding in optionals.none_findings(NONE_SOURCE)]
+        assert found == [
+            ("MaybeInt", 4),
+            ("optional_arg", 11),
+            ("defaulted", 15),
+            ("defaulted", 15),
+            ("Box.content", 20),
+            ("Box.method", 22),
+            ("outer.inner", 27),
+            ("outer.inner", 27),
+        ]
+
+    def test_procedures_and_callables_are_fine(self) -> None:
+        """`-> None` of a procedure and `Callable[..., None]` are not optional values."""
+        source = "def run(callback: Callable[[], None]) -> None:\n    callback()\n"
+        assert not optionals.none_findings(source)
+
+    def test_bare_none_annotation(self) -> None:
+        """An argument annotated as exactly None is reported."""
+        findings = optionals.none_findings("def take(nothing: None) -> int:\n    return 0\n")
+        assert [finding.qualname for finding in findings] == ["take"]
+
+    def test_homes_are_exempt(self) -> None:
+        """Tests may use None freely."""
+        assert not rules.none_issues(["tests/test_lint_rules.py"])
+
+    def test_allowed_names_are_skipped(self) -> None:
+        """A `path::QualifiedName` entry silences exactly that scope."""
+        finding = optionals.NoneFinding(line=3, qualname="Box.method", message="optional")
+        assert rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box.method",))
+        assert not rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box",))

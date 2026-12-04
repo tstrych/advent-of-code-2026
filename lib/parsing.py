@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import re
 
-_INT_PATTERN = re.compile(r"-?\d+")
-
 
 def ints(text: str) -> list[int]:
     """All integers in a string (handles negatives)."""
-    return [int(token) for token in _INT_PATTERN.findall(text)]
+    return [int(token) for token in re.findall(r"-?\d+", text)]
 
 
 def lines(text: str) -> list[str]:

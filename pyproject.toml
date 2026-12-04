@@ -18,6 +18,7 @@ dependencies = [
     "joblib>=1.6.0",
     "numba>=0.68.1",
     "deal>=4.24.6",
+    "pydantic-settings>=2.16.4",
 ]
 
 [dependency-groups]
@@ -65,7 +66,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["lib", "tools", "days"]
+packages = ["config", "lib", "tools", "days"]
 
 # ---------------------------------------------------------------- quality gate (aoc-lint)
 [tool.ruff]
@@ -89,6 +90,7 @@ select = [
     "A",          # names shadowing builtins (list, id, input...) or stdlib modules
     "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / arguments / statements
     "RUF",
+    "TID251",     # banned APIs: sys and re outside their single home (see banned-api below)
 ]
 # PLW2901: reassigning loop variables is idiomatic in parsers.
 # PLW1510: subprocess.run(check=...) is explicit where it matters.
@@ -104,7 +106,14 @@ max-branches = 8
 max-args = 5
 max-returns = 5
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"sys".msg = "Process plumbing lives in tools/runtime.py: use argparse for argv and tools.runtime.fail() to exit."
+"re".msg = "Use str methods or the `parse` package; regex only in lib/parsing.py and tools/publishing/guard.py."
+
 [tool.ruff.lint.per-file-ignores]
+"tools/runtime.py" = ["TID251"]
+"lib/parsing.py" = ["TID251"]
+"tools/publishing/guard.py" = ["TID251"]
 "tools/template/*" = ["ANN401"]
 # S311: random is used for reproducible test-input generation, never for secrets.
 "tools/verify/run.py" = ["S311"]
@@ -119,7 +128,7 @@ min_confidence = 80
 exclude = [".venv/", "tools/template/"]
 
 [tool.deptry]
-known_first_party = ["lib", "tools", "days"]
+known_first_party = ["config", "lib", "tools", "days"]
 
 [tool.deptry.per_rule_ignores]
 # Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.

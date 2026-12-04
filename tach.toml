@@ -3,8 +3,12 @@ exclude = [".venv", "**/__pycache__", "tests", ".claude"]
 exact = true
 
 [[modules]]
-path = "lib"
+path = "config"
 depends_on = []
+
+[[modules]]
+path = "lib"
+depends_on = ["config"]
 
 [[modules]]
 path = "days"
@@ -12,28 +16,36 @@ depends_on = ["lib"]
 
 [[modules]]
 path = "tools.common"
-depends_on = []
+depends_on = ["config"]
 
 [[modules]]
 path = "tools.aoc"
-depends_on = ["tools.common"]
+depends_on = ["config", "tools.runtime", "tools.common"]
 
 [[modules]]
 path = "tools.verify"
-depends_on = ["tools.common"]
+depends_on = ["config", "tools.runtime", "tools.common", "tools.runner"]
 
 [[modules]]
 path = "tools.lint"
-depends_on = ["tools.common"]
+depends_on = ["config", "tools.runtime"]
 
 [[modules]]
 path = "tools.ops"
-depends_on = ["tools.common", "tools.aoc"]
+depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc"]
 
 [[modules]]
 path = "tools.publishing"
-depends_on = ["tools.common", "tools.aoc", "tools.ops"]
+depends_on = ["config", "tools.runtime", "tools.common", "tools.aoc", "tools.ops"]
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["tools.common", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]
+depends_on = ["config", "tools.runtime", "tools.common", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint"]
+
+[[modules]]
+path = "tools.runtime"
+depends_on = []
+
+[[modules]]
+path = "tools.runner"
+depends_on = ["config", "tools.runtime"]

@@ -1,0 +1,57 @@
+"""The root Settings object, read once from the environment and .env, then frozen."""
+
+from __future__ import annotations
+
+import functools
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from config.sections.automation import MailSettings, PipelineSettings, ScheduleSettings
+from config.sections.publishing import AgentLogSettings, GuardSettings, PublishingSettings
+from config.sections.quality import HookSettings, LintSettings, TestingSettings
+from config.sections.runtime import AocSettings, LimitSettings, ParallelSettings, PathSettings, VerifySettings
+
+
+def project_root() -> Path:
+    """The repository root: the folder holding config/."""
+    return Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """All sections; override any field with AOC_<SECTION>__<FIELD>=value in the environment or .env."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="AOC_",
+        env_nested_delimiter="__",
+        env_file=project_root() / ".env",
+        extra="forbid",
+        frozen=True,
+    )
+
+    paths: PathSettings = PathSettings()
+    aoc: AocSettings = AocSettings()
+    limits: LimitSettings = LimitSettings()
+    verify: VerifySettings = VerifySettings()
+    parallel: ParallelSettings = ParallelSettings()
+    pipeline: PipelineSettings = PipelineSettings()
+    mail: MailSettings = MailSettings()
+    schedule: ScheduleSettings = ScheduleSettings()
+    publishing: PublishingSettings = PublishingSettings()
+    guard: GuardSettings = GuardSettings()
+    agent_log: AgentLogSettings = AgentLogSettings()
+    lint: LintSettings = LintSettings()
+    hook: HookSettings = HookSettings()
+    testing: TestingSettings = TestingSettings()
+
+
+@functools.cache
+def settings() -> Settings:
+    """The validated settings (read once per process; tests call settings.cache_clear())."""
+    return Settings()
+
+
+@functools.cache
+def prompt(name: str) -> str:
+    """The text of config/prompts/<name>.md, stripped."""
+    return (project_root() / "config" / "prompts" / f"{name}.md").read_text().strip()

@@ -5,6 +5,7 @@ usage: aoc-guard [--all]
 
 Blocks:
   - forbidden paths: inputs, puzzle text, puzzle examples, env files, local config, logs, hook state
+    (settings().guard.forbidden_paths; .env.example is committable but still scanned)
   - the real secret values on this machine: AoC session cookie, SMTP user/password, recipients,
     the global git e-mail
   - secret-shaped text: long hex tokens, private keys, `password=`/`token=`-style assignments
@@ -14,44 +15,16 @@ Findings name the file, line and rule, never the matched text.
 
 from __future__ import annotations
 
+import argparse
 import fnmatch
 import re
 import subprocess
-import sys
 from dataclasses import dataclass
 
+from config.settings import project_root, settings
 from tools.aoc import api
-from tools.common import ROOT
 from tools.ops import notify
-
-FORBIDDEN_PATHS = (
-    "days/*/input/*",
-    "days/*/input.txt",
-    "days/*/puzzle.md",
-    "days/*/example*.txt",
-    "*.env",
-    ".env*",
-    ".aoc-auto.json",
-    "logs/*",
-    ".claude/state.json",
-    ".claude/settings.local.json",
-    "*.pem",
-    "*.key",
-)
-HASH_FILES = frozenset(("uv.lock",))
-MIN_SECRET_LENGTH = 6
-SMTP_SECRET_KEYS = ("SMTP_USER", "SMTP_PASSWORD", "MAIL_TO", "MAIL_FROM")
-ALLOWED_MAIL_DOMAINS = ("users.noreply.github.com", "anthropic.com", "example.com")
-PATTERNS = (
-    ("hex token", re.compile(r"\b[0-9a-fA-F]{40,}\b")),
-    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    (
-        "credential assignment",
-        re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key|session)\s*[=:]\s*['\"]?[\w/+\-]{12,}"),
-    ),
-    ("home path", re.compile(r"/(?:Users|home)/[^/\s\"'`]+")),
-)
-EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
+from tools.runtime import fail
 
 
 @dataclass(frozen=True)
@@ -69,17 +42,31 @@ class Finding:
 
 def _git(*arguments: str) -> str:
     command = ["git", *arguments]
-    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    completed = subprocess.run(command, cwd=project_root(), capture_output=True, text=True, check=False)
     return completed.stdout
 
 
 def known_secrets() -> list[str]:
-    """This machine's real secret values (never printed)."""
-    git_email = _git("config", "--global", "user.email").strip()
-    candidates = [api.find_session() or "", git_email]
-    smtp = notify.smtp_settings()
-    candidates.extend(smtp.get(key, "") for key in SMTP_SECRET_KEYS)
-    return [secret for secret in candidates if len(secret) >= MIN_SECRET_LENGTH]
+    """This machine's real secret values (never printed): AoC session, SMTP login, mail addresses, git e-mail."""
+    mail = notify.mail_settings()
+    recipients = [address.strip() for address in mail.mail_to.split(",")]
+    candidates = [
+        api.find_session(),
+        _git("config", "--global", "user.email").strip(),
+        mail.smtp_user,
+        mail.smtp_password.get_secret_value(),
+        mail.mail_from,
+        *recipients,
+    ]
+    return [secret for secret in dict.fromkeys(candidates) if len(secret) >= settings().guard.min_secret_length]
+
+
+def is_forbidden(path: str) -> bool:
+    """True for a path that may never be committed, whatever it contains (committable_paths excepted)."""
+    guard = settings().guard
+    if any(fnmatch.fnmatch(path, pattern) for pattern in guard.committable_paths):
+        return False
+    return any(fnmatch.fnmatch(path, pattern) for pattern in guard.forbidden_paths)
 
 
 def _files(*, check_all: bool) -> list[str]:
@@ -90,25 +77,29 @@ def _files(*, check_all: bool) -> list[str]:
 
 
 def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
-    if check_all and (ROOT / path).is_file():
-        return (ROOT / path).read_text(errors="replace")
+    tracked = project_root() / path
+    if check_all and tracked.is_file():
+        return tracked.read_text(errors="replace")
     return _git("show", f":{path}")
 
 
 def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[Finding]:
     found = [Finding(path, number, "known secret value") for secret in secrets if secret in text]
     found.extend(Finding(path, number, rule) for rule in _pattern_hits(path, text))
+    guard = settings().guard
     found.extend(
         Finding(path, number, "e-mail address")
-        for match in EMAIL.finditer(text)
-        if not match.group(1).lower().endswith(ALLOWED_MAIL_DOMAINS)
+        for match in re.finditer(guard.email_pattern, text)
+        if not match.group(1).lower().endswith(guard.allowed_mail_domains)
     )
     return found
 
 
 def _pattern_hits(path: str, text: str) -> list[str]:
-    exempt = {"hex token"} if path in HASH_FILES else set()
-    return [rule for rule, pattern in PATTERNS if rule not in exempt and pattern.search(text)]
+    guard = settings().guard
+    exempt = {"hex token"} if path in guard.hash_files else set()
+    checked = [(rule, pattern) for rule, pattern in guard.patterns if rule not in exempt]
+    return [rule for rule, pattern in checked if re.search(pattern, text)]
 
 
 def _file_findings(path: str, secrets: list[str], *, check_all: bool) -> list[Finding]:
@@ -123,11 +114,7 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
     """Findings for the staged (or all) files, and how many files were checked."""
     secrets = known_secrets()
     paths = _files(check_all=check_all)
-    findings = [
-        Finding(path, 0, "forbidden file")
-        for path in paths
-        if any(fnmatch.fnmatch(path, pattern) for pattern in FORBIDDEN_PATHS)
-    ]
+    findings = [Finding(path, 0, "forbidden file") for path in paths if is_forbidden(path)]
     for path in paths:
         findings.extend(_file_findings(path, secrets, check_all=check_all))
     return findings, len(paths)
@@ -135,13 +122,15 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
 
 def main() -> None:
     """CLI entry point: exit 1 when anything is blocked."""
-    findings, checked = scan(check_all="--all" in sys.argv)
+    parser = argparse.ArgumentParser(prog="aoc-guard", description="Block commits of secrets and puzzle material.")
+    parser.add_argument("--all", action="store_true", help="check every tracked and staged file, not only staged")
+    findings, checked = scan(check_all=parser.parse_args().all)
     if not findings:
         print(f"aoc-guard: clean ({checked} files)")
         return
     print(f"aoc-guard: BLOCKED, {len(findings)} finding(s)")
     print("\n".join(map(str, findings)))
-    sys.exit(1)
+    fail(1)
 
 
 if __name__ == "__main__":

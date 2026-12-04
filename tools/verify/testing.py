@@ -1,40 +1,40 @@
 """Run the test suite with runtime type checking and coverage.
 
 usage: aoc-test [PYTEST_ARGS ...]
-  runs pytest with every annotation in lib/, tools/ and days/ checked at runtime (beartype) and a
-  coverage report for lib/ and tools/; extra arguments go to pytest unchanged, its exit code is ours.
+  runs pytest with every annotation in the packages of settings().testing checked at runtime (beartype) and a
+  coverage report; extra arguments go to pytest unchanged, its exit code is ours.
 """
 
 from __future__ import annotations
 
+import argparse
 import subprocess
-import sys
 
-from tools.common import ROOT
-
-BEARTYPE_PLUGIN = "tests.beartype_plugin"
-TYPE_CHECKED_PACKAGES = "lib,tools,days"
-COVERAGE_OPTIONS = ("--cov=lib", "--cov=tools", "--cov-report=term-missing:skip-covered")
+from config.settings import project_root, settings
+from tools.runtime import python_executable
 
 
 def pytest_command(extra: list[str]) -> list[str]:
     """The full pytest command line for the given extra arguments."""
+    testing = settings().testing
     return [
-        sys.executable,
+        python_executable(),
         "-m",
         "pytest",
         "-p",
-        BEARTYPE_PLUGIN,
-        f"--beartype-packages={TYPE_CHECKED_PACKAGES}",
-        *COVERAGE_OPTIONS,
+        testing.beartype_plugin,
+        f"--beartype-packages={testing.type_checked_packages}",
+        *testing.coverage_options,
         *extra,
     ]
 
 
 def main() -> None:
     """CLI entry point: pytest's output goes straight to the terminal, its exit code becomes ours."""
-    completed = subprocess.run(pytest_command(sys.argv[1:]), cwd=ROOT, check=False)
-    sys.exit(completed.returncode)
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    _, pytest_args = parser.parse_known_args()
+    completed = subprocess.run(pytest_command(pytest_args), cwd=project_root(), check=False)
+    parser.exit(completed.returncode)
 
 
 if __name__ == "__main__":

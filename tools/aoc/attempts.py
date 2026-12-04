@@ -9,10 +9,23 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
+from enum import StrEnum
 
 from tools.common import output_dir
 
 type AttemptRow = dict[str, str | int]
+
+
+class Verdict(StrEnum):
+    """What came of an answer: AoC's verdicts plus the ones decided locally (rejected, rate limited)."""
+
+    RIGHT = "right"
+    TOO_HIGH = "too high"
+    TOO_LOW = "too low"
+    ALREADY_SOLVED = "already solved"
+    WRONG = "wrong"
+    REJECTED = "rejected"
+    RATE_LIMITED = "rate limited"
 
 
 @dataclass(frozen=True)
@@ -44,9 +57,9 @@ class Attempt:
         if not all(number.isdigit() for number in numbers):
             return False
         guess, previous = int(answer), int(self.answer)
-        if self.verdict == "too high":
+        if self.verdict == Verdict.TOO_HIGH:
             return guess >= previous
-        return self.verdict == "too low" and guess <= previous
+        return self.verdict == Verdict.TOO_LOW and guess <= previous
 
 
 class AttemptLog:
@@ -61,21 +74,23 @@ class AttemptLog:
         """Earlier attempts for one part, oldest first."""
         return [attempt for attempt in self.attempts if attempt.part == part]
 
-    def refusal(self, part: int, answer: str) -> str | None:
-        """Why `answer` must not be sent (repeated or impossible guess), or None if it may be."""
+    def refusal(self, part: int, answer: str) -> str:
+        """Why `answer` must not be sent (repeated or impossible guess), or "" if it may be."""
         for earlier in self.for_part(part):
             if earlier.answer == answer:
-                return f"rejected: already tried {answer} ({earlier.verdict})"
+                return f"{Verdict.REJECTED}: already tried {answer} ({earlier.verdict})"
             if earlier.rules_out(answer):
-                return f"rejected: {answer} impossible, {earlier.answer} was {earlier.verdict}"
-        return None
+                return f"{Verdict.REJECTED}: {answer} impossible, {earlier.answer} was {earlier.verdict}"
+        return ""
 
     def offline_verdict(self, part: int, answer: str) -> str:
         """Re-run verdict without AoC: compare with the answer AoC accepted earlier."""
-        accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict == "right"]
+        accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict == Verdict.RIGHT]
         if not accepted:
-            return "rejected: no accepted answer on record to compare with"
-        return "right" if answer == accepted[-1] else "wrong (differs from the answer AoC accepted)"
+            return f"{Verdict.REJECTED}: no accepted answer on record to compare with"
+        if answer == accepted[-1]:
+            return Verdict.RIGHT
+        return f"{Verdict.WRONG} (differs from the answer AoC accepted)"
 
     def record(self, part: int, answer: str, verdict: str) -> None:
         """Append a verdict and save the log."""

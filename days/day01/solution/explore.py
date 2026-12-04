@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-EDGE_COUNT = 5
+from days.day01.solution.constants import EDGE_COUNT
 
 
 def explore(text: str) -> str:

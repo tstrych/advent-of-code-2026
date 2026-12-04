@@ -35,14 +35,17 @@
   If no good name comes, the design is wrong, not the name.
 - **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
   `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
-- **No duplication**: shared logic goes to `lib/`; constants are named (UPPER_CASE, immutable: tuples,
-  frozensets), never magic numbers or the same string literal repeated.
+- **No duplication**: shared logic goes to `lib/`; never magic numbers or the same string literal repeated.
+- **Settings in `config/`**: tunables are fields of the pydantic settings (`from config.settings import settings`,
+  read inside functions); a day's puzzle constants go in `solution/constants.py`; fixed vocabularies are `Enum`s.
+  Module-level constants elsewhere, `X | None` / `= None`, and `import sys` / `import re` fail the gate.
 - **Deep, simple interfaces**: the common call is trivial for the caller; hide details behind the function.
 - **Pure and immutable by default**: no globals, no mutation of arguments; tuples/frozensets for state keys.
 - **Errors**: raise a specific exception whose message includes the offending value and what was expected.
 
 ## Architecture (enforced by tach, see `tach.toml`)
-- `tools/` layers: `common` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
+- `config` (settings, no deps) and `tools.runtime` (the only `sys` user) sit under everything.
+- `tools/` layers: `common` / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
   gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `common`. `days` may import
   only `lib`. An import against these arrows fails the gate.
@@ -67,9 +70,9 @@
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.
-- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `nbrs4/8`, `bfs`, `dijkstra`, `find_cycle`,
+- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `nbrs4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
   `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
-- Solution contract: `parse(text) -> Puzzle`, `part1(puzzle)`, `part2(puzzle)`; return `None` = not done yet.
+- Solution contract: `parse(text) -> Puzzle`, `part1(puzzle)`, `part2(puzzle)`; raise `NotImplementedError` = not done yet.
   Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.
 - `aoc-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
 - `aoc-check N [--examples|--diff]` one-line verification · `aoc-lint days/dayNN/solution` quality gate (ruff, mypy strict,

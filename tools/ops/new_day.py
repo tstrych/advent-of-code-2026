@@ -9,17 +9,25 @@ usage: aoc-new DAY
 
 from __future__ import annotations
 
-import sys
+import argparse
+import json
 
+from config.settings import project_root, settings
 from tools.aoc import api
-from tools.common import ROOT, Answers, day_dir, input_dir, output_dir, save_answers, solution_dir
-
-TEMPLATES = ROOT / "tools" / "template"
-ANSWER_FILES = ("example1.txt", "input.txt")
+from tools.common import day_dir, input_dir, output_dir, solution_dir
 
 
 def _from_template(name: str, day: int) -> str:
-    return (TEMPLATES / name).read_text().replace("DD", f"{day:02d}")
+    templates = project_root() / settings().paths.templates
+    return (templates / name).read_text().replace("DD", f"{day:02d}")
+
+
+def _write_answers_skeleton(day: int) -> None:
+    """answers.json with a JSON null (no expectation yet) for each part of each answer file."""
+    skeleton = {name: {"p1": None, "p2": None} for name in settings().paths.answer_files}
+    serialized = json.dumps(skeleton, indent=2)
+    output_dir(day).mkdir(parents=True, exist_ok=True)
+    (output_dir(day) / settings().paths.answers_file).write_text(f"{serialized}\n")
 
 
 def scaffold(day: int) -> None:
@@ -37,13 +45,12 @@ def scaffold(day: int) -> None:
     created = [str(path.relative_to(day_dir(day))) for path in missing]
     for path in missing:
         path.write_text(planned[path])
-    if not (output_dir(day) / "answers.json").exists():
-        empty: Answers = {name: {"p1": None, "p2": None} for name in ANSWER_FILES}
-        save_answers(day, empty)
-        created.append("output/answers.json")
+    if not (output_dir(day) / settings().paths.answers_file).exists():
+        _write_answers_skeleton(day)
+        created.append(f"output/{settings().paths.answers_file}")
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
-    if api.find_session() is None:
+    if not api.find_session():
         print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
         return
     api.cmd_input(day)
@@ -52,8 +59,10 @@ def scaffold(day: int) -> None:
 
 
 def main() -> None:
-    """CLI entry point."""
-    scaffold(int(sys.argv[1]))
+    """CLI entry point: aoc-new DAY."""
+    parser = argparse.ArgumentParser(description="Scaffold a day folder and fetch its input.")
+    parser.add_argument("day", type=int)
+    scaffold(parser.parse_args().day)
 
 
 if __name__ == "__main__":

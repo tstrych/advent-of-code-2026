@@ -7,11 +7,11 @@ occur least often.
 import math
 from collections import Counter
 
+from days.day01.solution.constants import PICK_COUNT
 from lib.parsing import lines
 
 type Puzzle = tuple[int, ...]
-type Answer = int | str | None
-PICK_COUNT = 3
+type Answer = int | str
 
 
 def parse(text: str) -> Puzzle:

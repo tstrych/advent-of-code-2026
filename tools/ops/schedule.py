@@ -7,24 +7,27 @@ The plist is generated from this machine's paths at install time, so no personal
 and aoc-auto picks the latest day whose head start is over, so a late wake never jumps onto a fresh
 puzzle. launchd runs a missed
 job when the Mac wakes; the Mac must be awake (on power, lid open or clamshell) and the user logged in.
+Label, time and the LaunchAgents folder come from `settings().schedule`.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import plistlib
 import shutil
 import subprocess
-import sys
+from collections.abc import Callable
 from pathlib import Path
 
-from tools.common import ROOT
+from config.settings import project_root, settings
+from tools.runtime import fail
 
-LABEL = "com.aoc.auto"
-PLIST_PATH = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-RUN_HOUR = 5
-RUN_MINUTE = 30
-USAGE = "usage: aoc-schedule install | uninstall | status"
+
+def plist_path() -> Path:
+    """Where the job's plist is installed."""
+    schedule = settings().schedule
+    return schedule.launch_agents.expanduser() / f"{schedule.label}.plist"
 
 
 def _domain() -> str:
@@ -35,58 +38,68 @@ def _launchctl(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["launchctl", *arguments], capture_output=True, text=True, check=False)
 
 
+def _logs() -> Path:
+    return project_root() / settings().paths.logs
+
+
 def job_definition() -> dict[str, object]:
     """The launchd job: `uv run aoc-auto` in the project, logging into logs/."""
     uv_binary = shutil.which("uv")
     if uv_binary is None:
-        sys.exit("uv not found on PATH")
-    search_path = os.pathsep.join([str(Path(uv_binary).parent), "/opt/homebrew/bin", "/usr/bin", "/bin"])
-    logs = ROOT / "logs"
+        fail("uv not found on PATH")
+    schedule = settings().schedule
+    search_path = os.pathsep.join([str(Path(uv_binary).parent), *schedule.extra_search_path])
     return {
-        "Label": LABEL,
+        "Label": schedule.label,
         "ProgramArguments": [uv_binary, "run", "aoc-auto"],
-        "WorkingDirectory": str(ROOT),
+        "WorkingDirectory": str(project_root()),
         "EnvironmentVariables": {"PATH": search_path},
-        "StartCalendarInterval": {"Hour": RUN_HOUR, "Minute": RUN_MINUTE},
-        "StandardOutPath": str(logs / "launchd.out"),
-        "StandardErrorPath": str(logs / "launchd.err"),
+        "StartCalendarInterval": {"Hour": schedule.hour, "Minute": schedule.minute},
+        "StandardOutPath": str(_logs() / "launchd.out"),
+        "StandardErrorPath": str(_logs() / "launchd.err"),
     }
 
 
 def install() -> None:
     """Write the plist and (re)load it."""
-    (ROOT / "logs").mkdir(exist_ok=True)
-    PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with PLIST_PATH.open("wb") as plist_file:
+    schedule = settings().schedule
+    target = plist_path()
+    _logs().mkdir(exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("wb") as plist_file:
         plistlib.dump(job_definition(), plist_file)
-    _launchctl("bootout", _domain(), str(PLIST_PATH))
-    loaded = _launchctl("bootstrap", _domain(), str(PLIST_PATH))
+    _launchctl("bootout", _domain(), str(target))
+    loaded = _launchctl("bootstrap", _domain(), str(target))
     if loaded.returncode:
-        sys.exit(f"launchctl bootstrap failed: {loaded.stderr.strip()}")
-    print(f"installed {PLIST_PATH.name}: daily at {RUN_HOUR:02d}:{RUN_MINUTE:02d}")
+        fail(f"launchctl bootstrap failed: {loaded.stderr.strip()}")
+    print(f"installed {target.name}: daily at {schedule.hour:02d}:{schedule.minute:02d}")
 
 
 def uninstall() -> None:
     """Unload and delete the plist."""
-    _launchctl("bootout", _domain(), str(PLIST_PATH))
-    PLIST_PATH.unlink(missing_ok=True)
-    print(f"removed {PLIST_PATH.name}")
+    target = plist_path()
+    _launchctl("bootout", _domain(), str(target))
+    target.unlink(missing_ok=True)
+    print(f"removed {target.name}")
 
 
 def status() -> None:
     """Whether the job is loaded."""
-    listed = _launchctl("print", f"{_domain()}/{LABEL}")
+    listed = _launchctl("print", f"{_domain()}/{settings().schedule.label}")
     print("loaded" if listed.returncode == 0 else "not loaded")
 
 
+def actions() -> dict[str, Callable[[], None]]:
+    """The sub-commands by name."""
+    return {"install": install, "uninstall": uninstall, "status": status}
+
+
 def main() -> None:
-    """CLI entry point."""
-    actions = {"install": install, "uninstall": uninstall, "status": status}
-    requested = sys.argv[1] if len(sys.argv) > 1 else ""
-    action = actions.get(requested)
-    if action is None:
-        sys.exit(USAGE)
-    action()
+    """CLI entry point: aoc-schedule install | uninstall | status."""
+    parser = argparse.ArgumentParser(description="Manage the daily launchd job that runs aoc-auto.")
+    parser.add_argument("action", choices=tuple(actions()))
+    args = parser.parse_args()
+    actions()[args.action]()
 
 
 if __name__ == "__main__":

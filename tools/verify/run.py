@@ -1,4 +1,5 @@
-"""Low-level runner (used by check/scale). Prints one JSON line {"ans": str|None, "seconds": float[, "note": str]}.
+"""Low-level runner (used by check/scale). Prints one JSON line: {"ans": str, "seconds": float[, "note": str]},
+or {"todo": true} when the part (or, in diff mode, its brute force / generator) is not implemented yet.
 
 run.py DAY PART FILE [--kw name=value ...] [--lines N] [--mode run|diff] [--cases N]
 mode=diff: needs gen(rng)->text and bruteN(parsed) in solution/solve.py; FILE is ignored,
@@ -11,23 +12,25 @@ import argparse
 import importlib
 import json
 import random
-import sys
 import time
 from collections.abc import Callable
+from enum import StrEnum
 from types import ModuleType
 
+from config.settings import settings
 from tools.common import input_dir, solution_module
-
-RECURSION_LIMIT_FOR_DEEP_MEMOISED_RECURSION = 100_000
-DEFAULT_DIFF_CASES = 200
-REPRODUCIBLE_DIFF_SEED = 1
-NOTE_MAX_CHARS = 400
-
-sys.setrecursionlimit(RECURSION_LIMIT_FOR_DEEP_MEMOISED_RECURSION)
+from tools.runtime import allow_deep_recursion
 
 type KwValue = int | float | str
 type Solver = Callable[..., object]
 type Generator = Callable[[random.Random], str]
+
+
+class DiffVerdict(StrEnum):
+    """The `ans` of a diff-mode run."""
+
+    OK = "ok"
+    MISMATCH = "MISMATCH"
 
 
 def _coerce(raw: str) -> KwValue:
@@ -45,17 +48,21 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("part", type=int)
     parser.add_argument("file")
     parser.add_argument("--kw", action="append", default=[])
-    parser.add_argument("--lines", type=int)
+    parser.add_argument("--lines", type=int, default=0, help="keep only the first N lines (0 = all)")
     parser.add_argument("--mode", default="run")
-    parser.add_argument("--cases", type=int, default=DEFAULT_DIFF_CASES)
+    parser.add_argument("--cases", type=int, default=settings().limits.diff_cases)
     return parser.parse_args()
 
 
-def _emit(answer: str | None, elapsed: float, note: str | None = None) -> None:
-    report: dict[str, str | float | None] = {"ans": answer, "seconds": elapsed}
-    if note is not None:
+def _emit(answer: str, elapsed: float, note: str = "") -> None:
+    report: dict[str, str | float] = {"ans": answer, "seconds": elapsed}
+    if note:
         report["note"] = note
     print(json.dumps(report))
+
+
+def _emit_todo() -> None:
+    print(json.dumps({"todo": True}))
 
 
 def _parsed(solution: ModuleType, text: str) -> object:
@@ -73,32 +80,36 @@ def _parse_kwargs(pairs: list[str]) -> dict[str, KwValue]:
 
 
 def _mismatch(
-    solution: ModuleType, solvers: tuple[Solver, Solver], text: str, kwargs: dict[str, KwValue]
-) -> str | None:
-    """Describe how the fast and brute answers differ on one input, or None when they agree."""
+    solution: ModuleType,
+    solvers: tuple[Solver, Solver],
+    text: str,
+    kwargs: dict[str, KwValue],
+) -> str:
+    """Describe how the fast and brute answers differ on one input ("" when they agree)."""
     fast, brute = solvers
     fast_answer = fast(_parsed(solution, text), **kwargs)
     brute_answer = brute(_parsed(solution, text), **kwargs)
     if str(fast_answer) == str(brute_answer):
-        return None
+        return ""
     return f"fast={fast_answer} brute={brute_answer} input={text!r}"
 
 
 def _run_diff(solution: ModuleType, part: int, kwargs: dict[str, KwValue], cases: int) -> None:
-    fast: Solver = getattr(solution, f"part{part}")
-    brute: Solver | None = getattr(solution, f"brute{part}", None)
-    generate: Generator | None = getattr(solution, "gen", None)
-    if brute is None or generate is None:
-        _emit(None, 0, f"no gen/brute{part}")
+    brute_name = f"brute{part}"
+    if not (hasattr(solution, brute_name) and hasattr(solution, "gen")):
+        _emit_todo()
         return
-    rng = random.Random(REPRODUCIBLE_DIFF_SEED)
+    solvers: tuple[Solver, Solver] = (getattr(solution, f"part{part}"), getattr(solution, brute_name))
+    generate: Generator = solution.gen
+    rng = random.Random(settings().limits.diff_seed)
     started = time.perf_counter()
     for case in range(cases):
-        mismatch = _mismatch(solution, (fast, brute), generate(rng), kwargs)
-        if mismatch is not None:
-            _emit("MISMATCH", 0, f"case {case}: {mismatch}"[:NOTE_MAX_CHARS])
+        mismatch = _mismatch(solution, solvers, generate(rng), kwargs)
+        if mismatch:
+            note = f"case {case}: {mismatch}"
+            _emit(DiffVerdict.MISMATCH, 0, note[: settings().limits.note_max_chars])
             return
-    _emit("ok", time.perf_counter() - started, f"{cases} cases")
+    _emit(DiffVerdict.OK, time.perf_counter() - started, f"{cases} cases")
 
 
 def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, KwValue]) -> None:
@@ -109,23 +120,26 @@ def _run_file(solution: ModuleType, args: argparse.Namespace, kwargs: dict[str, 
     solve: Solver = getattr(solution, f"part{args.part}")
     started = time.perf_counter()
     answer = solve(_parsed(solution, text), **kwargs)
-    elapsed = time.perf_counter() - started
-    _emit(None if answer is None else str(answer), elapsed)
+    _emit(str(answer), time.perf_counter() - started)
 
 
 def main() -> None:
     """CLI entry point.
 
     The solution is imported as a real package module (installed editable by uv), so process-pool
-    workers can re-import it.
+    workers can re-import it. A part raising NotImplementedError is reported as {"todo": true}.
     """
     args = _parse_args()
+    allow_deep_recursion(settings().limits.recursion_limit)
     solution = importlib.import_module(solution_module(args.day))
     kwargs = _parse_kwargs(args.kw)
-    if args.mode == "diff":
-        _run_diff(solution, args.part, kwargs, args.cases)
-    else:
-        _run_file(solution, args, kwargs)
+    try:
+        if args.mode == "diff":
+            _run_diff(solution, args.part, kwargs, args.cases)
+        else:
+            _run_file(solution, args, kwargs)
+    except NotImplementedError:
+        _emit_todo()
 
 
 if __name__ == "__main__":

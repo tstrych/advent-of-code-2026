@@ -1,0 +1,106 @@
+"""The unattended pipeline, its e-mail and its schedule."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from config.sections.runtime import Section
+
+
+class PipelineSettings(Section):
+    """aoc-auto: models, budgets, rounds and what the headless agents may run."""
+
+    plan_model: str = "claude-opus-5-5"
+    impl_model: str = "claude-sonnet-5-5"
+    claude_bin: Path = Path("~/.local/bin/claude")
+    budget_usd: PositiveFloat = 3
+    claude_timeout_s: PositiveFloat = 2400
+    grace_hours: NonNegativeFloat = 23.5
+    rerun: bool = False
+    max_rounds: PositiveInt = 4
+    max_submits: PositiveInt = 3
+    rate_limit_sleep_s: PositiveFloat = 65
+    excerpt_chars: PositiveInt = 400
+    package_detail_chars: PositiveInt = 300
+    claude_error_tail_chars: PositiveInt = 500
+    subject_reason_chars: PositiveInt = 70
+    subject_package_chars: PositiveInt = 63
+    plan_commands: tuple[str, ...] = ("/day {day}", "/part2 {day}")
+    impl_command: str = "/impl {day} {part}"
+    need_package_marker: str = "NEED PACKAGE:"
+    package_request_prefix: str = "PACKAGE REQUEST: "
+    usage_model_column_width: PositiveInt = 18
+    allowed_tools: tuple[str, ...] = (
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash(uv run aoc-check:*)",
+        "Bash(uv run aoc-scale:*)",
+        "Bash(uv run aoc-peek:*)",
+        "Bash(uv run aoc-explore:*)",
+        "Bash(uv run aoc-lint:*)",
+        "Bash(uv run aoc-test:*)",
+        "Bash(head:*)",
+        "Bash(wc:*)",
+    )
+    denied_tools: tuple[str, ...] = (
+        "Bash(uv add:*)",
+        "Bash(uv pip:*)",
+        "Bash(uv sync:*)",
+        "Bash(pip:*)",
+        "Bash(pip3:*)",
+        "Bash(python3 -m pip:*)",
+        "Bash(brew:*)",
+        "Bash(npm:*)",
+        "Edit(pyproject.toml)",
+        "Edit(uv.lock)",
+    )
+
+
+class MailSettings(Section):
+    """SMTP delivery. Values here (from .env) win over the ones in the optional external `env_file`."""
+
+    env_file: Path = Path("~/.config/aoc/smtp.env")
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: PositiveInt = 465
+    ssl_port: PositiveInt = 465
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    mail_to: str = ""
+    mail_from: str = ""
+    timeout_s: PositiveFloat = 60
+
+
+class ScheduleSettings(Section):
+    """The launchd job: 05:30 local time is 23:30 AoC time, after the human head start."""
+
+    label: str = "com.aoc.auto"
+    hour: int = 5
+    minute: int = 30
+    launch_agents: Path = Path("~/Library/LaunchAgents")
+    extra_search_path: tuple[str, ...] = ("/opt/homebrew/bin", "/usr/bin", "/bin")
+
+
+class SmtpFile(BaseSettings):
+    """The optional external dotenv file (and process environment) with unprefixed SMTP_* / MAIL_* keys.
+
+    Only the keys actually set count (`model_fields_set`); a missing file sets nothing.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", frozen=True)
+
+    smtp_host: str = ""
+    smtp_port: int = 0
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    mail_to: str = ""
+    mail_from: str = ""
+
+    def __init__(self, env_file: Path) -> None:
+        """Read `env_file` (a dotenv file outside the repo) and the process environment."""
+        super().__init__(_env_file=env_file)

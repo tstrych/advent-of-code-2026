@@ -8,7 +8,7 @@ from days.day02.solution.colors import (
 )
 
 type Puzzle = tuple[Color, ...]
-type Answer = int | str | None
+type Answer = int | str
 
 
 def parse(text: str) -> Puzzle:

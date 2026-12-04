@@ -10,23 +10,22 @@ blocked is unstaged and reported, and nothing is pushed.
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
-import re
 import subprocess
-import sys
 
-from tools.common import EMAILS_DIR, ROOT, day_dir, output_dir
+from config.settings import project_root, settings
+from tools.common import day_dir, output_dir
 from tools.publishing import agent_log, guard
-
-TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-REMOTE = re.compile(r"github\.com[:/](?P<repo>[\w.-]+/[\w.-]+?)(?:\.git)?$")
-SHOWN_FINDINGS = 3
-GIT = "git"
-PUSH_ERROR_CHARS = 200
+from tools.runtime import python_executable
 
 
 def _run(*command: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(list(command), cwd=ROOT, capture_output=True, text=True, check=False)
+    return subprocess.run(list(command), cwd=project_root(), capture_output=True, text=True, check=False)
+
+
+def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
+    return _run(settings().publishing.git, *arguments)
 
 
 def _first_line(completed: subprocess.CompletedProcess[str]) -> str:
@@ -35,46 +34,62 @@ def _first_line(completed: subprocess.CompletedProcess[str]) -> str:
 
 
 def _relative(path_text: object) -> str:
-    return str(path_text).replace(f"{ROOT}/", "")
+    return str(path_text).replace(f"{project_root()}/", "")
 
 
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
-    check = _first_line(_run(sys.executable, "-m", "tools.verify.check", str(day)))
+    check = _first_line(_run(python_executable(), "-m", "tools.verify.check", str(day)))
     solution_folder = _relative(day_dir(day) / "solution")
-    lint = _first_line(_run(sys.executable, "-m", "tools.lint.quality", "--no-fix", solution_folder))
+    lint = _first_line(_run(python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 
 def archive_email(day: int, subject: str, body: str) -> str:
     """Save subject + body + verification (no sender/recipient) in output/emails; returns the repo path."""
-    emails = output_dir(day) / EMAILS_DIR
+    emails = output_dir(day) / settings().paths.emails_dir
     emails.mkdir(parents=True, exist_ok=True)
     archived = emails / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
     archived.write_text(agent_log.scrub(f"# {subject}\n\n```\n{body}\n\n{verification(day)}\n```\n"))
     return _relative(archived)
 
 
+def _is_name(text: str) -> bool:
+    letters = "".join(char for char in text if char not in "_.-")
+    return bool(text) and (not letters or letters.isalnum())
+
+
+def github_repo(remote_url: str) -> str:
+    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git), or "" for any other remote."""
+    _, host, after_host = remote_url.partition("github.com")
+    if not host or after_host[:1] not in {":", "/"}:
+        return ""
+    owner, slash, name_with_suffix = after_host[1:].partition("/")
+    name = name_with_suffix.removesuffix(".git") or name_with_suffix
+    return f"{owner}/{name}" if slash and _is_name(owner) and _is_name(name) else ""
+
+
 def _commit_link() -> str:
-    sha = _run(GIT, "rev-parse", "HEAD").stdout.strip()
-    remote = REMOTE.search(_run(GIT, "remote", "get-url", "origin").stdout.strip())
-    return f"https://github.com/{remote.group('repo')}/commit/{sha}" if remote else sha
+    sha = _git("rev-parse", "HEAD").stdout.strip()
+    repo = github_repo(_git("remote", "get-url", "origin").stdout.strip())
+    return f"https://github.com/{repo}/commit/{sha}" if repo else sha
 
 
 def commit_and_push(paths: list[str], message: str) -> str:
     """Stage `paths`, guard them, commit and push; returns a one-line status for the email."""
-    _run(GIT, "add", "--", *paths)
+    publishing = settings().publishing
+    _git("add", "--", *paths)
     findings, _checked = guard.scan()
     if findings:
-        _run(GIT, "reset", "-q", "--", *paths)
-        shown = "; ".join(map(str, findings[:SHOWN_FINDINGS]))
+        _git("reset", "-q", "--", *paths)
+        shown = "; ".join(map(str, findings[: publishing.shown_findings]))
         return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
-    committed = _run(GIT, "commit", "-q", "-m", message, "-m", TRAILER)
+    committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
     if committed.returncode:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
-    pushed = _run(GIT, "push", "-q", "origin", "HEAD")
+    pushed = _git("push", "-q", "origin", "HEAD")
     if pushed.returncode:
-        return f"committed locally, push failed: {pushed.stderr.strip()[:PUSH_ERROR_CHARS]}"
+        return f"committed locally, push failed: {pushed.stderr.strip()[: publishing.push_error_chars]}"
     return f"published: {_commit_link()}"
 
 
@@ -89,9 +104,9 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
 
 def main() -> None:
     """CLI entry point: commit and push days/dayNN as it is now."""
-    if len(sys.argv) < 2:
-        sys.exit("usage: aoc-publish DAY")
-    day = int(sys.argv[1])
+    parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
+    parser.add_argument("day", type=int)
+    day: int = parser.parse_args().day
     print(commit_and_push([_relative(day_dir(day))], f"day {day:02d}: manual update"))
 
 

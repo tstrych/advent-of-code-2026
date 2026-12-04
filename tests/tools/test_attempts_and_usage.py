@@ -89,13 +89,12 @@ class TestAttemptLog:
     ) -> None:
         """Repeated and out-of-bounds guesses come back with the reason."""
         refusal = attempt_log.refusal(part, guess)
-        assert refusal is not None
         assert refusal.startswith(refusal_start)
 
     @pytest.mark.parametrize(("part", "guess"), [(1, "70"), (2, "8")])
     def test_allows_open_guesses(self, attempt_log: attempts.AttemptLog, part: int, guess: str) -> None:
         """A new guess inside the bounds may be sent."""
-        assert attempt_log.refusal(part, guess) is None
+        assert not attempt_log.refusal(part, guess)
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""

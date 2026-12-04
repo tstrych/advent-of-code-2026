@@ -76,7 +76,7 @@ class TestParsing:
 
 
 class TestGrid:
-    """grid, grid_find, nbrs4, nbrs8."""
+    """grid, grid_find, Direction, nbrs4, nbrs8."""
 
     def test_grid_size_and_cells(self) -> None:
         """Every character lands at (row, col)."""
@@ -94,8 +94,16 @@ class TestGrid:
     def test_nbrs4_clockwise_from_north(self) -> None:
         """N E S W, no bounds check."""
         origin = (0, 0)
-        assert grid.nbrs4(origin) == list(grid.DIRS4)
-        assert grid.DIRS4 == (grid.NORTH, grid.EAST, grid.SOUTH, grid.WEST)
+        offsets = [direction.offset for direction in grid.Direction.orthogonal()]
+        assert grid.nbrs4(origin) == offsets
+        direction = grid.Direction
+        assert direction.orthogonal() == (direction.NORTH, direction.EAST, direction.SOUTH, direction.WEST)
+        assert direction.NORTH.offset == (-1, 0)
+
+    def test_direction_step_scales_the_offset(self) -> None:
+        """A step of several cells moves that many offsets; diagonals follow the orthogonal four."""
+        assert grid.Direction.SOUTH_WEST.step(RING_CENTRE, 2) == (4, 3)
+        assert grid.Direction.with_diagonals()[:4] == grid.Direction.orthogonal()
 
     def test_nbrs8_is_the_ring_around_the_point(self) -> None:
         """The 4 orthogonal neighbours first, then the diagonals."""

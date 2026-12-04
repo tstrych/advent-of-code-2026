@@ -8,31 +8,30 @@ from __future__ import annotations
 import tokenize
 from pathlib import Path
 
-from tools.common import ROOT
+from config.settings import project_root, settings
 
-SKIPPED_DIRS = frozenset((".venv", "__pycache__"))
-COMMENT_PREVIEW = 60
+
+def _kept(candidate: Path) -> bool:
+    skipped = settings().lint.skipped_dirs
+    return set(skipped).isdisjoint(candidate.relative_to(project_root()).parts)
 
 
 def python_files(paths: list[str]) -> list[Path]:
     """Every .py file under the given repo-relative paths, skipping environments and caches."""
     found: list[Path] = []
     for raw in paths:
-        path = ROOT / raw
+        path = project_root() / raw
         if path.is_file() and path.suffix == ".py":
             found.append(path)
         elif path.is_dir():
-            found.extend(
-                candidate
-                for candidate in sorted(path.rglob("*.py"))
-                if SKIPPED_DIRS.isdisjoint(candidate.relative_to(ROOT).parts)
-            )
+            found.extend(candidate for candidate in sorted(path.rglob("*.py")) if _kept(candidate))
     return found
 
 
 def _comment_issue(path: Path, token: tokenize.TokenInfo) -> str:
     line_number = token.start[0]
-    return f"{path}:{line_number} CMT comment not allowed: {token.string[:COMMENT_PREVIEW]}"
+    preview = token.string[: settings().lint.comment_preview]
+    return f"{path}:{line_number} CMT comment not allowed: {preview}"
 
 
 def _file_comments(path: Path) -> list[str]:

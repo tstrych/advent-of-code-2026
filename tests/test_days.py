@@ -8,7 +8,8 @@ from typing import NamedTuple
 
 import pytest
 
-from tools.common import DAYS, ROOT, Answer, day_dir, input_dir, load_answers, solution_module
+from config.settings import project_root, settings
+from tools.common import Answer, day_dir, input_dir, load_answers, solution_module
 
 PART_PREFIX = "p"
 
@@ -30,7 +31,8 @@ class AnswerCase(NamedTuple):
 
 def day_numbers() -> list[int]:
     """Days that have a folder, in order."""
-    return sorted(int(folder.name.removeprefix("day")) for folder in DAYS.glob("day[0-9][0-9]"))
+    days_root = project_root() / settings().paths.days
+    return sorted(int(folder.name.removeprefix("day")) for folder in days_root.glob("day[0-9][0-9]"))
 
 
 def day_cases(day: int) -> Iterator[AnswerCase]:
@@ -45,12 +47,10 @@ ANSWER_CASES = tuple(case for day in day_numbers() for case in day_cases(day))
 
 @pytest.mark.parametrize("case", [pytest.param(case, id=case.label) for case in ANSWER_CASES])
 def test_answer(case: AnswerCase) -> None:
-    """The solution's answer for this file and part equals the recorded one."""
-    if case.expected is None:
-        pytest.skip("no expected answer recorded for this part")
+    """The solution's answer for this file and part equals the recorded one (JSON nulls are never cases)."""
     puzzle_file = input_dir(case.day) / case.filename
     if not puzzle_file.exists():
-        pytest.skip(f"{puzzle_file.relative_to(ROOT)} missing: puzzle data is private and git-ignored")
+        pytest.skip(f"{puzzle_file.relative_to(project_root())} missing: puzzle data is private and git-ignored")
     solution = importlib.import_module(solution_module(case.day))
     parse: Callable[[str], object] = solution.parse
     solve: Callable[[object], object] = getattr(solution, f"part{case.part}")

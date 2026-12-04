@@ -6,8 +6,9 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from config.sections.automation import PipelineSettings
+from config.settings import settings
 from tools.common import Answers
-from tools.ops.notify import AutoConfig
 from tools.pipeline import auto
 from tools.pipeline.report import PartResult, solved_earlier
 
@@ -29,8 +30,8 @@ class SolverSpy:
 
     solved_parts: list[int] = field(default_factory=list)
 
-    def __call__(self, _day: int, part: int, _cfg: AutoConfig, *, submit: bool) -> SolverSpy:
-        """Mimic PartSolver(day, part, cfg, submit=...)."""
+    def __call__(self, _day: int, part: int, _pipeline: PipelineSettings, *, submit: bool) -> SolverSpy:
+        """Mimic PartSolver(day, part, pipeline, submit=...)."""
         self.solved_parts.append(part)
         return self
 
@@ -49,14 +50,19 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> SolverSpy:
     return solver_spy
 
 
+def pipeline_with(*, rerun: bool) -> PipelineSettings:
+    """The configured pipeline settings with `rerun` set, as `aoc-auto [--rerun]` passes them down."""
+    return settings().pipeline.model_copy(update={"rerun": rerun})
+
+
 def test_rerun_solves_parts_already_accepted(spy: SolverSpy) -> None:
     """With rerun on, both parts are solved again instead of being skipped."""
-    auto.solve_day(DAY, {"rerun": True}, submit=True)
+    auto.solve_day(DAY, pipeline_with(rerun=True), submit=True)
     assert spy.solved_parts == [1, 2]
 
 
 def test_normal_run_skips_parts_already_accepted(spy: SolverSpy) -> None:
     """Without rerun, accepted parts are reported as solved earlier and not solved again."""
-    outcomes = auto.solve_day(DAY, {}, submit=True)
+    outcomes = auto.solve_day(DAY, pipeline_with(rerun=False), submit=True)
     assert not spy.solved_parts
     assert [outcome["answer"] for outcome in outcomes.values()] == ["11", "22"]

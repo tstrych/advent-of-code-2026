@@ -1,6 +1,7 @@
 """Shortest-path search over any hashable state: BFS (unweighted) and Dijkstra (weighted).
 
-Both stop early once `goal(state)` holds for the state being expanded, and return the distances found so far.
+Both stop early once `goal(state)` holds for the state being expanded, and return the distances found so far;
+the default goal, `never`, explores everything reachable.
 """
 
 from __future__ import annotations
@@ -16,8 +17,9 @@ type WeightedEdges[State] = Iterable[tuple[State, StepCost]]
 type Frontier[State] = list[tuple[int, int, State]]
 
 
-def _reached(state: object, goal: Callable[..., bool] | None) -> bool:
-    return goal is not None and goal(state)
+def never(state: object) -> bool:
+    """The goal that is never reached: search the whole reachable space."""
+    return False
 
 
 def _unseen[State](candidates: Iterable[State], dist: dict[State, int]) -> list[State]:
@@ -27,14 +29,14 @@ def _unseen[State](candidates: Iterable[State], dist: dict[State, int]) -> list[
 def bfs[State: Hashable](
     start: State,
     neighbors: Callable[[State], Iterable[State]],
-    goal: Callable[[State], bool] | None = None,
+    goal: Callable[[State], bool] = never,
 ) -> dict[State, int]:
     """Unweighted shortest distances from `start`."""
     dist = {start: 0}
     queue = deque([start])
     while queue:
         current = queue.popleft()
-        if _reached(current, goal):
+        if goal(current):
             return dist
         for following in _unseen(neighbors(current), dist):
             dist[following] = dist[current] + 1
@@ -67,7 +69,7 @@ def _push_all[State](frontier: Frontier[State], improved: Improvements[State], o
 def dijkstra[State: Hashable](
     start: State,
     neighbors: Callable[[State], WeightedEdges[State]],
-    goal: Callable[[State], bool] | None = None,
+    goal: Callable[[State], bool] = never,
 ) -> dict[State, int]:
     """Weighted shortest distances; neighbors(state) yields (next_state, cost). States need not be orderable."""
     dist = {start: 0}
@@ -77,7 +79,7 @@ def dijkstra[State: Hashable](
         cost, _, current = heapq.heappop(frontier)
         if cost > dist.get(current, math.inf):
             continue
-        if _reached(current, goal):
+        if goal(current):
             return dist
         improved = _improvements(cost, neighbors(current), dist)
         dist.update(improved)

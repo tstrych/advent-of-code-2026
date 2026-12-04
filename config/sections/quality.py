@@ -1,0 +1,61 @@
+"""The quality gate, the Claude Code hooks and the test runner."""
+
+from __future__ import annotations
+
+from pydantic import PositiveFloat, PositiveInt
+
+from config.sections.runtime import Section
+
+
+class LintSettings(Section):
+    """aoc-lint thresholds and the homes the custom rules allow."""
+
+    repo_paths: tuple[str, ...] = ("config", "lib", "tools", ".claude/hooks", "tests", "days")
+    package_roots: tuple[str, ...] = ("config", "lib", "tools", "tests", "days")
+    max_issues: PositiveInt = 15
+    max_module_lines: PositiveInt = 200
+    max_modules_per_package: PositiveInt = 8
+    comment_preview: PositiveInt = 60
+    skipped_dirs: tuple[str, ...] = (".venv", "__pycache__")
+    package_ignored_parts: tuple[str, ...] = ("__pycache__", ".venv", "template", "input", "output")
+    constant_homes: tuple[str, ...] = (
+        "config/**",
+        "days/*/solution/constants.py",
+        "days/*/solution/test_*.py",
+        "tests/**",
+        "days/*/tests/**",
+    )
+    none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
+    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::Article2Md.handle_starttag",)
+
+
+class HookSettings(Section):
+    """.claude/hooks/aoc_hook.py: timeouts, report sizes and the hints fed back to Claude."""
+
+    max_blocks: PositiveInt = 3
+    block_exit_code: PositiveInt = 2
+    ruff_timeout_s: PositiveFloat = 20
+    examples_timeout_s: PositiveFloat = 60
+    check_timeout_s: PositiveFloat = 200
+    quality_timeout_s: PositiveFloat = 100
+    tests_timeout_s: PositiveFloat = 150
+    ruff_report_chars: PositiveInt = 600
+    report_chars: PositiveInt = 1500
+    repo_code_dirs: tuple[str, ...] = ("config", "lib", "tools", "tests", ".claude/hooks")
+    architecture_hint: str = "Architecture: imports must follow the layers declared in tach.toml."
+    tests_hint: str = "Tests: fix the code (or the test, if the behaviour change was intended)."
+    slow_hint: str = "If SLOW: change the algorithm (see CLAUDE.md escape routes), don't micro-optimise."
+    quality_hint: str = "Quality: fix the reported lines properly (types, names, config, small functions)."
+
+
+class TestingSettings(Section):
+    """aoc-test: runtime type checking and coverage."""
+
+    beartype_plugin: str = "tests.beartype_plugin"
+    type_checked_packages: str = "config,lib,tools,days"
+    coverage_options: tuple[str, ...] = (
+        "--cov=config",
+        "--cov=lib",
+        "--cov=tools",
+        "--cov-report=term-missing:skip-covered",
+    )

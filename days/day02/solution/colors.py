@@ -4,7 +4,8 @@ from collections import Counter
 from collections.abc import Sequence
 from enum import IntEnum
 from itertools import pairwise
-from typing import Final
+
+from days.day02.solution.constants import COLOR_LETTERS, CYCLE_LENGTH
 
 
 class Color(IntEnum):
@@ -19,10 +20,6 @@ class Color(IntEnum):
 
 
 type ColorCounts = Counter[Color]
-
-COLOR_LETTERS: Final = "roygbv"
-CYCLE_LENGTH: Final = len(Color)
-START: Final = Color.RED
 
 
 def color_of(letter: str) -> Color:
@@ -50,7 +47,7 @@ def farthest_available(current: Color, remaining: ColorCounts) -> Color:
 
 def greedy_order(
     program: Sequence[Color],
-    start: Color = START,
+    start: Color = Color.RED,
 ) -> tuple[Color, ...]:
     """Rearrange the program to always move as far as possible next."""
     remaining = Counter(program)
@@ -63,7 +60,7 @@ def greedy_order(
     return tuple(order)
 
 
-def total_distance(program: Sequence[Color], start: Color = START) -> int:
+def total_distance(program: Sequence[Color], start: Color = Color.RED) -> int:
     """Distance travelled while visiting every colour of the program."""
     moves = pairwise((start, *program))
     return sum(distance(current, target) for current, target in moves)

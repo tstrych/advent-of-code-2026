@@ -1,12 +1,13 @@
 """Grids of (row, col) tuples.
 
-Directions are (d_row, d_col) offsets with the row growing downwards; `DIRS4` lists them
-clockwise from north.
+Directions are (d_row, d_col) offsets with the row growing downwards: `Direction.orthogonal()` lists them
+clockwise from north, `Direction.with_diagonals()` adds the four diagonals after them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from enum import Enum
 
 from lib.parsing import lines
 
@@ -15,16 +16,39 @@ type Col = int
 type Point = tuple[Row, Col]
 type Grid = dict[Point, str]
 
-NORTH: Point = (-1, 0)
-EAST: Point = (0, 1)
-SOUTH: Point = (1, 0)
-WEST: Point = (0, -1)
-DIRS4: tuple[Point, ...] = (NORTH, EAST, SOUTH, WEST)
-NORTH_EAST: Point = (-1, 1)
-SOUTH_EAST: Point = (1, 1)
-SOUTH_WEST: Point = (1, -1)
-NORTH_WEST: Point = (-1, -1)
-DIRS8: tuple[Point, ...] = (*DIRS4, NORTH_EAST, SOUTH_EAST, SOUTH_WEST, NORTH_WEST)
+
+class Direction(Enum):
+    """The eight compass steps as (d_row, d_col) offsets; orthogonal ones first, each group clockwise."""
+
+    NORTH = (-1, 0)
+    EAST = (0, 1)
+    SOUTH = (1, 0)
+    WEST = (0, -1)
+    NORTH_EAST = (-1, 1)
+    SOUTH_EAST = (1, 1)
+    SOUTH_WEST = (1, -1)
+    NORTH_WEST = (-1, -1)
+
+    @classmethod
+    def orthogonal(cls) -> tuple[Direction, ...]:
+        """N E S W."""
+        return (cls.NORTH, cls.EAST, cls.SOUTH, cls.WEST)
+
+    @classmethod
+    def with_diagonals(cls) -> tuple[Direction, ...]:
+        """N E S W, then NE SE SW NW."""
+        return tuple(cls)
+
+    @property
+    def offset(self) -> Point:
+        """The (d_row, d_col) step."""
+        return self.value
+
+    def step(self, point: Point, distance: int = 1) -> Point:
+        """The point `distance` steps away in this direction; no bounds check."""
+        row, col = point
+        d_row, d_col = self.value
+        return row + d_row * distance, col + d_col * distance
 
 
 def grid(text: str) -> tuple[Grid, int, int]:
@@ -43,11 +67,9 @@ def grid_find(cells: Mapping[Point, str], char: str) -> list[Point]:
 
 def nbrs4(point: Point) -> list[Point]:
     """The 4 orthogonal neighbours (N E S W); no bounds check."""
-    row, col = point
-    return [(row + d_row, col + d_col) for d_row, d_col in DIRS4]
+    return [direction.step(point) for direction in Direction.orthogonal()]
 
 
 def nbrs8(point: Point) -> list[Point]:
     """The 8 neighbours including diagonals; no bounds check."""
-    row, col = point
-    return [(row + d_row, col + d_col) for d_row, d_col in DIRS8]
+    return [direction.step(point) for direction in Direction.with_diagonals()]

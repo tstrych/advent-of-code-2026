@@ -10,8 +10,10 @@ import ast
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
+from typing import TypeIs
 
-from tools.common import ROOT, solution_dir
+from config.settings import project_root
+from tools.common import solution_dir
 from tools.lint.quality import collect_issues
 
 
@@ -37,9 +39,6 @@ class CodeStats:
         ]
 
 
-FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-
 def _is_code(module: Path) -> bool:
     return module.name != "__init__.py" or bool(module.read_text().strip())
 
@@ -49,8 +48,12 @@ def _span(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     return last_line - node.lineno + 1
 
 
+def _is_function(node: ast.AST) -> TypeIs[ast.FunctionDef | ast.AsyncFunctionDef]:
+    return isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+
+
 def _function_lengths(tree: ast.Module) -> list[int]:
-    return [_span(node) for node in ast.walk(tree) if isinstance(node, FUNCTION_NODES)]
+    return [_span(node) for node in ast.walk(tree) if _is_function(node)]
 
 
 def _class_count(tree: ast.Module) -> int:
@@ -74,7 +77,7 @@ def code_stats(day: int) -> CodeStats:
         functions=len(lengths),
         classes=sum(map(_class_count, trees)),
         longest_function=max(lengths, default=0),
-        quality_issues=len(collect_issues([str(folder.relative_to(ROOT))], fix=False)),
+        quality_issues=len(collect_issues([str(folder.relative_to(project_root()))], fix=False)),
     )
 
 

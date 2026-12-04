@@ -1,0 +1,107 @@
+"""NONE001 analysis: where an annotation, type alias or parameter default uses None as a value.
+
+`X | None`, `Optional[X]`, `Union[..., None]` and a bare `None` annotation are findings; a function returning
+exactly `None` and `Callable[..., None]` are not. Each finding carries its enclosing qualified name.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import TypeIs
+
+
+@dataclass(frozen=True)
+class NoneFinding:
+    """One None used as a value: where, in which qualified scope, and how."""
+
+    line: int
+    qualname: str
+    message: str
+
+
+def _is_none(node: object) -> TypeIs[ast.Constant]:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def _subscript_name(node: ast.Subscript) -> str:
+    match node.value:
+        case ast.Name(id=name) | ast.Attribute(attr=name):
+            return name
+        case _:
+            return ""
+
+
+def _optional_kind(node: ast.AST) -> str:
+    """How this annotation node makes a value optional ("" when it does not)."""
+    match node:
+        case ast.BinOp(op=ast.BitOr(), left=left, right=right) if _is_none(left) or _is_none(right):
+            return "X | None"
+        case ast.Subscript() if _subscript_name(node) == "Optional":
+            return "Optional[X]"
+        case ast.Subscript(slice=ast.Tuple(elts=elements)) if _subscript_name(node) == "Union":
+            return "Union[..., None]" if any(_is_none(element) for element in elements) else ""
+        case _:
+            return ""
+
+
+def _annotation_findings(annotation: ast.expr, qualname: str) -> list[NoneFinding]:
+    if _is_none(annotation):
+        return [NoneFinding(annotation.lineno, qualname, "bare None annotation")]
+    kinds = ((node, _optional_kind(node)) for node in ast.walk(annotation))
+    return [NoneFinding(annotation.lineno, qualname, f"{kind} annotation") for node, kind in kinds if kind]
+
+
+def _signature_args(arguments: ast.arguments) -> list[ast.arg]:
+    extras = [arg for arg in (arguments.vararg, arguments.kwarg) if isinstance(arg, ast.arg)]
+    return [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, *extras]
+
+
+def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> list[NoneFinding]:
+    arguments = function.args
+    annotations = [argument.annotation for argument in _signature_args(arguments) if argument.annotation]
+    if function.returns and not _is_none(function.returns):
+        annotations.append(function.returns)
+    per_annotation = (_annotation_findings(annotation, qualname) for annotation in annotations)
+    findings = [finding for annotation_findings in per_annotation for finding in annotation_findings]
+    defaults = (*arguments.defaults, *arguments.kw_defaults)
+    findings.extend(NoneFinding(default.lineno, qualname, "default None") for default in defaults if _is_none(default))
+    return findings
+
+
+def _qualify(scope: str, name: str) -> str:
+    return f"{scope}.{name}" if scope else name
+
+
+def _nested_statements(node: ast.AST) -> Iterator[ast.stmt]:
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.stmt):
+            yield child
+        elif isinstance(child, ast.excepthandler | ast.match_case):
+            yield from _nested_statements(child)
+
+
+def _statement_findings(statement: ast.stmt, scope: str) -> Iterator[NoneFinding]:
+    match statement:
+        case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
+            yield from _function_findings(statement, _qualify(scope, name))
+            yield from _scope_findings(statement, _qualify(scope, name))
+        case ast.ClassDef(name=name):
+            yield from _scope_findings(statement, _qualify(scope, name))
+        case ast.AnnAssign(target=target, annotation=annotation):
+            yield from _annotation_findings(annotation, _qualify(scope, ast.unparse(target)))
+        case ast.TypeAlias(name=ast.Name(id=name), value=aliased):
+            yield from _annotation_findings(aliased, _qualify(scope, name))
+        case _:
+            yield from _scope_findings(statement, scope)
+
+
+def _scope_findings(node: ast.AST, scope: str) -> Iterator[NoneFinding]:
+    for statement in _nested_statements(node):
+        yield from _statement_findings(statement, scope)
+
+
+def none_findings(source: str) -> list[NoneFinding]:
+    """Every None used as a value in annotations, type aliases and parameter defaults."""
+    return list(_scope_findings(ast.parse(source), ""))

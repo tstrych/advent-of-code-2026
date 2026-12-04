@@ -4,83 +4,52 @@
   aoc puzzle DAY                -> days/dayNN/input/puzzle.md (re-fetch after part 1 to get part 2)
   aoc submit DAY PART ANSWER    -> right / too high / too low / wait; remembers bad guesses
 
-Auth: env AOC_SESSION, file ~/.config/aoc/session, or macOS Keychain item 'aoc-session'
-(the `session` cookie value).
-Year: env AOC_YEAR (default 2026). AoC asks automated tools to identify themselves:
-set AOC_USER_AGENT, e.g. "github.com/<you>/aoc by <your contact>".
+Auth (the `session` cookie value), first found wins: AOC_AOC__SESSION (environment or .env), the file
+settings().aoc.session_file (~/.config/aoc/session), or the macOS Keychain item settings().aoc.keychain_service.
+Year: AOC_AOC__YEAR. AoC asks automated tools to identify themselves:
+set AOC_AOC__USER_AGENT, e.g. "github.com/<you>/aoc by <your contact>".
 Inputs and puzzle text must not be committed publicly (both are .gitignored).
 """
 
 from __future__ import annotations
 
-import os
-import re
-import subprocess
-import sys
+import argparse
 from collections.abc import Mapping
-from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from config.settings import settings
+from tools.aoc import reply
 from tools.aoc.article import Article2Md
-from tools.aoc.attempts import AttemptLog
+from tools.aoc.attempts import AttemptLog, Verdict
+from tools.aoc.cookie import find_session as find_session
+from tools.aoc.cookie import session
 from tools.common import input_dir, load_answers, output_dir, save_answers
 
-YEAR = int(os.environ.get("AOC_YEAR", "2026"))
-USER_AGENT = os.environ.get("AOC_USER_AGENT", "personal-aoc-helper (python urllib)")
-KEYCHAIN_SERVICE = "aoc-session"
-HTTP_TIMEOUT_S = 30
-CHARS_PER_TOKEN = 4
-RATE_LIMITED = "rate limited"
-VERDICTS = (
-    ("That's the right answer", "right"),
-    ("too high", "too high"),
-    ("too low", "too low"),
-    ("Did you already complete it", "already solved"),
-)
+
+def _url(path: str) -> str:
+    return f"https://adventofcode.com/{settings().aoc.year}/{path}"
 
 
-def find_session() -> str | None:
-    """AoC session cookie from env AOC_SESSION, ~/.config/aoc/session, or Keychain item 'aoc-session'."""
-    from_env = os.environ.get("AOC_SESSION")
-    if from_env:
-        return from_env
-    cookie_file = Path.home() / ".config" / "aoc" / "session"
-    if cookie_file.exists():
-        return cookie_file.read_text().strip() or None
-    return keychain(KEYCHAIN_SERVICE)
+def _headers() -> dict[str, str]:
+    return {"Cookie": f"session={session()}", "User-Agent": settings().aoc.user_agent}
 
 
-def session() -> str:
-    """The session cookie, or exit with setup instructions."""
-    cookie = find_session()
-    if cookie is None:
-        sys.exit("no AoC session: set AOC_SESSION, ~/.config/aoc/session, or keychain item 'aoc-session'")
-    return cookie
-
-
-def keychain(service: str) -> str | None:
-    """Password of a macOS Keychain generic-password item, or None if missing/empty."""
-    lookup = subprocess.run(
-        ["security", "find-generic-password", "-s", service, "-w"],
-        capture_output=True,
-        text=True,
-    )
-    if lookup.returncode != 0:
-        return None
-    return lookup.stdout.strip() or None
-
-
-def request(path: str, form: Mapping[str, str | int] | None = None) -> str:
-    """GET (or POST `form`) https://adventofcode.com/YEAR/path with the session cookie."""
-    http_request = Request(
-        f"https://adventofcode.com/{YEAR}/{path}",
-        data=urlencode(form).encode() if form else None,
-        headers={"Cookie": f"session={session()}", "User-Agent": USER_AGENT},
-    )
-    with urlopen(http_request, timeout=HTTP_TIMEOUT_S) as response:
+def _fetch(http_request: Request) -> str:
+    with urlopen(http_request, timeout=settings().aoc.http_timeout_s) as response:
         page: bytes = response.read()
     return page.decode()
+
+
+def request(path: str) -> str:
+    """GET https://adventofcode.com/YEAR/path with the session cookie."""
+    return _fetch(Request(_url(path), headers=_headers()))
+
+
+def post(path: str, form: Mapping[str, str | int]) -> str:
+    """POST `form` to https://adventofcode.com/YEAR/path with the session cookie."""
+    encoded_form = urlencode(form).encode()
+    return _fetch(Request(_url(path), data=encoded_form, headers=_headers()))
 
 
 def cmd_input(day: int) -> None:
@@ -97,26 +66,16 @@ def cmd_puzzle(day: int) -> None:
     """Fetch the puzzle text (all parts unlocked so far) into days/dayNN/input/puzzle.md."""
     converter = Article2Md()
     converter.feed(request(f"day/{day}"))
-    markdown = re.sub(r"\n{3,}", "\n\n", "".join(converter.out)).strip()
-    markdown = f"{markdown}\n"
+    markdown = converter.markdown()
     (input_dir(day) / "puzzle.md").write_text(markdown)
     parts = markdown.count("\n## ") + markdown.startswith("## ")
     plural = "s" if parts > 1 else ""
-    print(f"saved puzzle.md ({parts} part{plural}, ~{len(markdown) // CHARS_PER_TOKEN} tokens)")
+    tokens = len(markdown) // settings().aoc.chars_per_token
+    print(f"saved puzzle.md ({parts} part{plural}, ~{tokens} tokens)")
 
 
 def _online_verdict(day: int, part: int, answer: str) -> str:
-    return _verdict(request(f"day/{day}/answer", {"level": part, "answer": answer}))
-
-
-def _verdict(html: str) -> str:
-    """Classify AoC's reply page: the first VERDICTS marker found in the <article> text, else "wrong"."""
-    article = re.search(r"<article>(.*?)</article>", html, re.DOTALL)
-    reply = re.sub(r"<[^>]+>", "", article.group(1)) if article else html
-    if "answer too recently" in reply:
-        wait = re.search(r"You have (.*?) left", reply)
-        return f"{RATE_LIMITED}: {wait.group(1) if wait else '?'}"
-    return next((verdict for marker, verdict in VERDICTS if marker in reply), "wrong")
+    return reply.verdict(post(f"day/{day}/answer", {"level": part, "answer": answer}))
 
 
 def submit(day: int, part: int, answer: str, *, offline: bool = False) -> str:
@@ -131,40 +90,46 @@ def submit(day: int, part: int, answer: str, *, offline: bool = False) -> str:
         verdict = attempt_log.offline_verdict(part, answer)
     else:
         verdict = attempt_log.refusal(part, answer) or _online_verdict(day, part, answer)
-    if verdict.startswith((RATE_LIMITED, "rejected")):
-        return verdict
-    if not offline:
-        attempt_log.record(part, answer, verdict)
-    if verdict.startswith(RATE_LIMITED):
+    if verdict.startswith((Verdict.RATE_LIMITED, Verdict.REJECTED)):
         return verdict
     attempt_log.record(part, answer, verdict)
-    if verdict == "right":
+    if verdict == Verdict.RIGHT:
         answers = load_answers(day)
         answers.setdefault("input.txt", {})[f"p{part}"] = answer
         save_answers(day, answers)
     return verdict
 
 
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="aoc", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for fetch_command in ("input", "puzzle"):
+        commands.add_parser(fetch_command).add_argument("day", type=int)
+    submit_command = commands.add_parser("submit")
+    submit_command.add_argument("day", type=int)
+    submit_command.add_argument("part", type=int)
+    submit_command.add_argument("answer")
+    return parser
+
+
+def _cmd_submit(day: int, part: int, answer: str) -> None:
+    previous = len(AttemptLog(day).for_part(part))
+    verdict = submit(day, part, answer)
+    print(f"day{day:02d} p{part} {answer}: {verdict} (previous attempts: {previous})")
+
+
 def main() -> None:
     """CLI entry point: aoc input|puzzle DAY, aoc submit DAY PART ANSWER."""
-    arguments = sys.argv[1:]
-    if len(arguments) < 2:
-        sys.exit(__doc__)
-    command, day = arguments[0], int(arguments[1])
-    rest = arguments[2:]
+    arguments = _parser().parse_args()
+    day: int = arguments.day
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    if command == "input":
+    if arguments.command == "input":
         cmd_input(day)
-    elif command == "puzzle":
+    elif arguments.command == "puzzle":
         cmd_puzzle(day)
-    elif command == "submit" and len(rest) >= 2:
-        part, answer = int(rest[0]), rest[1]
-        previous = len(AttemptLog(day).for_part(part))
-        verdict = submit(day, part, answer)
-        print(f"day{day:02d} p{part} {answer}: {verdict} (previous attempts: {previous})")
     else:
-        sys.exit(__doc__)
+        _cmd_submit(day, arguments.part, arguments.answer)
 
 
 if __name__ == "__main__":
