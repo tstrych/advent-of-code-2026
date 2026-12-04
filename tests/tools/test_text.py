@@ -51,7 +51,7 @@ class TestTextHelpers:
         ("seconds", "shown"),
         [(0.4, "0s"), (41.4, "41s"), (59.6, "1m 00s"), (125.0, "2m 05s"), (3600.0, "60m 00s")],
     )
-    def test_format_duration(self, seconds: float, shown: str) -> None:
+    def test_format_elapsed(self, seconds: float, shown: str) -> None:
         """Seconds alone under a minute, then minutes and zero-padded seconds."""
         assert metrics.format_elapsed(seconds) == shown
 
