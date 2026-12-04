@@ -28,7 +28,7 @@ from tools.runtime import exit_with
 
 
 @dataclass(frozen=True)
-class Finding:
+class LineFinding:
     """One blocked line: where and which rule, never the matched text."""
 
     path: str
@@ -38,6 +38,21 @@ class Finding:
     def __str__(self) -> str:
         """`path:line rule`."""
         return f"{self.path}:{self.line} {self.rule}"
+
+
+@dataclass(frozen=True)
+class FileFinding:
+    """A whole file that may never be committed, whatever it holds."""
+
+    path: str
+    rule: str
+
+    def __str__(self) -> str:
+        """`path rule`."""
+        return f"{self.path} {self.rule}"
+
+
+type Finding = LineFinding | FileFinding
 
 
 def _git(*arguments: str) -> str:
@@ -81,12 +96,12 @@ def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
     return _git("show", f":{path}")
 
 
-def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[Finding]:
-    found = [Finding(path, number, "known secret value") for secret in secrets if secret in text]
-    found.extend(Finding(path, number, rule) for rule in _pattern_hits(path, text))
+def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[LineFinding]:
+    found = [LineFinding(path, number, "known secret value") for secret in secrets if secret in text]
+    found.extend(LineFinding(path, number, rule) for rule in _pattern_hits(path, text))
     guard = settings().guard
     found.extend(
-        Finding(path, number, "e-mail address")
+        LineFinding(path, number, "e-mail address")
         for match in re.finditer(guard.email_pattern, text)
         if not match.group(1).lower().endswith(guard.allowed_mail_domains)
     )
@@ -101,9 +116,9 @@ def _pattern_hits(path: str, text: str) -> list[str]:
     return [rule for rule, pattern in checked if re.search(pattern, text)]
 
 
-def _file_findings(path: str, secrets: list[str], *, check_all: bool) -> list[Finding]:
+def _file_findings(path: str, secrets: list[str], *, check_all: bool) -> list[LineFinding]:
     lines = _read_staged_or_tracked(path, check_all=check_all).splitlines()
-    found: list[Finding] = []
+    found: list[LineFinding] = []
     for number, text in enumerate(lines, start=1):
         found.extend(_line_findings(path, number, text, secrets))
     return found
@@ -113,7 +128,7 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
     """Findings for the staged (or all) files, and how many files were checked."""
     secrets = known_secrets()
     paths = _files(check_all=check_all)
-    findings = [Finding(path, 0, "forbidden file") for path in paths if is_forbidden(path)]
+    findings: list[Finding] = [FileFinding(path, "forbidden file") for path in paths if is_forbidden(path)]
     for path in paths:
         findings.extend(_file_findings(path, secrets, check_all=check_all))
     return findings, len(paths)

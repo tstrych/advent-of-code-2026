@@ -87,7 +87,7 @@ class TestGuard:
         example = "# AOC_AOC__YEAR=2026\n"
         monkeypatch.setattr(guard, "_git", FakeGit({ENV_EXAMPLE: example, ENV_FILE: example}))
         monkeypatch.setattr(guard, "known_secrets", list)
-        assert [str(finding) for finding in guard.scan()[0]] == [f"{ENV_FILE}:0 forbidden file"]
+        assert [str(finding) for finding in guard.scan()[0]] == [f"{ENV_FILE} forbidden file"]
         monkeypatch.setattr(guard, "_git", FakeGit({ENV_EXAMPLE: f"{example}AOC_AOC__SESSION={PLANTED_VALUE}\n"}))
         monkeypatch.setattr(guard, "known_secrets", lambda: [PLANTED_VALUE])
         assert [str(finding) for finding in guard.scan()[0]] == [f"{ENV_EXAMPLE}:2 known secret value"]
@@ -97,4 +97,4 @@ class TestGuard:
         monkeypatch.setattr(guard, "_git", FakeGit({FORBIDDEN_INPUT: "1\n2\n"}))
         monkeypatch.setattr(guard, "known_secrets", list)
         findings, _ = guard.scan()
-        assert [str(finding) for finding in findings] == [f"{FORBIDDEN_INPUT}:0 forbidden file"]
+        assert [str(finding) for finding in findings] == [f"{FORBIDDEN_INPUT} forbidden file"]
