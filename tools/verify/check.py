@@ -16,7 +16,8 @@ import argparse
 from dataclasses import dataclass, field
 
 from config.settings import settings
-from tools.answers import Answer, Part, PartAnswers, load_answers
+from lib.answer import Answer
+from tools.answers import Part, PartAnswers, load_answers
 from tools.day_files import existing_days, input_dir, solution_files
 from tools.runner import Answered, Crashed, RunOutcome, TimedOut, Todo, run_part
 from tools.runtime import exit_with

@@ -9,10 +9,10 @@ from collections import Counter
 from collections.abc import Iterable
 
 from days.day01.solution.constants import PICK_COUNT
+from lib.answer import Answer
 from lib.parsing import lines
 
 type Puzzle = tuple[int, ...]
-type Answer = int | str
 
 
 def rank_by_frequency(ids: Iterable[int]) -> Puzzle:

@@ -6,6 +6,7 @@ import pytest
 
 from days.conftest import DayFiles
 from days.day01.solution import solve
+from lib.answer import Answer
 
 pytestmark = pytest.mark.acceptance
 
@@ -17,7 +18,7 @@ pytestmark = pytest.mark.acceptance
 def test_examples_match(
     day_files: DayFiles,
     part: str,
-    solver: Callable[[solve.Puzzle], solve.Answer],
+    solver: Callable[[solve.Puzzle], Answer],
 ) -> None:
     """Every example with an expected answer for the part is reproduced."""
     for name, parts in day_files.answers().items():

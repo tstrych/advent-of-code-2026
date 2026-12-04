@@ -77,7 +77,8 @@
   inside its own folder; logic useful to other days moves to `lib/`.
 - `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `neighbors4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
   `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
-- Solution contract: `parse(text) -> Puzzle`, `part1(puzzle)`, `part2(puzzle)`; raise `NotImplementedError` = not done yet.
+- Solution contract: `parse(text) -> Puzzle`, `part1(puzzle) -> Answer`, `part2(puzzle) -> Answer` (`from lib.answer import Answer`,
+  int or str); raise `NotImplementedError` = not done yet.
   Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.
 - `aoc-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
 - `aoc-check N [--examples|--diff]` one-line verification · `aoc-lint days/dayNN/solution` quality gate (ruff, mypy strict,

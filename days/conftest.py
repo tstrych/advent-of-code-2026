@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-type Answer = int | str
+from lib.answer import Answer
 
 
 @dataclass(frozen=True)
