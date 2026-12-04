@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import PositiveInt
 
-from config.sections.runtime import Section
+from config.sections.solving import Section
 
 
 class PublishingSettings(Section):

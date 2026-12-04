@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from config.sections.runtime import Section
+from config.sections.solving import Section
 
 
 class PipelineSettings(Section):

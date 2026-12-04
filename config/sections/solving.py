@@ -1,4 +1,4 @@
-"""Where things live, the AoC event, and the limits every solution run is held to."""
+"""Solving a day: where things live, the AoC event, its clock, and the limits every solution run is held to."""
 
 from __future__ import annotations
 

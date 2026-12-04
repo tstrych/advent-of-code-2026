@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import PositiveFloat, PositiveInt
 
-from config.sections.runtime import Section
+from config.sections.solving import Section
 
 
 class LintSettings(Section):

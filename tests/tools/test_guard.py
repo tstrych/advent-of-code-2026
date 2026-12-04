@@ -75,7 +75,7 @@ class TestGuard:
             (".env.local", True),
             ("config/smtp.env", True),
             (ENV_EXAMPLE, False),
-            ("config/sections/runtime.py", False),
+            ("config/sections/solving.py", False),
         ],
     )
     def test_env_files(self, path: str, *, forbidden: bool) -> None:
