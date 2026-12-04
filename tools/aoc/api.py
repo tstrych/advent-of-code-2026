@@ -22,7 +22,6 @@ from config.settings import settings
 from tools.aoc import reply
 from tools.aoc.article import Article2Md
 from tools.aoc.attempts import AttemptLog, Verdict
-from tools.aoc.cookie import find_session as find_session
 from tools.aoc.cookie import session
 from tools.common import input_dir, load_answers, output_dir, save_answers
 

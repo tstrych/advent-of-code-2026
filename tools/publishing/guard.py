@@ -22,7 +22,7 @@ import subprocess
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
-from tools.aoc import api
+from tools.aoc import cookie
 from tools.ops import notify
 from tools.runtime import fail
 
@@ -51,7 +51,7 @@ def known_secrets() -> list[str]:
     mail = notify.mail_settings()
     recipients = [address.strip() for address in mail.mail_to.split(",")]
     candidates = [
-        api.find_session(),
+        cookie.find_session(),
         _git("config", "--global", "user.email").strip(),
         mail.smtp_user,
         mail.smtp_password.get_secret_value(),

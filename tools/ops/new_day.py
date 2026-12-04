@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 
 from config.settings import project_root, settings
-from tools.aoc import api
+from tools.aoc import api, cookie
 from tools.common import day_dir, input_dir, output_dir, solution_dir
 
 
@@ -64,7 +64,7 @@ def scaffold(day: int) -> None:
     created = create_files(day)
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
-    if not api.find_session():
+    if not cookie.find_session():
         print(f"no AoC session configured: save the input to days/day{day:02d}/input/input.txt yourself")
         return
     api.cmd_input(day)
