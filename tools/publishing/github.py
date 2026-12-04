@@ -22,13 +22,9 @@ from config.settings import project_root, settings
 from tools.clock import file_stamp
 from tools.commands import check_command, quality_command
 from tools.day_files import day_dir, output_files
-from tools.process import Completed, run_in_root
+from tools.process import Completed, git, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
-
-
-def _git(*arguments: str) -> Completed:
-    return run_in_root([settings().publishing.git, *arguments])
 
 
 def _first_line(completed: Completed) -> str:
@@ -85,13 +81,13 @@ def github_repo(remote_url: str) -> str:
 def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
     """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
-    _git("add", "--", *paths)
+    git("add", "--", *paths)
     findings, _checked = guard.scan()
     if findings:
-        _git("reset", "-q", "--", *paths)
+        git("reset", "-q", "--", *paths)
         shown = "; ".join(map(str, findings[: publishing.shown_findings]))
         return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
-    committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
+    committed = git("commit", "-q", "-m", message, "-m", publishing.trailer)
     if not committed.succeeded:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
     try:

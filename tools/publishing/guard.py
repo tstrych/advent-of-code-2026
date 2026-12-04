@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from config.settings import project_root, settings
 from tools.aoc import cookie
 from tools.ops import notify
-from tools.process import run_in_root
+from tools.process import git
 from tools.publishing import quotes
 from tools.runtime import exit_with
 
@@ -61,16 +61,12 @@ class FileFinding:
 type Finding = LineFinding | FileFinding
 
 
-def _git(*arguments: str) -> str:
-    return run_in_root([settings().publishing.git, *arguments]).stdout
-
-
 def known_secrets() -> list[str]:
     """This machine's real secret values (never printed): AoC session, SMTP login, mail addresses, git e-mail."""
     mail = notify.mail_settings()
     recipients = [address.strip() for address in mail.mail_to.split(",")]
     candidates = [
-        _git("config", "--global", "user.email").strip(),
+        git("config", "--global", "user.email").stdout.strip(),
         mail.smtp_user,
         mail.smtp_password.get_secret_value(),
         mail.mail_from,
@@ -90,17 +86,17 @@ def is_forbidden(path: str) -> bool:
 
 
 def _files(*, check_all: bool) -> list[str]:
-    staged = _git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split()
+    staged = git("diff", "--cached", "--name-only", "--diff-filter=ACMR").stdout.split()
     if not check_all:
         return staged
-    return sorted(set(staged) | set(_git("ls-files").split()))
+    return sorted(set(staged) | set(git("ls-files").stdout.split()))
 
 
 def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
     tracked = project_root() / path
     if check_all and tracked.is_file():
         return tracked.read_text(errors="replace")
-    return _git("show", f":{path}")
+    return git("show", f":{path}").stdout
 
 
 def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[LineFinding]:
