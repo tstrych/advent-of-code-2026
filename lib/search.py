@@ -2,6 +2,9 @@
 
 Both stop early once `goal(state)` holds for the state being expanded, and return the distances found so far;
 the default goal, `never`, explores everything reachable.
+
+The public functions carry the deal contract and delegate to an undecorated private one: mutmut skips decorated
+functions, so the algorithm itself lives where mutation testing reaches it.
 """
 
 from __future__ import annotations
@@ -21,10 +24,6 @@ type Frontier[State] = list[tuple[int, int, State]]
 def never(_state: object) -> bool:
     """The goal that is never reached: search the whole reachable space."""
     return False
-
-
-def _unseen[State](candidates: Iterable[State], distances: dict[State, int]) -> list[State]:
-    return [candidate for candidate in candidates if candidate not in distances]
 
 
 def starts_at_zero(start: Hashable, *_search: object, **call: object) -> bool:
@@ -50,9 +49,10 @@ def _breadth_first[State](
         current = queue.popleft()
         if goal(current):
             return distances
-        for following in _unseen(neighbors(current), distances):
-            distances[following] = distances[current] + 1
-            queue.append(following)
+        for following in neighbors(current):
+            if following not in distances:
+                distances[following] = distances[current] + 1
+                queue.append(following)
     return distances
 
 
