@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer, PlainValidator, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, PlainSerializer, PlainValidator, RootModel, ValidationError
 from whenever import Instant
 
 from tools.answers import Part
@@ -106,9 +106,8 @@ class Attempt(BaseModel):
         return self.verdict is Verdict.TOO_LOW and guess <= previous
 
 
-def attempts_format() -> TypeAdapter[list[Attempt]]:
-    """attempts.json: a list of Attempt rows."""
-    return TypeAdapter(list[Attempt])
+class AttemptsFile(RootModel[list[Attempt]]):
+    """attempts.json: a list of Attempt rows, oldest first."""
 
 
 class AttemptsFormatError(ValueError):
@@ -123,7 +122,7 @@ class AttemptLog:
         self.path = output_files(day).attempts
         stored = self.path.read_text() if self.path.exists() else "[]"
         try:
-            self.attempts = attempts_format().validate_json(stored)
+            self.attempts = AttemptsFile.model_validate_json(stored).root
         except ValidationError as error:
             raise AttemptsFormatError(f"{self.path}: {error}") from error
 
@@ -154,6 +153,6 @@ class AttemptLog:
         answered_at = Instant.now().round("second", mode="floor")
         attempt = Attempt(part=part, answer=answer, verdict=outcome.verdict, detail=outcome.detail, at=answered_at)
         self.attempts.append(attempt)
-        rows = attempts_format().dump_python(self.attempts, mode="json", exclude_defaults=True)
+        rows = AttemptsFile(self.attempts).model_dump(mode="json", exclude_defaults=True)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(f"{json.dumps(rows, indent=1)}\n")
