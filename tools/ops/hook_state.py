@@ -41,15 +41,39 @@ class HookState:
         snapshot = {"dirty_days": self.dirty_days, "dirty_files": self.dirty_files, "blocks": self.blocks}
         self.path().write_text(json.dumps(snapshot))
 
-    def track(self, edited: EditedFile) -> None:
+    def track(self, edit: DayEdit | RepoEdit) -> None:
         """Remember an edited day / repo file until the next clean Stop, and save."""
-        days = edited.day_numbers()
-        if days:
-            self.dirty_days = sorted({*self.dirty_days, *days})
-        else:
-            root = project_root()
-            self.dirty_files = sorted({*self.dirty_files, edited.path.removeprefix(f"{root}/")})
+        match edit:
+            case DayEdit(day=day):
+                self.dirty_days = sorted({*self.dirty_days, day})
+            case RepoEdit(path=path):
+                self.dirty_files = sorted({*self.dirty_files, path.removeprefix(f"{project_root()}/")})
         self.save()
+
+
+@dataclass(frozen=True)
+class DayEdit:
+    """An edited file inside a days/dayNN/ folder: that day's checks run."""
+
+    path: str
+    day: int
+
+
+@dataclass(frozen=True)
+class RepoEdit:
+    """An edited .py file under one of settings().hook.repo_code_dirs: the repo gate runs."""
+
+    path: str
+
+
+@dataclass(frozen=True)
+class OtherEdit:
+    """Any other edited file: the hook ignores it."""
+
+    path: str
+
+
+type Edit = DayEdit | RepoEdit | OtherEdit
 
 
 @dataclass(frozen=True)
@@ -64,16 +88,15 @@ class EditedFile:
         tool_input = event.get("tool_input")
         return cls(str(tool_input.get("file_path", "")) if isinstance(tool_input, dict) else "")
 
-    def day_numbers(self) -> list[int]:
-        """[NN] for a file inside a days/dayNN/ folder, [] otherwise."""
-        days_folder = settings().paths.days
-        _, found, rest = self.path.partition(f"{days_folder}/day")
+    def classified(self) -> Edit:
+        """A day file (with its day number), repo code, or anything else."""
+        _, found, rest = self.path.partition(f"{settings().paths.days}/day")
         digits, separator = rest[:2], rest[2:3]
-        is_day = len(digits) == len("NN") and digits.isdecimal() and separator == "/"
-        return [int(digits)] if found and is_day else []
+        if found and len(digits) == len("NN") and digits.isdecimal() and separator == "/":
+            return DayEdit(self.path, int(digits))
+        return RepoEdit(self.path) if self._is_repo_code() else OtherEdit(self.path)
 
-    def is_repo_code(self) -> bool:
-        """A .py file under one of settings().hook.repo_code_dirs."""
+    def _is_repo_code(self) -> bool:
         anchored = f"/{self.path}"
         in_code_dir = any(f"/{folder}/" in anchored for folder in settings().hook.repo_code_dirs)
         return in_code_dir and self.path.endswith(".py")

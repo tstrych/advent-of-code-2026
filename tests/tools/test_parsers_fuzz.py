@@ -12,7 +12,7 @@ from tools.aoc import reply
 from tools.aoc.article import Article2Md
 from tools.aoc.attempts import Verdict
 from tools.common import day_dir
-from tools.ops.hook_state import EditedFile
+from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit
 
 pytestmark = pytest.mark.fuzz
 
@@ -67,17 +67,18 @@ def test_reply_verdict_is_always_a_known_verdict(page: str) -> None:
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)
 @given(hook_events)
 def test_hook_event_file_path_never_raises(event: dict[str, object]) -> None:
-    """Any event JSON yields a file path (maybe empty) without raising."""
+    """Any event JSON yields a file path (maybe empty) and its classification without raising."""
     edited = EditedFile.of(event)
     assert isinstance(edited.path, str)
-    assert len(edited.day_numbers()) <= 1
+    assert isinstance(edited.classified(), DayEdit | RepoEdit | OtherEdit)
 
 
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)
 @given(joined(PATH_PIECES))
-def test_hook_day_numbers_are_two_digit_days(path: str) -> None:
-    """A path names at most one day, always 0..99, and only inside a days/dayNN/ folder."""
-    days = EditedFile(path).day_numbers()
-    assert all(0 <= day <= LAST_DAY_FOLDER for day in days)
-    folders = (day_dir(day).relative_to(project_root()) for day in days)
-    assert all(f"{folder}/" in path for folder in folders)
+def test_hook_day_edits_are_two_digit_days(path: str) -> None:
+    """A day edit names a day 0..99, and only for a path inside its days/dayNN/ folder."""
+    edit = EditedFile(path).classified()
+    if isinstance(edit, DayEdit):
+        folder = day_dir(edit.day).relative_to(project_root())
+        assert 0 <= edit.day <= LAST_DAY_FOLDER
+        assert f"{folder}/" in path
