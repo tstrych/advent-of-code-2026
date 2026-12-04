@@ -87,19 +87,30 @@ select = [
     "UP",         # modern syntax for py3.14+
     "B",          # bugbear: likely bugs (mutable defaults, loop-variable capture, …)
     "C4", "SIM", "RET", "PIE", "PERF", "FURB",  # simpler / faster idioms
-    "PLE", "PLW", # pylint errors + warnings
     "C90",        # mccabe cyclomatic complexity
     "ANN",        # type annotations everywhere (mypy needs them)
     "S",          # security patterns (bandit's rules inside ruff)
     "A",          # names shadowing builtins (list, id, input...) or stdlib modules
-    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / arguments / statements
     "RUF",
     "TID251",     # banned APIs: sys and re outside their single home (see banned-api below)
+    "PT",         # pytest style
+    "ARG",        # unused arguments
+    "PTH",        # pathlib instead of os.path
+    "DTZ",        # timezone-aware datetimes
+    "FLY",        # f-strings instead of str.join on literals
+    "INP",        # no implicit namespace packages
+    "FBT",        # no boolean positional flags
+    "TRY",        # exception handling patterns
+    "D",          # docstrings (pep257)
+    "PL",         # all of pylint; returns / branches / arguments / statements capped below
 ]
 # PLW2901: reassigning loop variables is idiomatic in parsers.
-# PLW1510: subprocess.run(check=...) is explicit where it matters.
+# TRY003: long exception messages are the house style (value + expectation in the message).
+# PLR2004: magic values are already caught by wemake WPS432.
+# D401/D404: docstrings describe ("The day's tests ..."), they are not imperative.
+# PLR6301: preview-only and noisy.
 # S603/S607: these tools exist to run fixed commands without a shell; S602 (shell=True) stays on.
-ignore = ["PLW2901", "PLW1510", "S603", "S607"]
+ignore = ["PLW2901", "S603", "S607", "TRY003", "PLR2004", "D401", "D404", "PLR6301"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -110,6 +121,9 @@ max-branches = 8
 max-args = 5
 max-returns = 5
 
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "sys".msg = "Process plumbing lives in tools/runtime.py: use argparse for argv and tools.runtime.fail() to exit."
 "re".msg = "Use str methods or the `parse` package; regex only in lib/parsing.py and tools/publishing/guard.py."
@@ -118,7 +132,9 @@ max-returns = 5
 "tools/runtime.py" = ["TID251"]
 "lib/parsing.py" = ["TID251"]
 "tools/publishing/guard.py" = ["TID251"]
-"tools/template/*" = ["ANN401"]
+# INP001: a hook script run by path and a text template copied by aoc-new; neither is ever imported.
+".claude/hooks/*" = ["INP001"]
+"tools/template/*" = ["ANN401", "INP001"]
 # S311: random is used for reproducible test-input generation, never for secrets.
 "tools/verify/run.py" = ["S311"]
 "days/*" = ["S311"]
