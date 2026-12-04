@@ -9,12 +9,12 @@ listed as `path::QualifiedName` in settings().lint.none_allowed.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
 
 from config.settings import project_root, settings
 from tools.lint.comments import python_files
-from tools.lint.optionals import NoneFinding, none_findings
+from tools.lint.optionals import ScopedFinding, none_findings
 
 type Line = int
 
@@ -70,23 +70,36 @@ def const_issues(paths: list[str]) -> list[str]:
     return [const_issue(path, line, name) for path, findings in found for line, name in findings]
 
 
-def is_allowed(relative: str, finding: NoneFinding, allowed: Iterable[str]) -> bool:
-    """Whether `relative::QualifiedName` of this finding is listed in `allowed`."""
-    return f"{relative}::{finding.qualname}" in set(allowed)
+def is_allowed(relative: str, qualname: str, allowed: Iterable[str]) -> bool:
+    """Whether `relative::qualname` is listed in `allowed`."""
+    return f"{relative}::{qualname}" in set(allowed)
 
 
-def none_issue(path: str, finding: NoneFinding) -> str:
-    """The NONE001 line for one finding."""
-    hint = "use a concrete default, a never-function, a split function or a specific exception"
-    return f"{path}:{finding.line} NONE001 {finding.qualname}: {finding.message}; {hint}"
+def kept_findings(
+    paths: list[str],
+    homes: Iterable[str],
+    allowed: Iterable[str],
+    analyse: Callable[[str], list[ScopedFinding]],
+) -> list[tuple[Path, ScopedFinding]]:
+    """(file, finding) for each file outside `homes`, unless `path::QualifiedName` is listed in `allowed`."""
+    kept: list[tuple[Path, ScopedFinding]] = []
+    for path in checked_files(paths, homes):
+        relative = _relative(path)
+        findings = analyse(path.read_text())
+        unlisted = [finding for finding in findings if not is_allowed(relative, finding.qualname, allowed)]
+        kept.extend((path, finding) for finding in unlisted)
+    return kept
+
+
+def scoped_issue(path: Path, code: str, finding: ScopedFinding, hint: str) -> str:
+    """The issue line for one scoped finding: `path:line CODE QualifiedName: message; hint`."""
+    where = f"{path}:{finding.line}"
+    return f"{where} {code} {finding.qualname}: {finding.message}; {hint}"
 
 
 def none_issues(paths: list[str]) -> list[str]:
-    """None used as a value outside its homes and the allowed scopes."""
+    """None used as a value outside its homes and the allowed scopes (NONE001 lines)."""
     lint = settings().lint
-    issues: list[str] = []
-    for path in checked_files(paths, lint.none_homes):
-        findings = none_findings(path.read_text())
-        kept = [finding for finding in findings if not is_allowed(_relative(path), finding, lint.none_allowed)]
-        issues.extend(none_issue(str(path), finding) for finding in kept)
-    return issues
+    hint = "use a concrete default, a never-function, a split function or a specific exception"
+    kept = kept_findings(paths, lint.none_homes, lint.none_allowed, none_findings)
+    return [scoped_issue(path, "NONE001", finding, hint) for path, finding in kept]

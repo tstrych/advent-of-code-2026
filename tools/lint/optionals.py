@@ -13,8 +13,8 @@ from typing import TypeIs
 
 
 @dataclass(frozen=True)
-class NoneFinding:
-    """One None used as a value: where, in which qualified scope, and how."""
+class ScopedFinding:
+    """One finding of a custom rule: its line, the enclosing qualified name, and what was found there."""
 
     line: int
     qualname: str
@@ -47,11 +47,11 @@ def _optional_kinds(node: ast.AST) -> Iterator[str]:
             return
 
 
-def _annotation_findings(annotation: ast.expr, qualname: str) -> list[NoneFinding]:
+def _annotation_findings(annotation: ast.expr, qualname: str) -> list[ScopedFinding]:
     if _is_none(annotation):
-        return [NoneFinding(annotation.lineno, qualname, "bare None annotation")]
+        return [ScopedFinding(annotation.lineno, qualname, "bare None annotation")]
     kinds = (kind for node in ast.walk(annotation) for kind in _optional_kinds(node))
-    return [NoneFinding(annotation.lineno, qualname, f"{kind} annotation") for kind in kinds]
+    return [ScopedFinding(annotation.lineno, qualname, f"{kind} annotation") for kind in kinds]
 
 
 def _signature_args(arguments: ast.arguments) -> list[ast.arg]:
@@ -59,7 +59,7 @@ def _signature_args(arguments: ast.arguments) -> list[ast.arg]:
     return [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, *extras]
 
 
-def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> list[NoneFinding]:
+def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> list[ScopedFinding]:
     arguments = function.args
     annotations = [argument.annotation for argument in _signature_args(arguments) if argument.annotation]
     if function.returns and not _is_none(function.returns):
@@ -67,7 +67,9 @@ def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualnam
     per_annotation = (_annotation_findings(annotation, qualname) for annotation in annotations)
     findings = [finding for annotation_findings in per_annotation for finding in annotation_findings]
     defaults = (*arguments.defaults, *arguments.kw_defaults)
-    findings.extend(NoneFinding(default.lineno, qualname, "default None") for default in defaults if _is_none(default))
+    findings.extend(
+        ScopedFinding(default.lineno, qualname, "default None") for default in defaults if _is_none(default)
+    )
     return findings
 
 
@@ -83,7 +85,7 @@ def _nested_statements(node: ast.AST) -> Iterator[ast.stmt]:
             yield from _nested_statements(child)
 
 
-def _statement_findings(statement: ast.stmt, scope: str) -> Iterator[NoneFinding]:
+def _statement_findings(statement: ast.stmt, scope: str) -> Iterator[ScopedFinding]:
     match statement:
         case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
             yield from _function_findings(statement, _qualify(scope, name))
@@ -98,11 +100,11 @@ def _statement_findings(statement: ast.stmt, scope: str) -> Iterator[NoneFinding
             yield from _scope_findings(statement, scope)
 
 
-def _scope_findings(node: ast.AST, scope: str) -> Iterator[NoneFinding]:
+def _scope_findings(node: ast.AST, scope: str) -> Iterator[ScopedFinding]:
     for statement in _nested_statements(node):
         yield from _statement_findings(statement, scope)
 
 
-def none_findings(source: str) -> list[NoneFinding]:
+def none_findings(source: str) -> list[ScopedFinding]:
     """Every None used as a value in annotations, type aliases and parameter defaults."""
     return list(_scope_findings(ast.parse(source), ""))

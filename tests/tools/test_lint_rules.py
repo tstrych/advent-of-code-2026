@@ -124,6 +124,5 @@ class TestNone:
 
     def test_allowed_names_are_skipped(self) -> None:
         """A `path::QualifiedName` entry silences exactly that scope."""
-        finding = optionals.NoneFinding(line=3, qualname="Box.method", message="optional")
-        assert rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box.method",))
-        assert not rules.is_allowed("lib/x.py", finding, ("lib/x.py::Box",))
+        assert rules.is_allowed("lib/x.py", "Box.method", ("lib/x.py::Box.method",))
+        assert not rules.is_allowed("lib/x.py", "Box.method", ("lib/x.py::Box",))
