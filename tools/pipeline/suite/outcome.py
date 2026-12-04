@@ -56,12 +56,15 @@ def passed_count(summary: SuiteSummary) -> int:
     return sum(tally["passed"] for tally in summary["kinds"].values())
 
 
-def suite_subject_tag(suite: SuiteOutcome) -> str:
-    """The subject's tests part: "tests 23✓", "TESTS RED", or "" when the phase was skipped."""
-    status = suite.status
-    if status is SuiteStatus.GREEN:
-        return f"tests {passed_count(suite.summary)}✓"
-    return "TESTS RED" if status is SuiteStatus.RED else ""
+def suite_subject_tags(suite: SuiteOutcome) -> tuple[str, ...]:
+    """The subject's tests part: "tests 23✓" or "TESTS RED"; none when the phase was skipped."""
+    match suite.status:
+        case SuiteStatus.GREEN:
+            return (f"tests {passed_count(suite.summary)}✓",)
+        case SuiteStatus.RED:
+            return ("TESTS RED",)
+        case SuiteStatus.SKIPPED:
+            return ()
 
 
 def red_digest(suite: SuiteOutcome) -> str:

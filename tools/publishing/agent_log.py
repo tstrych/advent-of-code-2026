@@ -20,6 +20,11 @@ from tools.publishing import transcripts
 
 
 @dataclass(frozen=True)
+class NoTranscript:
+    """The run left no session (it failed before starting one), so there is no transcript to curate."""
+
+
+@dataclass(frozen=True)
 class RunRecord:
     """One headless Claude run made by the daily runner, as the agent log heads it.
 
@@ -31,7 +36,7 @@ class RunRecord:
     round_number: int
     role_name: str
     model: str
-    session_id: str
+    session_id: str | NoTranscript
     started_at: Instant
     cost_usd: float
     turns: int
@@ -64,9 +69,12 @@ def _heading(run: RunRecord) -> str:
 def run_lines(run: RunRecord, until: Instant) -> list[str]:
     """Markdown for one run (entries from its start until `until`): prompt, messages, tool calls."""
     heading = _heading(run)
+    unavailable = [heading, "", "_transcript not available_", ""]
+    if isinstance(run.session_id, NoTranscript):
+        return unavailable
     transcript = transcripts.transcripts_dir() / f"{run.session_id}.jsonl"
-    if not run.session_id or not transcript.exists():
-        return [heading, "", "_transcript not available_", ""]
+    if not transcript.exists():
+        return unavailable
     started = run.started_at
     lines = [heading, ""]
     for raw_line in transcript.read_text().splitlines():

@@ -15,6 +15,7 @@ from config.sections.automation import PipelineSettings
 from config.settings import prompt
 from tools.pipeline.accounting import usage
 from tools.process import Expired, run_in_root_within
+from tools.publishing import agent_log
 
 
 @dataclass(frozen=True)
@@ -64,9 +65,9 @@ class ClaudeRun:
         )
 
     @property
-    def session_id(self) -> str:
-        """The run's session id for the agent log, "" when it left no session."""
-        return self.session.session_id if isinstance(self.session, Resume) else ""
+    def transcript_id(self) -> str | agent_log.NoTranscript:
+        """The session whose transcript the agent log curates; NoTranscript when the run left no session."""
+        return self.session.session_id if isinstance(self.session, Resume) else agent_log.NoTranscript()
 
     @property
     def gave_up(self) -> bool:

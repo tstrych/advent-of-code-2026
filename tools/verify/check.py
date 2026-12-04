@@ -13,6 +13,7 @@ Real-input answers without a recorded answer are shown as `=X?` (unverified, not
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from config.settings import settings
@@ -51,55 +52,67 @@ class FileRun:
         return cls(label, is_input, limit)
 
 
+@dataclass(frozen=True)
+class Entry:
+    """One item of a day's summary line; a failed one flips the day to FAIL."""
+
+    text: str
+    failed: bool = False
+
+
 @dataclass
 class DayCheck:
     """Collected one-line entries for a day and whether everything passed."""
 
-    entries: list[str] = field(default_factory=list)
-    passed: bool = True
+    entries: list[Entry] = field(default_factory=list)
 
-    def add(self, entry: str, *, failed: bool = False) -> None:
-        """Record an entry ("" = nothing worth printing); a failure flips the day to FAIL."""
-        if entry:
-            self.entries.append(entry)
-        if failed:
-            self.passed = False
+    @property
+    def passed(self) -> bool:
+        """No entry failed."""
+        return not any(entry.failed for entry in self.entries)
+
+    def add(self, entries: Iterable[Entry]) -> None:
+        """Record these entries (a part with nothing worth printing yields none)."""
+        self.entries.extend(entries)
 
     def line(self, day: int) -> str:
         """The token-cheap summary: `dayNN PASS | item | item`."""
         status = "PASS" if self.passed else "FAIL"
-        return " | ".join([f"day{day:02d} {status}", *self.entries])
+        texts = [entry.text for entry in self.entries]
+        return " | ".join([f"day{day:02d} {status}", *texts])
 
 
-def _verified_entry(tag: str, outcome: Answered, want: Answer, *, show_pass: bool) -> tuple[str, bool]:
-    """Compare an answer with the expectation: (entry, failed)."""
+def _verified_entries(tag: str, outcome: Answered, want: Answer, *, show_pass: bool) -> Iterator[Entry]:
+    """A FAIL entry when the answer differs from the expectation, an ok entry only when passes are shown."""
     if str(want) != outcome.answer:
-        return f"{tag} FAIL got {outcome.answer} want {want}", True
-    return (f"{tag} ok {outcome.seconds:.2f}s" if show_pass else ""), False
+        yield Entry(f"{tag} FAIL got {outcome.answer} want {want}", failed=True)
+    elif show_pass:
+        yield Entry(f"{tag} ok {outcome.seconds:.2f}s")
 
 
-def _part_entry(
+def _part_entries(
     file_run: FileRun,
     key: str,
     outcome: RunOutcome,
     expected: PartAnswers,
     options: CheckOptions,
-) -> tuple[str, bool]:
-    """(entry, failed) for one part's outcome on one file; a part without a recorded answer shows `tag=X?`."""
+) -> Iterator[Entry]:
+    """The entries for one part's outcome on one file; a part without a recorded answer shows `tag=X?`."""
     tag = f"{file_run.label}.{key}"
     match outcome:
         case TimedOut():
-            return f"{tag} SLOW >{file_run.limit:g}s", True
+            yield Entry(f"{tag} SLOW >{file_run.limit:g}s", failed=True)
         case Crashed(error=error):
-            return f"{tag} ERR {error}", True
+            yield Entry(f"{tag} ERR {error}", failed=True)
+        case Todo() if key in expected or options.verbose:
+            yield Entry(f"{tag} TODO")
         case Todo():
-            shown = key in expected or options.verbose
-            return (f"{tag} TODO" if shown else ""), False
+            return
         case Answered() if key not in expected:
-            return f"{tag}={outcome.answer}? {outcome.seconds:.2f}s", False
+            yield Entry(f"{tag}={outcome.answer}? {outcome.seconds:.2f}s")
         case Answered():
             show_pass = options.verbose or file_run.is_input
-            return _verified_entry(tag, outcome, expected[key], show_pass=show_pass)
+            yield from _verified_entries(tag, outcome, expected[key], show_pass=show_pass)
 
 
 def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOptions, report: DayCheck) -> None:
@@ -109,29 +122,27 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
         key = part.key
         if key in expected or file_run.is_input:
             outcome = run_part(day, part, filename, file_run.limit)
-            entry, failed = _part_entry(file_run, key, outcome, expected, options)
-            report.add(entry, failed=failed)
+            report.add(_part_entries(file_run, key, outcome, expected, options))
 
 
-def _diff_entry(part: Part, outcome: RunOutcome) -> tuple[str, bool]:
-    """(entry, failed) for one brute-vs-fast run; a todo or timed-out diff prints nothing."""
+def _diff_entries(part: Part, outcome: RunOutcome) -> Iterator[Entry]:
+    """The entry for one brute-vs-fast run; a todo or timed-out diff yields none."""
     match outcome:
         case Answered(answer=DiffVerdict.MISMATCH, notes=notes):
-            return f"diff.{part.key} {'; '.join(notes)}", True
+            yield Entry(f"diff.{part.key} {'; '.join(notes)}", failed=True)
         case Answered(answer=DiffVerdict.OK):
-            return f"diff.{part.key} ok", False
+            yield Entry(f"diff.{part.key} ok")
         case Crashed(error=error):
-            return f"diff.{part.key} ERR {error}", True
+            yield Entry(f"diff.{part.key} ERR {error}", failed=True)
         case _:
-            return "", False
+            return
 
 
 def _check_diff(day: int, report: DayCheck) -> None:
     """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
     for part in Part:
         outcome = run_part(day, part, "-", settings().limits.diff_timeout_s, mode="diff")
-        entry, failed = _diff_entry(part, outcome)
-        report.add(entry, failed=failed)
+        report.add(_diff_entries(part, outcome))
 
 
 def check_day(day: int, options: CheckOptions) -> bool:

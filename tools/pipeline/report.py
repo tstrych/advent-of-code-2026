@@ -20,10 +20,10 @@ from tools.pipeline.review.outcome import (
     ReviewStatus,
     review_open_digest,
     review_section_lines,
-    review_subject_tag,
+    review_subject_tags,
 )
 from tools.pipeline.solver import plan_command
-from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tags
 from tools.publishing import github
 
 
@@ -105,8 +105,8 @@ class DayReport:
             return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
         rerun = self.mode is RunMode.RERUN
         verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
-        review_tag = review_subject_tag(self.review)
-        tags = " · ".join(filter(None, (suite_subject_tag(self.suite), review_tag, cost_tag)))
+        phase_tags = (*suite_subject_tags(self.suite), *review_subject_tags(self.review))
+        tags = " · ".join((*phase_tags, cost_tag))
         return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
     def body(self) -> str:

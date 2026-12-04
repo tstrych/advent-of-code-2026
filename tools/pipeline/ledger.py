@@ -165,7 +165,7 @@ class RunLedger:
             round_number=start.round_number,
             role_name=start.role,
             model=start.model,
-            session_id=reply.session_id,
+            session_id=reply.transcript_id,
             started_at=start.started_at,
             cost_usd=reply.cost_usd,
             turns=reply.turns,

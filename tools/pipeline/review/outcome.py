@@ -66,11 +66,15 @@ def skipped_review(reason: str) -> ReviewOutcome:
     return ReviewOutcome(ReviewStatus.SKIPPED, reason)
 
 
-def review_subject_tag(review: ReviewOutcome) -> str:
-    """The subject's review part: "review clean", "REVIEW OPEN", or "" when the loop was skipped."""
-    if review.status is ReviewStatus.CLEAN:
-        return "review clean"
-    return "REVIEW OPEN" if review.status is ReviewStatus.OPEN else ""
+def review_subject_tags(review: ReviewOutcome) -> tuple[str, ...]:
+    """The subject's review part: "review clean" or "REVIEW OPEN"; none when the loop was skipped."""
+    match review.status:
+        case ReviewStatus.CLEAN:
+            return ("review clean",)
+        case ReviewStatus.OPEN:
+            return ("REVIEW OPEN",)
+        case ReviewStatus.SKIPPED:
+            return ()
 
 
 def review_open_digest(review: ReviewOutcome) -> str:
