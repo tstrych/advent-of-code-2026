@@ -17,7 +17,7 @@ from email.message import EmailMessage
 
 from pydantic import SecretStr
 
-from config.sections.automation import MailSettings, SmtpFile
+from config.sections.automation import MailSettings, SmtpFile, SmtpSecurity
 from config.settings import settings
 from tools.runtime import warn
 
@@ -47,10 +47,10 @@ def is_configured(mail: MailSettings) -> bool:
     return all((mail.smtp_user, mail.smtp_password.get_secret_value(), mail.mail_to))
 
 
-def _deliver(mail: MailSettings, message: EmailMessage) -> None:
-    """Log in and send: implicit SSL on the SSL port, STARTTLS otherwise."""
+def deliver(mail: MailSettings, message: EmailMessage) -> None:
+    """Log in and send over implicit TLS or STARTTLS, as `mail.security` says."""
     context = ssl.create_default_context()
-    implicit_ssl = mail.smtp_port == mail.ssl_port
+    implicit_ssl = mail.security is SmtpSecurity.SSL
     if implicit_ssl:
         smtp: smtplib.SMTP = smtplib.SMTP_SSL(mail.smtp_host, mail.smtp_port, context=context, timeout=mail.timeout_s)
     else:
@@ -74,7 +74,7 @@ def send(subject: str, body: str) -> bool:
     message["Subject"] = subject
     message.set_content(body)
     try:
-        _deliver(mail, message)
+        deliver(mail, message)
     except (smtplib.SMTPException, OSError) as error:
         warn(f"[email failed: {error}] {subject}\n{body}")
         return False

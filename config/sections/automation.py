@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from pathlib import Path
 
 from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt, SecretStr
@@ -68,13 +69,20 @@ class PipelineSettings(Section):
     )
 
 
+class SmtpSecurity(StrEnum):
+    """How the SMTP connection is encrypted: implicit TLS from the start (port 465) or STARTTLS (port 587)."""
+
+    SSL = "ssl"
+    STARTTLS = "starttls"
+
+
 class MailSettings(Section):
     """SMTP delivery. Values here (from .env) win over the ones in the optional external `env_file`."""
 
     env_file: Path = Path("~/.config/aoc/smtp.env")
     smtp_host: str = "smtp.gmail.com"
     smtp_port: PositiveInt = 465
-    ssl_port: PositiveInt = 465
+    security: SmtpSecurity = SmtpSecurity.SSL
     smtp_user: str = ""
     smtp_password: SecretStr = SecretStr("")
     mail_to: str = ""
