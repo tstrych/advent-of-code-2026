@@ -136,9 +136,11 @@ exclude = [".venv/", "tools/template/"]
 
 [tool.deptry]
 known_first_party = ["config", "lib", "tools", "days"]
+# Test code may use dev dependencies (pytest, hypothesis); deptry checks the shipped code only.
+extend_exclude = ["tests", "days/.*/tests", "days/.*/solution/test_.*\\.py", "days/conftest\\.py"]
 
 [tool.deptry.per_rule_ignores]
-# The kind-report plugin and day test fixtures are pytest code by nature; pytest stays a dev dependency.
+# The kind-report plugin is pytest code by nature; pytest stays a dev dependency.
 DEP004 = ["pytest"]
 # Solver libraries are kept for future puzzles on purpose; "imported but undeclared" (DEP001) stays on.
 DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pandas", "scipy",
