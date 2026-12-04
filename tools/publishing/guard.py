@@ -10,6 +10,8 @@ Blocks:
     the global git e-mail
   - secret-shaped text: long hex tokens, private keys, `password=`/`token=`-style assignments
   - absolute home paths and e-mail addresses other than noreply/example ones
+  - a day's plan, log, e-mails, tests or solution quoting its private puzzle.md verbatim (tools/publishing/quotes.py;
+    only while that puzzle.md is present on this machine)
 The guard's own test fixtures (settings().guard.fixture_paths) must hold secret-shaped text to test it, so only
 the real secret values are looked for in them; their paths are checked like any other.
 Findings name the file, line and rule, never the matched text.
@@ -27,6 +29,7 @@ from config.settings import project_root, settings
 from tools.aoc import cookie
 from tools.ops import notify
 from tools.process import run_in_root
+from tools.publishing import quotes
 from tools.runtime import exit_with
 
 
@@ -135,6 +138,12 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
     secrets = known_secrets()
     paths = _files(check_all=check_all)
     findings: list[Finding] = [FileFinding(path, "forbidden file") for path in paths if is_forbidden(path)]
+    day_files = [path for path in paths if quotes.is_checked(path)]
+    findings.extend(
+        FileFinding(path, "puzzle text quoted")
+        for path in day_files
+        if quotes.copies_puzzle(path, _read_staged_or_tracked(path, check_all=check_all))
+    )
     for path in paths:
         findings.extend(_file_findings(path, secrets, check_all=check_all))
     return findings, len(paths)

@@ -54,6 +54,14 @@ class GuardSettings(Section):
         ("home path", r"/(?:Users|home)/[^/\s\"'`]+"),
     )
     email_pattern: str = r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)"
+    quote_chars: PositiveInt = 120
+    quote_checked_paths: tuple[str, ...] = (
+        "days/*/output/PLAN.md",
+        "days/*/output/AGENT_LOG.md",
+        "days/*/output/emails/*.md",
+        "days/*/tests/*.py",
+        "days/*/solution/*.py",
+    )
 
 
 class AgentLogSettings(Section):
