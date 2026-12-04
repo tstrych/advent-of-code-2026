@@ -38,6 +38,15 @@ from tools.publishing import pull_request
 from tools.runtime import exit_with
 
 
+def accepted_parts(day: int, mode: ledger.RunMode) -> dict[Part, ledger.SolvedEarlier]:
+    """On a submit run, the real-input answers on record (any value, 0 included) by part; none otherwise."""
+    if mode is not ledger.RunMode.SUBMIT:
+        return {}
+    recorded = load_answers(day).get(settings().paths.input_file, {})
+    earlier = {Part.from_text(key): str(answer) for key, answer in recorded.items()}
+    return {part: ledger.SolvedEarlier(answer) for part, answer in earlier.items()}
+
+
 def solve_day(
     day: int, pipeline: PipelineSettings, mode: ledger.RunMode, agents: DayAgents
 ) -> dict[Part, ledger.PartOutcome]:
@@ -45,13 +54,10 @@ def solve_day(
 
     On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
     """
-    submitting = mode is ledger.RunMode.SUBMIT
-    solved = load_answers(day).get(settings().paths.input_file, {}) if submitting else {}
-    outcomes: dict[Part, ledger.PartOutcome] = {}
+    accepted = accepted_parts(day, mode).items()
+    outcomes: dict[Part, ledger.PartOutcome] = {part: earlier for part, earlier in accepted if part in mode.parts}
     for part in mode.parts:
-        earlier = solved.get(part.key)
-        if earlier:
-            outcomes[part] = ledger.SolvedEarlier(str(earlier))
+        if part in outcomes:
             continue
         outcome = agents.solve_part(day, part, pipeline, mode)
         outcomes[part] = outcome
