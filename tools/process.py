@@ -5,6 +5,7 @@ Captured runs set NO_COLOR, so what they print is plain text. Check semantics ar
   run_in_root_within(command, timeout_s)  -> Completed, or Expired when the hard time limit killed it
   Completed.checked()                     -> stdout, or CommandFailedError on a non-zero exit
   run_attached(command)                   -> exit status, output streamed to this process's terminal
+  git(*arguments)                         -> Completed of `git ARGUMENTS` (settings().publishing.git)
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from config.settings import project_root
+from config.settings import project_root, settings
 
 
 class CommandFailedError(RuntimeError):
@@ -94,3 +95,8 @@ def run_in_root_within(command: Sequence[str], timeout_s: float) -> Completed | 
 def run_attached(command: Sequence[str]) -> int:
     """Run in the project root with output going straight to the terminal; the exit status."""
     return subprocess.run(list(command), cwd=project_root(), check=False).returncode
+
+
+def git(*arguments: str) -> Completed:
+    """Run git (settings().publishing.git) with these arguments in the project root, like run_in_root."""
+    return run_in_root([settings().publishing.git, *arguments])

@@ -1,6 +1,6 @@
 """Publish a day to GitHub as a pull request: solution, plan and agent log on success, the status e-mail always.
 
-usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits)
+usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits; refused while `aoc-test DAY` is red)
 
 Each publish commits locally, pushes a fresh day/NN-<timestamp> branch and opens a PR whose body is the e-mail;
 CI runs the gate on it and merges it when green (see tools/publishing/pull_request.py).
@@ -14,21 +14,19 @@ blocked is unstaged and reported, and nothing is pushed.
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from whenever import Instant
 
-from config.settings import project_root, settings
+from config.settings import repo_relative, settings
 from tools.clock import file_stamp
-from tools.day_files import day_dir, output_files
-from tools.process import Completed, run_in_root
+from tools.commands import check_command, day_tests_command, quality_command
+from tools.day_files import day_dir, output_files, solution_dir
+from tools.process import Completed, git, run_in_root
 from tools.publishing import agent_log, guard
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
-from tools.runtime import python_executable
-
-
-def _git(*arguments: str) -> Completed:
-    return run_in_root([settings().publishing.git, *arguments])
+from tools.runtime import fail
 
 
 def _first_line(completed: Completed) -> str:
@@ -36,15 +34,11 @@ def _first_line(completed: Completed) -> str:
     return lines[0] if lines else "(no output)"
 
 
-def _relative(path_text: object) -> str:
-    return str(path_text).replace(f"{project_root()}/", "")
-
-
 def verification(day: int) -> str:
     """Fresh `aoc-check` and `aoc-lint` lines for the day."""
-    check = _first_line(run_in_root([python_executable(), "-m", "tools.verify.check", str(day)]))
-    solution_folder = _relative(day_dir(day) / "solution")
-    lint = _first_line(run_in_root([python_executable(), "-m", "tools.lint.quality", "--no-fix", solution_folder]))
+    check = _first_line(run_in_root(check_command([day])))
+    solution_folder = repo_relative(solution_dir(day))
+    lint = _first_line(run_in_root(quality_command([solution_folder], "--no-fix")))
     return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
 
 
@@ -62,36 +56,16 @@ def has_archived_email(day: int) -> bool:
     return any(output_files(day).emails.glob("*.md"))
 
 
-def _is_name(text: str) -> bool:
-    letters = "".join(char for char in text if char not in "_.-")
-    return bool(text) and (not letters or letters.isalnum())
-
-
-class NotGitHubRemoteError(ValueError):
-    """A remote URL that does not name a GitHub `owner/name` repository."""
-
-
-def github_repo(remote_url: str) -> str:
-    """`owner/name` of a GitHub remote URL (https or ssh, with or without .git); NotGitHubRemoteError otherwise."""
-    _, host, after_host = remote_url.partition("github.com")
-    owner, slash, name_with_suffix = after_host[1:].partition("/")
-    name = name_with_suffix.removesuffix(".git") or name_with_suffix
-    on_github = bool(host) and after_host[:1] in {":", "/"}
-    if not (on_github and slash and _is_name(owner) and _is_name(name)):
-        raise NotGitHubRemoteError(f"expected a github.com/<owner>/<name> remote, got {remote_url!r}")
-    return f"{owner}/{name}"
-
-
 def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
     """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
     publishing = settings().publishing
-    _git("add", "--", *paths)
+    git("add", "--", *paths)
     findings, _checked = guard.scan()
     if findings:
-        _git("reset", "-q", "--", *paths)
+        git("reset", "-q", "--", *paths)
         shown = "; ".join(map(str, findings[: publishing.shown_findings]))
         return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
-    committed = _git("commit", "-q", "-m", message, "-m", publishing.trailer)
+    committed = git("commit", "-q", "-m", message, "-m", publishing.trailer)
     if not committed.succeeded:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
     try:
@@ -106,18 +80,45 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     archived = archive_email(day, subject, body)
     message = f"day {day:02d}: {subject}"
     if not solved:
-        return commit_and_open_pull_request(day, [_relative(archived)], message, archived)
+        return commit_and_open_pull_request(day, [repo_relative(archived)], message, archived)
     output_files(day).agent_log.write_text(agent_log.render(day, runs))
-    return commit_and_open_pull_request(day, [_relative(day_dir(day))], message, archived)
+    return commit_and_open_pull_request(day, [repo_relative(day_dir(day))], message, archived)
+
+
+@dataclass(frozen=True)
+class GreenSuite:
+    """`aoc-test DAY` passed."""
+
+
+@dataclass(frozen=True)
+class RedSuite:
+    """`aoc-test DAY` failed; `verdict` is its one-line summary."""
+
+    verdict: str
+
+
+def suite_before_publishing(day: int) -> GreenSuite | RedSuite:
+    """`aoc-test DAY` run afresh: the same check the pipeline gates publishing on."""
+    suite = run_in_root(day_tests_command(day))
+    if suite.succeeded:
+        return GreenSuite()
+    verdict_lines = suite.stdout.strip().splitlines() or [f"aoc-test {day} exited {suite.status}"]
+    return RedSuite(verdict_lines[-1])
 
 
 def main() -> None:
-    """CLI entry point: commit and push days/dayNN as it is now."""
+    """CLI entry point: commit and push days/dayNN as it is now, unless the day's test suite is red."""
     parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
-    plan = output_files(day).plan
-    print(commit_and_open_pull_request(day, [_relative(day_dir(day))], f"day {day:02d}: manual update", plan))
+    match suite_before_publishing(day):
+        case RedSuite(verdict=verdict):
+            fail(f"NOT published, the day's tests are not green: {verdict}")
+        case GreenSuite():
+            plan = output_files(day).plan
+            print(
+                commit_and_open_pull_request(day, [repo_relative(day_dir(day))], f"day {day:02d}: manual update", plan)
+            )
 
 
 if __name__ == "__main__":

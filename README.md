@@ -86,17 +86,22 @@ Every kind from the classic "pre-production" testing list was considered for two
 the reason, rather than filled with empty tests. Every test declares exactly one kind with a pytest marker (the
 `kind_report` plugin refuses any other test), so results are reported per kind. Repo tests are grouped by subject
 (`tests/lib`, `tests/tools`, `tests/pipeline`, `tests/cli`); each day's are in `days/dayNN/tests/test_<kind>.py`.
-A policy test fails if a solved day lacks a green suite with the required kinds (smoke, unit, functional,
-acceptance, property, fuzz). Status: ✅ in place · 🔜 not yet.
+A day's acceptance (examples) and regression (accepted answers) tests are not written per day: `tests/test_days.py`
+is their one implementation, parametrised per day, and `aoc-test N` runs it with `--answers-day N`, so they count
+towards day N's kinds and coverage. A policy test (`tests/test_day_suites.py`) runs the suite of every day whose
+`solve.py` is no longer the scaffold, exactly as `aoc-test N` judges it, and fails on any red reason (a failing
+test, a missing required kind: smoke, unit, functional, acceptance, property, fuzz; coverage under 90 %). Where the
+private puzzle files are absent (CI) the tests that need them skip and a kind whose tests all skipped still counts;
+the committed `tests.json` is never trusted. Status: ✅ in place · 🔜 not yet.
 
 | Kind | Per day | Repo | Why | Status |
 |---|---|---|---|---|
 | Unit | each helper function in `solution/` | each function in `lib/` and `tools/` | the cheapest place to pin down behaviour and catch a bug | ✅ |
 | Component | one module as a whole (e.g. the parser on the example text) | one package (e.g. attempts + answers file round-trip) | catches mistakes in how functions fit together inside a module | ✅ repo · days when the plan names one |
 | Functional | `part1`/`part2` on hand-made cases from the plan | each CLI command's behaviour (`aoc-check`, `aoc-scale`, …) | checks what the code does, not how, so refactors stay safe | ✅ |
-| Acceptance | the puzzle's own examples with their expected answers | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days · ✅ repo (toy days) |
+| Acceptance | the puzzle's own examples with their expected answers (`tests/test_days.py`, per day) | end-to-end on a toy day: scaffold, solve, check, report | the puzzle statement is the customer's spec | ✅ days · ✅ repo (toy days) |
 | Regression | the AoC-accepted answer, and never again an answer AoC rejected (`attempts.json`) | a test for every bug fixed so far | a fixed bug or a solved day can never silently break again | ✅ accepted answers (`tests/test_days.py`), 3 bug tests |
-| Smoke | imports, parses and runs the examples in under a second | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
+| Smoke | every example runs end to end (`parse` then each answered part) in under a second; correctness is acceptance's job | every `aoc-*` command starts (`--help`) | the fastest signal that something fundamental broke | ✅ |
 | Property-based | [hypothesis](https://github.com/HypothesisWorks/hypothesis) invariants from the plan | `lib/` invariants (intervals, cycles, BFS, Dijkstra) | hundreds of generated cases find edge cases nobody thought of | ✅ |
 | Fuzz | random input text: `parse` returns or raises its documented error, never crashes | random HTML, JSON and hook events into the parsers | malformed input fails loudly and predictably, never strangely | ✅ |
 | Contract | [deal](https://github.com/life4/deal) `@pre`/`@post` on solution functions where an invariant is crisp (optional kind in `/testplan`) | postconditions on `bfs`, `dijkstra`, `find_cycle`, `merge_intervals` (`tests/lib/test_contracts.py`) | assumptions are written into the code and checked on every call in tests | ✅ repo · days when the plan names one |
@@ -130,19 +135,21 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 **Supply chain and publishing**
 | Tool | Impact over time |
 |---|---|
-| [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on. |
+| [pip-audit](https://github.com/pypa/pip-audit) (`uv run pip-audit`) | Known-vulnerable dependency versions are spotted before they are relied on: on every push, and weekly (`pip-audit` workflow), because new advisories appear without any commit. |
+| [actionlint](https://github.com/rhysd/actionlint), [zizmor](https://github.com/zizmorcore/zizmor), [shellcheck](https://www.shellcheck.net) | The workflows and `.github/scripts/` are checked like code: invalid expressions, script injection, over-broad permissions and shell pitfalls fail the hooks and CI. |
+| [typos](https://github.com/crate-ci/typos) over the whole repository | Docs, README and CLAUDE.md are spell-checked too, not only Python names (`docs/PROMPTS.md` is kept as typed). |
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
-| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
+| `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed: the staged files on every commit, every tracked file (`aoc-guard --all`) on every push and in CI, so bot commits that skip local hooks are still checked. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
-| [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
-| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
-| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN` or `REVIEW: CHANGES`; never on fork PRs. |
+| [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, typos, actionlint, zizmor, shellcheck, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
+| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine, and `master` is re-checked daily at 05:20 UTC (06:20 CET, after the nightly day PR) and on demand (`workflow_dispatch`): a day PR merged by `merge-day.sh` with the workflow's `GITHUB_TOKEN` triggers no push run, so without the schedule merged code would go unchecked; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
+| GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN <sha>` or `REVIEW: CHANGES <sha>` for the head commit it reviewed (`review-verdict.sh` ignores a verdict for any other commit, so a stale CLEAN never merges new code); never on fork PRs. |
 | `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments and pushes a `review-fix:` commit (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. |
 
 **Agent workflow**
 | Mechanism | Impact over time |
 |---|---|
-| Edit hook (ruff fix + examples) and Stop hook (`aoc-check` + `aoc-lint`) | Claude cannot hand over code that fails tests or the gate, so quality doesn't depend on the prompt being followed. |
+| Edit hook (ruff fix + examples; Edit, Write, MultiEdit and NotebookEdit) and Stop hook (`aoc-check` + `aoc-lint` + `aoc-test N` for edited days; for edited repo code or gate configuration such as `pyproject.toml`, `tach.toml`, `days/conftest.py`, the same whole-repo `aoc-lint` and `aoc-test` that prek runs) | Claude cannot hand over code that fails tests or the gate, so quality doesn't depend on the prompt being followed. Files changed through Bash (sed, redirects, scripts) raise no edit event and are invisible to the hooks; prek's identical gate at commit time is what catches those. |
 | `CLAUDE.md` rules (test first, evidence before claims, root cause before fixes, tidy first) | Every session works the same disciplined way, whoever or whatever starts it. |
 | Opus plan → Sonnet implement, `output/PLAN.md` hand-off | Design decisions are written down and reviewable before code exists. |
 | `aoc-check` / `aoc-scale` (60 s budget, complexity fit) | Slow algorithms are rejected by measurement, not discovered at midnight. |
@@ -150,7 +157,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 **Refactoring and insight (manual)**
 | Tool | Impact over time |
 |---|---|
-| [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. |
+| [rope](https://github.com/python-rope/rope) | Modules are moved/renamed with every import rewritten, so restructuring is cheap enough to actually do. rope is a library with no command line (`python -m rope` fails): drive it from an editor plugin, or from `uv run python` with `rope.base.project.Project(".")` and `rope.refactor.rename.Rename` / `rope.refactor.move.create_move`. |
 | [wily](https://github.com/tonybaloney/wily) | Maintainability and complexity are tracked per commit, so slow decay is visible as a trend. |
 | pyreverse (from [pylint](https://github.com/pylint-dev/pylint)) | Package and class diagrams (Mermaid) show tangles that file-level metrics miss. |
 | [pip-licenses](https://github.com/raimon49/pip-licenses) | `uv run pip-licenses --order=license` audits the licences of every locked dependency. |
@@ -200,8 +207,9 @@ merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
    before the bot solves the day), `uv run aoc-schedule status`,
    `uv run aoc-schedule uninstall`. The Mac must be awake (on power, lid open or clamshell) and you logged in;
    a locked screen is fine. A run missed while asleep starts on wake.
-7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks and pip-audit on every push). Needs
-   `gitleaks` on the PATH (e.g. `brew install gitleaks`).
+7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks, `aoc-guard --all` and pip-audit on every
+   push). Needs `gitleaks`, `actionlint` and `shellcheck` on the PATH (e.g. `brew install gitleaks actionlint
+   shellcheck`).
 8. AI review: install the [Claude GitHub App](https://github.com/apps/claude) on this repository only, run
    `claude setup-token`, and store the token as the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`.
 

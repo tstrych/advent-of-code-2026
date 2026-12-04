@@ -13,7 +13,8 @@ from enum import StrEnum
 from config.settings import settings
 from tools.kinds import KindTally, SuiteSummary, missing_kinds
 from tools.pipeline import metrics
-from tools.pipeline.suite.roles import Role, Spend
+from tools.pipeline.accounting.spend import Role, Spend
+from tools.pipeline.suite.reason import Because, PhaseReason, not_run_line
 
 
 class SuiteStatus(StrEnum):
@@ -29,15 +30,15 @@ class SuiteOutcome:
     """Outcome of one day's test phase: the last aoc-test summary plus what the phase spent."""
 
     status: SuiteStatus
-    reason: str
+    reason: PhaseReason
     summary: SuiteSummary
     fix_rounds: int = 0
     spend: Spend = field(default_factory=Spend)
 
 
-def empty_summary(failure: str) -> SuiteSummary:
-    """A red summary for a run that produced none; `failure` says why ("" for a phase that never ran)."""
-    return {"green": False, "kinds": {}, "coverage": 0, "failures": [failure] if failure else []}
+def empty_summary(*failures: str) -> SuiteSummary:
+    """A red summary for a run that produced none; `failures` say why (none for a phase that never ran)."""
+    return {"green": False, "kinds": {}, "coverage": 0, "failures": list(failures)}
 
 
 def passes(summary: SuiteSummary) -> bool:
@@ -48,7 +49,7 @@ def passes(summary: SuiteSummary) -> bool:
 
 def skipped_suite(reason: str) -> SuiteOutcome:
     """The phase did not run (dry run, stuck part): nothing spent, no summary."""
-    return SuiteOutcome(SuiteStatus.SKIPPED, reason, empty_summary(""))
+    return SuiteOutcome(SuiteStatus.SKIPPED, Because(reason), empty_summary())
 
 
 def passed_count(summary: SuiteSummary) -> int:
@@ -56,12 +57,15 @@ def passed_count(summary: SuiteSummary) -> int:
     return sum(tally["passed"] for tally in summary["kinds"].values())
 
 
-def suite_subject_tag(suite: SuiteOutcome) -> str:
-    """The subject's tests part: "tests 23✓", "TESTS RED", or "" when the phase was skipped."""
-    status = suite.status
-    if status is SuiteStatus.GREEN:
-        return f"tests {passed_count(suite.summary)}✓"
-    return "TESTS RED" if status is SuiteStatus.RED else ""
+def suite_subject_tags(suite: SuiteOutcome) -> tuple[str, ...]:
+    """The subject's tests part: "tests 23✓" or "TESTS RED"; none when the phase was skipped."""
+    match suite.status:
+        case SuiteStatus.GREEN:
+            return (f"tests {passed_count(suite.summary)}✓",)
+        case SuiteStatus.RED:
+            return ("TESTS RED",)
+        case SuiteStatus.SKIPPED:
+            return ()
 
 
 def red_digest(suite: SuiteOutcome) -> str:
@@ -76,7 +80,7 @@ def red_digest(suite: SuiteOutcome) -> str:
 
 
 def _kind_line(kind: str, tally: KindTally) -> str:
-    width = settings().pipeline.kind_column_width
+    width = settings().formats.kind_column_width
     counts = f"{tally['passed']} passed · {tally['failed']} failed · {tally['skipped']} skipped"
     return f"  {kind:<{width}} {counts}"
 
@@ -98,12 +102,11 @@ def suite_section_lines(suite: SuiteOutcome) -> list[str]:
     """E-mail section: verdict, per-kind tallies, what is missing or failing, time and cost."""
     status = suite.status
     if status is SuiteStatus.SKIPPED:
-        return [f"Tests: not run ({suite.reason})\n"]
+        return [f"{not_run_line('Tests', suite.reason)}\n"]
     lines = [_heading(suite), *_kind_lines(suite.summary)]
     if status is SuiteStatus.RED:
         lines.append(f"  {red_digest(suite)}")
-        if suite.reason:
-            lines.append(f"  Reason: {suite.reason}")
+        lines.extend(f"  Reason: {text}" for text in suite.reason.texts)
         lines.append("  NOT published: a day goes to GitHub only with a green suite.")
     cost = suite.spend.cost
     plan_cost, impl_cost = cost[Role.TEST_PLAN], cost[Role.TEST_IMPLEMENT]

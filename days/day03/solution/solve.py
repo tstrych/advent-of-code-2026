@@ -8,9 +8,9 @@ from days.day03.solution.rotated import (
     random_map,
 )
 from days.day03.solution.squares import Trees, count_squares, tree_positions
+from lib.answer import Answer
 
 type Puzzle = Trees
-type Answer = int | str
 
 
 def parse(text: str) -> Puzzle:

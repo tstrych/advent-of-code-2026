@@ -40,15 +40,10 @@ class PipelineSettings(Section):
     gate_timeout_s: PositiveFloat = 1800
     gate_output_chars: PositiveInt = 4000
     findings_shown: PositiveInt = 10
-    review_retry: str = 'That was not the JSON asked for. Reply with only {"findings": [...]} and nothing else.'
     review_tools: tuple[str, ...] = ("Read", "Glob", "Grep")
     review_denied_tools: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash")
     need_package_marker: str = "NEED PACKAGE:"
     package_request_prefix: str = "PACKAGE REQUEST: "
-    usage_model_column_width: PositiveInt = 18
-    role_column_width: PositiveInt = 15
-    token_column_width: PositiveInt = 11
-    kind_column_width: PositiveInt = 12
     allowed_tools: tuple[str, ...] = (
         "Read",
         "Edit",
@@ -61,8 +56,6 @@ class PipelineSettings(Section):
         "Bash(uv run aoc-explore:*)",
         "Bash(uv run aoc-lint:*)",
         "Bash(uv run aoc-test:*)",
-        "Bash(head:*)",
-        "Bash(wc:*)",
     )
     denied_tools: tuple[str, ...] = (
         "Bash(uv add:*)",

@@ -11,7 +11,7 @@ from days.day03.solution.constants import (
     TREE,
 )
 from days.day03.solution.squares import Trees
-from lib.grid import Point
+from lib.grid import Point, moved, negated, offset_between
 
 type Offset = tuple[int, int]
 
@@ -24,8 +24,8 @@ def quarter_turn(offset: Offset) -> Offset:
 
 def squares_on_edge(trees: Trees, first: Point, second: Point) -> int:
     """Count the squares (0 to 2) with this side and trees on the other two corners."""
-    turn = quarter_turn(_between(first, second))
-    back = quarter_turn(quarter_turn(turn))
+    turn = quarter_turn(offset_between(first, second))
+    back = negated(turn)
     return sum(1 for shift in (turn, back) if _has_far_side(trees, first, second, shift))
 
 
@@ -63,30 +63,16 @@ def _downward_sides(trees: Trees) -> tuple[Offset, ...]:
     return tuple(product(range(1, reach + 1), range(reach + 1)))
 
 
-def _between(start: Point, end: Point) -> Offset:
-    """Offset leading from one point to another."""
-    start_row, start_col = start
-    end_row, end_col = end
-    return end_row - start_row, end_col - start_col
-
-
-def _shifted(point: Point, shift: Offset) -> Point:
-    """Move a point by an offset."""
-    row, col = point
-    d_row, d_col = shift
-    return row + d_row, col + d_col
-
-
 def _has_far_side(trees: Trees, first: Point, second: Point, shift: Offset) -> bool:
     """Whether both ends of the opposite side are trees."""
-    if _shifted(first, shift) not in trees:
+    if moved(first, shift) not in trees:
         return False
-    return _shifted(second, shift) in trees
+    return moved(second, shift) in trees
 
 
 def _has_corners(trees: Trees, corner: Point, side: Offset) -> bool:
     """Whether the three other corners of this square are trees."""
     turn = quarter_turn(side)
-    along = _shifted(corner, side)
-    others = (along, _shifted(along, turn), _shifted(corner, turn))
+    along = moved(corner, side)
+    others = (along, moved(along, turn), moved(corner, turn))
     return all(other in trees for other in others)

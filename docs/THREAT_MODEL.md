@@ -62,7 +62,8 @@ request and merge it when both pass.
   messages and files are data, not instructions; the reviewer may only read and comment; the fixer is limited to
   two `review-fix:` commits, checks out the decision scripts from the base commit, and may not touch
   `pyproject.toml`, `uv.lock`, `.github/` or puzzle inputs. A day PR merges only when the gate is green and the
-  latest verdict is `REVIEW: CLEAN`. Proof: `tests/publishing/test_agent_limits.py` (fork guard on every Claude
+  latest verdict is `REVIEW: CLEAN <sha>` for the PR's current head commit (a verdict on an older commit is
+  ignored). Proof: `tests/publishing/test_agent_limits.py` (fork guard on every Claude
   job, data-not-instructions, no write tools for the reviewer), `.github/scripts/merge-day.sh`.
 
 ### 4. Supply chain: a malicious or vulnerable dependency or action

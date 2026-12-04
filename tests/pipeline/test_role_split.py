@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 
 from config.settings import settings
+from tools.pipeline.accounting.spend import Phase, Role, split_lines
+from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun
-from tools.pipeline.ledger import PartLedger, RunStart
-from tools.pipeline.suite.roles import Phase, Role, split_lines
-from tools.pipeline.usage import ModelUsage
+from tools.pipeline.ledger import RunLedger, RunStart
 
 pytestmark = pytest.mark.unit
 
@@ -39,27 +39,27 @@ def model_for(role: Role) -> str:
 
 
 @pytest.fixture
-def ledger() -> PartLedger:
+def ledger() -> RunLedger:
     """One run under each of the six roles."""
-    part_ledger = PartLedger()
+    part_ledger = RunLedger()
     for role in Role:
         model = model_for(role)
         part_ledger.add_run(reply_for(role, model), RunStart.now(Phase.TESTS, 1, role, model))
     return part_ledger
 
 
-def test_cost_is_keyed_by_the_six_roles(ledger: PartLedger) -> None:
+def test_cost_is_keyed_by_the_six_roles(ledger: RunLedger) -> None:
     """Every role keeps its own dollars."""
     assert ledger.cost == {role: dollars_for(role) for role in Role}
 
 
-def test_role_tokens_stay_per_model(ledger: PartLedger) -> None:
+def test_role_tokens_stay_per_model(ledger: RunLedger) -> None:
     """Each role's tokens sit under the model that ran it."""
     opus = settings().pipeline.plan_model
     assert ledger.role_tokens[Role.TEST_PLAN][opus].output_tokens == tokens_for(Role.TEST_PLAN)
 
 
-def test_model_totals_sum_every_role(ledger: PartLedger) -> None:
+def test_model_totals_sum_every_role(ledger: RunLedger) -> None:
     """The per-model usage still adds the part and test roles together."""
     sonnet = settings().pipeline.impl_model
     sonnet_roles = (Role.IMPLEMENT, Role.TEST_IMPLEMENT, Role.REVIEW, Role.FIX)
@@ -67,7 +67,7 @@ def test_model_totals_sum_every_role(ledger: PartLedger) -> None:
     assert ledger.tokens[sonnet].output_tokens == expected
 
 
-def test_split_lines_name_every_role(ledger: PartLedger) -> None:
+def test_split_lines_name_every_role(ledger: RunLedger) -> None:
     """One e-mail line per role and model, in plan → fix order, with tokens and dollars."""
     role_lines = split_lines(ledger.role_tokens)[1:]
     first_words = [line.split()[0] for line in role_lines]

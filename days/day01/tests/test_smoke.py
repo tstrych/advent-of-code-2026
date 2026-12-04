@@ -1,24 +1,18 @@
-"""Smoke tests for day 01."""
+"""Smoke test for day 01: every example runs end to end, parse then each answered part, in under a second."""
 
 import pytest
 
+from days.conftest import DayFiles
 from days.day01.solution import solve
-from days.day01.solution.constants import PICK_COUNT
 
 pytestmark = pytest.mark.smoke
 
-
-def test_entry_points_are_callable() -> None:
-    """The module exposes its entry points and the pick count."""
-    assert callable(solve.parse)
-    assert callable(solve.part1)
-    assert callable(solve.part2)
-    assert PICK_COUNT == 3
+SMOKE_BUDGET_S = 1.0
 
 
-def test_parse_returns_int_tuple() -> None:
-    """A single line parses to a tuple of ints."""
-    parsed = solve.parse("5\n")
-    assert parsed == (5,)
-    assert isinstance(parsed, tuple)
-    assert all(isinstance(id_value, int) for id_value in parsed)
+def test_examples_run_end_to_end(day_files: DayFiles) -> None:
+    """Each example with an expected answer goes through parse and its parts quickly; acceptance checks values."""
+    seconds = day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})
+    assert seconds, "no example with an expected answer in output/answers.json"
+    slow = {name: elapsed for name, elapsed in seconds.items() if elapsed >= SMOKE_BUDGET_S}
+    assert not slow, f"examples over {SMOKE_BUDGET_S}s: {slow}"

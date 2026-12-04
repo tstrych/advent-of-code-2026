@@ -11,19 +11,26 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
 from tools.answers import Part
-from tools.pipeline import metrics, usage
+from tools.pipeline import metrics
+from tools.pipeline.accounting import usage
+from tools.pipeline.accounting.spend import Role, RoleUsage, merge_role_usages, split_lines, total_cost
 from tools.pipeline.ledger import PartOutcome, RunMode, Seconds, Solved, SolvedEarlier, Stuck
 from tools.pipeline.review.outcome import (
     ReviewOutcome,
     ReviewStatus,
     review_open_digest,
     review_section_lines,
-    review_subject_tag,
+    review_subject_tags,
 )
 from tools.pipeline.solver import plan_command
-from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tag
-from tools.pipeline.suite.roles import Role, RoleUsage, merge_role_usages, split_lines, total_cost
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tags
 from tools.publishing import github
+
+
+def day_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> usage.Usage:
+    """The day's tokens per model: every part, the test phase and the review loop."""
+    part_tokens = [outcome.spend.tokens for outcome in outcomes.values()]
+    return usage.merge_all([*part_tokens, suite.spend.tokens, review.spend.tokens])
 
 
 def day_role_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> RoleUsage:
@@ -98,8 +105,8 @@ class DayReport:
             return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
         rerun = self.mode is RunMode.RERUN
         verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
-        review_tag = review_subject_tag(self.review)
-        tags = " · ".join(filter(None, (suite_subject_tag(self.suite), review_tag, cost_tag)))
+        phase_tags = (*suite_subject_tags(self.suite), *review_subject_tags(self.review))
+        tags = " · ".join((*phase_tags, cost_tag))
         return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
     def body(self) -> str:
@@ -163,3 +170,8 @@ class DayReport:
         plan_model, impl_model = self.pipeline.plan_model, self.pipeline.impl_model
         lines.append(f"  cost: plan ({plan_model}) ${plan_cost:.2f} + implement ({impl_model}) ${impl_cost:.2f}\n")
         return lines
+
+
+def record_usage(report: DayReport) -> None:
+    """Append the day's tokens to the usage log."""
+    usage.record(report.day, report.tokens)

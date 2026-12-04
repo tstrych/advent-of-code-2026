@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
+
 from config.settings import settings
 from tools.process import run_in_root
-from tools.runtime import fail
 
 
 class NoSessionError(LookupError):
@@ -23,19 +24,17 @@ def find_session() -> str:
     return keychain_session(aoc.keychain_service)
 
 
-def session() -> str:
-    """The session cookie, or exit with setup instructions."""
-    try:
-        return find_session()
-    except NoSessionError as missing:
-        fail(str(missing))
-
-
 def keychain_session(service: str) -> str:
-    """Password of a macOS Keychain generic-password item; NoSessionError when it is missing or empty."""
-    lookup = run_in_root(["security", "find-generic-password", "-s", service, "-w"])
+    """Password of a macOS Keychain generic-password item; NoSessionError when it is missing or empty.
+
+    Without the Keychain tool (Linux, CI) there is no Keychain, so there is no session to find either.
+    """
+    aoc = settings().aoc
+    missing = NoSessionError(f"no AoC session: set AOC_AOC__SESSION, {aoc.session_file}, or keychain item '{service}'")
+    if shutil.which(aoc.keychain_tool) is None:
+        raise missing
+    lookup = run_in_root([aoc.keychain_tool, "find-generic-password", "-s", service, "-w"])
     password = lookup.stdout.strip()
     if not (lookup.succeeded and password):
-        aoc = settings().aoc
-        raise NoSessionError(f"no AoC session: set AOC_AOC__SESSION, {aoc.session_file}, or keychain item '{service}'")
+        raise missing
     return password

@@ -8,6 +8,10 @@ Day $0 — TEST IMPLEMENTATION phase.
 
 1. Read the `## Test plan` section of `days/dayNN/output/PLAN.md` and the modules in `days/dayNN/solution/`.
 2. Write `days/dayNN/tests/test_<kind>.py`, one file per kind the plan names, exactly the planned cases:
+   - never write the examples' or the accepted answers' checks: `tests/test_days.py` is their one home and
+     `aoc-test N` runs it for this day (acceptance and regression kinds);
+   - `test_smoke.py` is one test calling `day_files.example_seconds(...)` (see the plan) and asserting every
+     example finished under the budget; no `callable(...)` or constant checks;
    - each file declares its kind once, at module level: `pytestmark = pytest.mark.<kind>` (no other kind marker
      in the file; aoc-test refuses a test with zero or several kinds);
    - import the solution absolutely (`from days.dayNN.solution.solve import parse, part1`);
@@ -16,7 +20,7 @@ Day $0 — TEST IMPLEMENTATION phase.
      fixture of `days/conftest.py`: `day_files.text("example1.txt")` returns the text or SKIPS the test with the
      reason when the file is missing; `day_files.answers()` gives `output/answers.json` (nulls dropped). Never
      `open()` / `read_text()` a puzzle file yourself and never import `tools` from a day test (days may import
-     only `lib`). Only `acceptance`, `regression` and `performance` read puzzle files at all; every other kind
+     only `lib`). Only `smoke`, `performance` and rejected-answer `regression` cases read puzzle files; every other kind
      uses literal inputs written in the test. Never print `input.txt`. Annotate the fixture argument as
      `day_files: DayFiles` (`from days.conftest import DayFiles`);
    - `contract` tests (if planned) call the solution's deal-decorated functions and catch

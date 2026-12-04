@@ -12,14 +12,10 @@ import fnmatch
 from pathlib import Path, PurePosixPath
 
 from config.settings import settings
+from lib.parsing import collapsed
 from tools.day_files import input_files
 
 type Offset = int
-
-
-def collapsed(text: str) -> str:
-    """The text with every run of whitespace turned into one space."""
-    return " ".join(text.split())
 
 
 def _windows(text: str, length: int) -> list[str]:

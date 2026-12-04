@@ -80,18 +80,18 @@ def test_security_picks_the_connection(smtp_calls: list[str], security: SmtpSecu
     assert smtp_calls == expected
 
 
-def test_smtp_file_port_is_read(tmp_path: Path) -> None:
+def test_smtp_file_port_is_read(project_scratch: Path) -> None:
     """A port in the external file is set, and only the keys written there count."""
-    env_file = tmp_path / "smtp.env"
+    env_file = project_scratch / "smtp.env"
     env_file.write_text(f"SMTP_PORT={STARTTLS_PORT}\n")
     smtp_file = SmtpFile(env_file)
     assert smtp_file.smtp_port == STARTTLS_PORT
     assert "smtp_port" in smtp_file.model_fields_set
 
 
-def test_smtp_file_zero_port_is_an_error(tmp_path: Path) -> None:
+def test_smtp_file_zero_port_is_an_error(project_scratch: Path) -> None:
     """Port 0 is not "unset" any more: it fails validation and names the field."""
-    env_file = tmp_path / "smtp.env"
+    env_file = project_scratch / "smtp.env"
     env_file.write_text("SMTP_PORT=0\n")
     with pytest.raises(ValidationError, match="smtp_port"):
         SmtpFile(env_file)

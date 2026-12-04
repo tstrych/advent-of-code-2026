@@ -17,6 +17,13 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+      - id: aoc-guard-all
+        name: no secrets, inputs or home paths in any tracked file (aoc-guard --all)
+        entry: uv run aoc-guard --all
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
       - id: gitleaks-staged
         name: gitleaks (staged changes)
         entry: gitleaks git --pre-commit --staged --redact --no-banner .
@@ -24,6 +31,29 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+      - id: typos
+        name: spelling of the whole repository, docs included (typos)
+        entry: uv run typos
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: actionlint
+        name: GitHub workflows are valid (actionlint, runs shellcheck on run blocks)
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/
+        pass_filenames: false
+      - id: zizmor
+        name: GitHub workflows are safe (zizmor)
+        entry: uv run zizmor --no-progress .github
+        language: system
+        files: ^\.github/
+        pass_filenames: false
+      - id: shellcheck
+        name: shell scripts (shellcheck)
+        entry: shellcheck
+        language: system
+        types: [shell]
       - id: aoc-lint
         name: quality gate (aoc-lint, whole repo)
         entry: uv run aoc-lint

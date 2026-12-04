@@ -11,9 +11,10 @@ from enum import StrEnum
 
 from config.settings import settings
 from tools.pipeline import metrics
+from tools.pipeline.accounting.spend import Role, Spend
 from tools.pipeline.review.findings import Finding, Rejection
 from tools.pipeline.review.gate import GateRun
-from tools.pipeline.suite.roles import Role, Spend
+from tools.pipeline.suite.reason import Because, PhaseReason, not_run_line
 
 
 class ReviewStatus(StrEnum):
@@ -44,7 +45,7 @@ class ReviewOutcome:
     """Outcome of one day's review loop: every round plus what the loop spent."""
 
     status: ReviewStatus
-    reason: str
+    reason: PhaseReason
     rounds: tuple[ReviewRound, ...] = ()
     spend: Spend = field(default_factory=Spend)
 
@@ -63,14 +64,18 @@ class ReviewOutcome:
 
 def skipped_review(reason: str) -> ReviewOutcome:
     """The loop did not run: nothing spent, no rounds."""
-    return ReviewOutcome(ReviewStatus.SKIPPED, reason)
+    return ReviewOutcome(ReviewStatus.SKIPPED, Because(reason))
 
 
-def review_subject_tag(review: ReviewOutcome) -> str:
-    """The subject's review part: "review clean", "REVIEW OPEN", or "" when the loop was skipped."""
-    if review.status is ReviewStatus.CLEAN:
-        return "review clean"
-    return "REVIEW OPEN" if review.status is ReviewStatus.OPEN else ""
+def review_subject_tags(review: ReviewOutcome) -> tuple[str, ...]:
+    """The subject's review part: "review clean" or "REVIEW OPEN"; none when the loop was skipped."""
+    match review.status:
+        case ReviewStatus.CLEAN:
+            return ("review clean",)
+        case ReviewStatus.OPEN:
+            return ("REVIEW OPEN",)
+        case ReviewStatus.SKIPPED:
+            return ()
 
 
 def review_open_digest(review: ReviewOutcome) -> str:
@@ -99,8 +104,7 @@ def _open_lines(review: ReviewOutcome) -> list[str]:
     if not last_gate.green:
         lines.append(f"  Gate output (tail): {last_gate.output[-settings().pipeline.excerpt_chars :]}")
     lines.extend(f"  open: {finding.describe()}" for finding in review.open_findings)
-    if review.reason:
-        lines.append(f"  Reason: {review.reason}")
+    lines.extend(f"  Reason: {text}" for text in review.reason.texts)
     lines.append("  NOT published: a day goes to GitHub only with a clean review.")
     return lines
 
@@ -108,7 +112,7 @@ def _open_lines(review: ReviewOutcome) -> list[str]:
 def review_section_lines(review: ReviewOutcome) -> list[str]:
     """E-mail section: verdict, findings per round, fixed and rejected, what is still open, time and cost."""
     if review.status is ReviewStatus.SKIPPED:
-        return [f"Review: not run ({review.reason})\n"]
+        return [f"{not_run_line('Review', review.reason)}\n"]
     fix_rounds = max(len(review.rounds) - 1, 0)
     lines = [f"Review: {review.status.upper()} after {fix_rounds} of {settings().pipeline.review_rounds} fix round(s)"]
     for review_round in review.rounds:

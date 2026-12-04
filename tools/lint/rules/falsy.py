@@ -12,10 +12,10 @@ Two precise patterns, both in plain ast:
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
 from config.settings import settings
-from tools.lint.rules.scoped import ScopedFinding, kept_findings, scoped_issue
+from tools.lint.rules.scoped import ScopedFinding, kept_findings, qualify, scoped_issue, scoped_statements
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -89,18 +89,15 @@ def _return_findings(function: Function, qualname: str) -> Iterator[ScopedFindin
         yield ScopedFinding(first.lineno, qualname, kind)
 
 
-def _functions(body: Iterable[ast.stmt], scope: str) -> Iterator[tuple[str, Function]]:
-    for statement in body:
-        if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            qualname = f"{scope}.{statement.name}" if scope else statement.name
-            if not isinstance(statement, ast.ClassDef):
-                yield qualname, statement
-            yield from _functions(statement.body, qualname)
+def _functions(tree: ast.Module) -> Iterator[tuple[str, Function]]:
+    for scope, statement in scoped_statements(tree, ""):
+        if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield qualify(scope, statement.name), statement
 
 
 def falsy_findings(source: str) -> list[ScopedFinding]:
     """Every falsy stand-in in the source, in line order."""
-    functions = _functions(ast.parse(source).body, "")
+    functions = _functions(ast.parse(source))
     found = [
         finding
         for qualname, function in functions

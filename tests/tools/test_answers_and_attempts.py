@@ -1,4 +1,4 @@
-"""answers.json and attempts.json round-trip through their real files, in a throwaway day folder."""
+"""answers.json and attempts.json round-trip through their real files, in a day of an isolated project copy."""
 
 from __future__ import annotations
 
@@ -6,12 +6,11 @@ import pytest
 from whenever import Instant
 
 from config.settings import settings
-from tests.conftest import DayReservations
 from tools.answers import Answers, AnswersFormatError, Part, PartKeyError, load_answers, save_answers
 from tools.aoc.attempts import Attempt, AttemptLog, Outcome, Verdict
 from tools.day_files import output_dir
 
-pytestmark = pytest.mark.component
+pytestmark = [pytest.mark.component, pytest.mark.usefixtures("isolated_project")]
 
 FILES_DAY = 98
 
@@ -24,24 +23,24 @@ def sample_answers() -> Answers:
 class TestAnswersFile:
     """tools.answers.save_answers / load_answers."""
 
-    def test_round_trip(self, throwaway_day: DayReservations) -> None:
+    def test_round_trip(self) -> None:
         """What is saved is what is loaded, ints stay ints and strings stay strings."""
-        day = throwaway_day(FILES_DAY)
+        day = FILES_DAY
         save_answers(day, sample_answers())
         assert load_answers(day) == sample_answers()
 
-    def test_nulls_and_missing_file(self, throwaway_day: DayReservations) -> None:
+    def test_nulls_and_missing_file(self) -> None:
         """A JSON null means no expectation; no file means no answers."""
-        day = throwaway_day(FILES_DAY)
+        day = FILES_DAY
         assert not load_answers(day)
         output_dir(day).mkdir(parents=True)
         answers_file = output_dir(day) / settings().paths.answers_file
         answers_file.write_text('{"input.txt": {"p1": null, "p2": 7}}\n')
         assert load_answers(day) == {"input.txt": {"p2": 7}}
 
-    def test_wrong_shape_is_reported(self, throwaway_day: DayReservations) -> None:
+    def test_wrong_shape_is_reported(self) -> None:
         """A file that is not {file: {part: answer}} raises AnswersFormatError naming the file."""
-        day = throwaway_day(FILES_DAY)
+        day = FILES_DAY
         output_dir(day).mkdir(parents=True)
         (output_dir(day) / settings().paths.answers_file).write_text('{"input.txt": [1, 2]}\n')
         with pytest.raises(AnswersFormatError, match=r"input\.txt"):
@@ -51,9 +50,9 @@ class TestAnswersFile:
 class TestAttemptsFile:
     """tools.aoc.attempts.AttemptLog on disk."""
 
-    def test_round_trip(self, throwaway_day: DayReservations) -> None:
+    def test_round_trip(self) -> None:
         """Recorded attempts come back in order from a fresh log of the same day."""
-        day = throwaway_day(FILES_DAY)
+        day = FILES_DAY
         writer = AttemptLog(day)
         writer.record(Part.ONE, "100", Outcome(Verdict.TOO_HIGH))
         writer.record(Part.ONE, "42", Outcome(Verdict.RIGHT))
@@ -62,13 +61,18 @@ class TestAttemptsFile:
         verdicts = [(attempt.answer, attempt.verdict) for attempt in reread]
         assert verdicts == [("100", Verdict.TOO_HIGH), ("42", Verdict.RIGHT)]
 
-    def test_row_keeps_the_result_key(self) -> None:
-        """The stored row uses "result" for the verdict, as the existing files do."""
+    def test_row_stores_verdict_and_detail(self) -> None:
+        """The stored row keeps the verdict and its detail apart and reads back as the same attempt."""
         attempt = Attempt(
-            part=Part.TWO, answer="7", verdict=Verdict.WRONG, at=Instant.parse_iso("2026-12-01T06:00:00Z")
+            part=Part.TWO,
+            answer="7",
+            verdict=Verdict.WRONG,
+            detail="remark",
+            at=Instant.parse_iso("2026-12-01T06:00:00Z"),
         )
-        assert attempt.to_row()["result"] == Verdict.WRONG
-        assert Attempt.from_row(attempt.to_row()) == attempt
+        row = attempt.model_dump(mode="json")
+        assert (row["verdict"], row["detail"]) == (Verdict.WRONG, "remark")
+        assert Attempt.model_validate(row) == attempt
 
 
 class TestPart:

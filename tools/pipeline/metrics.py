@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import TypeIs
 
-from config.settings import project_root
+from config.settings import repo_relative
 from tools.day_files import solution_dir
 from tools.lint.quality import collect_issues
 
@@ -81,7 +81,7 @@ def code_stats(day: int) -> CodeStats:
         functions=len(lengths),
         classes=sum(map(_class_count, trees)),
         longest_function=max(lengths, default=0),
-        quality_issues=len(collect_issues([str(folder.relative_to(project_root()))], fix=False)),
+        quality_issues=len(collect_issues([repo_relative(folder)], fix=False)),
     )
 
 

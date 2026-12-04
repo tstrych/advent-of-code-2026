@@ -1,0 +1,32 @@
+"""Who works on a day in the unattended run: the part solver and the collaborators of the test and review phases.
+
+run_day / solve_day take one DayAgents; the defaults are the real ones, tests pass fakes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from config.sections.automation import PipelineSettings
+from tools.answers import Part
+from tools.pipeline import ledger
+from tools.pipeline.review.phase import ReviewAgents
+from tools.pipeline.solver import PartSolver
+from tools.pipeline.suite.phase import SuiteAgents
+
+type SolvePart = Callable[[int, Part, PipelineSettings, ledger.RunMode], ledger.Solved | ledger.Stuck]
+
+
+def solve_part(day: int, part: Part, pipeline: PipelineSettings, mode: ledger.RunMode) -> ledger.Solved | ledger.Stuck:
+    """Plan → implement → verify → submit rounds for one part (tools.pipeline.solver.PartSolver)."""
+    return PartSolver(day, part, pipeline, mode).solve()
+
+
+@dataclass(frozen=True)
+class DayAgents:
+    """What a day's run calls out to: the part solver, the test phase's and the review loop's agents."""
+
+    solve_part: SolvePart = solve_part
+    suite: SuiteAgents = field(default_factory=SuiteAgents)
+    review: ReviewAgents = field(default_factory=ReviewAgents)

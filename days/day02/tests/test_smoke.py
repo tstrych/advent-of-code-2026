@@ -1,35 +1,18 @@
-"""Smoke tests: the solution imports and parses the smallest example."""
-
-from typing import Final
+"""Smoke test for day 02: every example runs end to end, parse then each answered part, in under a second."""
 
 import pytest
 
-from days.day02.solution import solve as solve_module
-from days.day02.solution.colors import Color
+from days.conftest import DayFiles
+from days.day02.solution import solve
 
 pytestmark = pytest.mark.smoke
 
-SMALLEST_EXAMPLE: Final = "obbvb\n"
-SMALLEST_PROGRAM: Final = (
-    Color.ORANGE,
-    Color.BLUE,
-    Color.BLUE,
-    Color.VIOLET,
-    Color.BLUE,
-)
+SMOKE_BUDGET_S = 1.0
 
 
-def test_entry_points_are_callable() -> None:
-    """The module exposes parse and both parts."""
-    assert callable(solve_module.parse)
-    assert callable(solve_module.part1)
-    assert callable(solve_module.part2)
-
-
-def test_parse_smallest_example() -> None:
-    """Parsing yields a tuple of colours."""
-    puzzle = solve_module.parse(SMALLEST_EXAMPLE)
-    assert isinstance(puzzle, tuple)
-    assert len(puzzle) == len(SMALLEST_PROGRAM)
-    assert all(isinstance(color, Color) for color in puzzle)
-    assert puzzle == SMALLEST_PROGRAM
+def test_examples_run_end_to_end(day_files: DayFiles) -> None:
+    """Each example with an expected answer goes through parse and its parts quickly; acceptance checks values."""
+    seconds = day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})
+    assert seconds, "no example with an expected answer in output/answers.json"
+    slow = {name: elapsed for name, elapsed in seconds.items() if elapsed >= SMOKE_BUDGET_S}
+    assert not slow, f"examples over {SMOKE_BUDGET_S}s: {slow}"

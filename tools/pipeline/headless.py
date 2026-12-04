@@ -2,8 +2,8 @@
 
 `claude()` runs `claude -p --output-format json` (resuming a session when given) and returns the parts the
 runner uses as a ClaudeRun. The allowed and denied tools come from `settings().pipeline`: an agent may read
-and edit files, run the `uv run aoc-*` commands, head and wc; installing packages and editing
-pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
+and edit files and run the `uv run aoc-*` commands (no head/wc: they would read input.txt past its Read deny);
+installing packages and editing pyproject.toml/uv.lock is denied. The appended system prompt is config/prompts/rules.md.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
-from tools.pipeline import usage
+from tools.pipeline.accounting import usage
 from tools.process import Expired, run_in_root_within
+from tools.publishing import agent_log
 
 
 @dataclass(frozen=True)
@@ -64,9 +65,9 @@ class ClaudeRun:
         )
 
     @property
-    def session_id(self) -> str:
-        """The run's session id for the agent log, "" when it left no session."""
-        return self.session.session_id if isinstance(self.session, Resume) else ""
+    def transcript_id(self) -> str | agent_log.NoTranscript:
+        """The session whose transcript the agent log curates; NoTranscript when the run left no session."""
+        return self.session.session_id if isinstance(self.session, Resume) else agent_log.NoTranscript()
 
     @property
     def gave_up(self) -> bool:

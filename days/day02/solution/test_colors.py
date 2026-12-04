@@ -1,4 +1,4 @@
-"""Tests for the colour cycle and distance rule."""
+"""Unit tests for the colour helpers."""
 
 from collections import Counter
 from typing import Final
@@ -18,53 +18,136 @@ pytestmark = pytest.mark.unit
 
 WORKED_PROGRAM: Final = "obbvb"
 WORKED_DISTANCE: Final = 16
-GREEDY_PROGRAM: Final = "vrvbvg"
-GREEDY_ORDER: Final = "rvvvbg"
+SHORT_PROGRAM: Final = "ob"
 STRIP_LETTERS: Final = "roygbv"
 
 
-class TestColors:
-    """Small cases from the plan."""
+def program_of(letters: str) -> tuple[Color, ...]:
+    """Translate letters into a program."""
+    return tuple(color_of(letter) for letter in letters)
 
-    def test_color_of_follows_strip_order(self) -> None:
-        """Letters map to colours in the order of the strip."""
-        colors = tuple(color_of(letter) for letter in STRIP_LETTERS)
-        assert colors == tuple(Color)
 
-    def test_color_of_rejects_unknown_letter(self) -> None:
-        """An unknown letter is reported in the error."""
-        with pytest.raises(ValueError, match="'x'"):
+class TestColorOf:
+    """Letters to colours."""
+
+    @pytest.mark.parametrize(
+        ("letter", "color"),
+        list(zip(STRIP_LETTERS, Color, strict=True)),
+    )
+    def test_each_letter(self, letter: str, color: Color) -> None:
+        """Every letter maps to its colour."""
+        assert color_of(letter) is color
+
+    def test_reports_unknown_letter(self) -> None:
+        """The error names the letter and the allowed ones."""
+        with pytest.raises(ValueError, match=f"'x'.*{STRIP_LETTERS}"):
             color_of("x")
 
-    def test_same_color_is_a_full_cycle_away(self) -> None:
-        """The next waypoint of the same colour is strictly ahead."""
-        assert distance(Color.VIOLET, Color.VIOLET) == len(Color)
-
-    def test_distance_wraps_around(self) -> None:
-        """Moving to an earlier colour wraps past the end of the cycle."""
-        assert distance(Color.VIOLET, Color.BLUE) == len(Color) - 1
-
-    def test_total_distance_of_worked_example(self) -> None:
-        """The robot starts on red and sums every move."""
-        program = tuple(color_of(letter) for letter in WORKED_PROGRAM)
-        assert total_distance(program) == WORKED_DISTANCE
+    def test_is_case_sensitive(self) -> None:
+        """Upper case letters are rejected."""
+        with pytest.raises(ValueError, match="'R'"):
+            color_of("R")
 
 
-class TestGreedyOrderExamples:
-    """Small cases for the greedy reordering."""
+class TestDistances:
+    """Single moves and whole programs."""
 
-    def test_farthest_available_skips_used_up_colors(self) -> None:
-        """A colour with no letters left is never picked."""
-        remaining = Counter({Color.RED: 0, Color.YELLOW: 1, Color.BLUE: 1})
+    @pytest.mark.parametrize(
+        ("current", "target", "steps"),
+        [
+            (Color.RED, Color.ORANGE, 1),
+            (Color.RED, Color.BLUE, 4),
+            (Color.RED, Color.RED, 6),
+            (Color.ORANGE, Color.RED, 5),
+            (Color.VIOLET, Color.RED, 1),
+            (Color.VIOLET, Color.BLUE, 5),
+            (Color.BLUE, Color.ORANGE, 3),
+            (Color.YELLOW, Color.ORANGE, 5),
+        ],
+    )
+    def test_distance_table(
+        self,
+        current: Color,
+        target: Color,
+        steps: int,
+    ) -> None:
+        """Distances are counted strictly forward."""
+        assert distance(current, target) == steps
+
+    def test_total_of_empty_program(self) -> None:
+        """Nothing to visit means no travel."""
+        assert total_distance(()) == 0
+
+    def test_total_of_single_letter(self) -> None:
+        """A single move starts from red."""
+        assert total_distance((Color.RED,)) == 6
+        assert total_distance((Color.ORANGE,)) == 1
+
+    def test_total_of_worked_example(self) -> None:
+        """The worked example sums every move."""
+        assert total_distance(program_of(WORKED_PROGRAM)) == WORKED_DISTANCE
+
+    def test_total_with_custom_start(self) -> None:
+        """The start colour can be chosen."""
+        assert total_distance((Color.ORANGE,), start=Color.VIOLET) == 2
+
+
+class TestFarthestAvailable:
+    """Choosing the next colour."""
+
+    def test_prefers_larger_distance(self) -> None:
+        """The farther of two colours wins."""
+        remaining = Counter({Color.YELLOW: 1, Color.BLUE: 1})
         assert farthest_available(Color.RED, remaining) == Color.BLUE
 
-    def test_farthest_available_rejects_empty_counts(self) -> None:
-        """Running out of colours is reported with the current colour."""
+    def test_prefers_same_color(self) -> None:
+        """The current colour is a whole cycle away."""
+        remaining = Counter({Color.ORANGE: 1, Color.RED: 3})
+        assert farthest_available(Color.ORANGE, remaining) == Color.ORANGE
+
+    def test_skips_zero_counts(self) -> None:
+        """Used up colours are ignored."""
+        remaining = Counter({Color.RED: 0, Color.YELLOW: 2})
+        assert farthest_available(Color.GREEN, remaining) == Color.YELLOW
+
+    def test_rejects_empty_counts(self) -> None:
+        """An empty multiset is reported with the current colour."""
         with pytest.raises(ValueError, match="RED"):
             farthest_available(Color.RED, Counter())
 
-    def test_greedy_order_of_worked_example(self) -> None:
-        """The program is rearranged to move as far as possible each time."""
-        program = tuple(color_of(letter) for letter in GREEDY_PROGRAM)
-        expected = tuple(color_of(letter) for letter in GREEDY_ORDER)
-        assert greedy_order(program) == expected
+    def test_keeps_argument(self) -> None:
+        """The counts are not mutated."""
+        remaining = Counter({Color.BLUE: 2})
+        farthest_available(Color.RED, remaining)
+        assert remaining == Counter({Color.BLUE: 2})
+
+
+class TestGreedyOrder:
+    """Reordering whole programs."""
+
+    def test_empty_program(self) -> None:
+        """An empty program stays empty."""
+        assert greedy_order(()) == ()
+
+    @pytest.mark.parametrize(
+        ("letters", "ordered"),
+        [
+            ("rybryb", "rrbbyy"),
+            ("vrvbvg", "rvvvbg"),
+            (SHORT_PROGRAM, "bo"),
+        ],
+    )
+    def test_examples(self, letters: str, ordered: str) -> None:
+        """Programs are rearranged to move as far as possible."""
+        assert greedy_order(program_of(letters)) == program_of(ordered)
+
+    def test_custom_start(self) -> None:
+        """The start colour changes the order."""
+        program = program_of(SHORT_PROGRAM)
+        assert greedy_order(program, start=Color.ORANGE) == program
+
+    def test_keeps_argument(self) -> None:
+        """The input list is not mutated."""
+        program = [Color.ORANGE, Color.BLUE]
+        greedy_order(program)
+        assert program == [Color.ORANGE, Color.BLUE]

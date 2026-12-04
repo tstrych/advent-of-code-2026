@@ -1,0 +1,74 @@
+"""aoc-publish refuses a day whose `aoc-test DAY` is red and publishes it once green."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+from tools.process import Completed
+from tools.publishing import github
+
+pytestmark = pytest.mark.functional
+
+DAY = 3
+RED_LINE = "day03 tests RED | unit 3/4 | coverage 71%"
+
+
+class RefusedError(Exception):
+    """Raised by the stand-in for tools.runtime.fail."""
+
+
+def refuse(message: str) -> None:
+    """Stands in for fail(message) without ending the test process."""
+    raise RefusedError(message)
+
+
+@dataclass(frozen=True)
+class SuiteRun:
+    """A run_in_root stand-in whose aoc-test run exits with `status` and prints RED_LINE last."""
+
+    status: int
+
+    def __call__(self, command: Sequence[str]) -> Completed:
+        """The finished aoc-test run."""
+        return Completed(tuple(command), self.status, f"report\n{RED_LINE}\n", "")
+
+
+@dataclass
+class CommitSpy:
+    """Stands in for commit_and_open_pull_request: records the days it was asked to publish."""
+
+    days: list[int] = field(default_factory=list)
+
+    def __call__(self, day: int, _paths: list[str], _message: str, _body: Path) -> str:
+        """Record the day."""
+        self.days.append(day)
+        return "published"
+
+
+@pytest.fixture
+def published(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """aoc-publish DAY with fail() and the commit stubbed; collects the days it tried to publish."""
+    spy = CommitSpy()
+    monkeypatch.setattr(github, "fail", refuse)
+    monkeypatch.setattr("sys.argv", ["aoc-publish", str(DAY)])
+    monkeypatch.setattr(github, "commit_and_open_pull_request", spy)
+    return spy.days
+
+
+def test_red_suite_is_refused(monkeypatch: pytest.MonkeyPatch, published: list[int]) -> None:
+    """A red suite stops aoc-publish with the suite's verdict line and nothing is committed."""
+    monkeypatch.setattr(github, "run_in_root", SuiteRun(1))
+    with pytest.raises(RefusedError, match="tests RED"):
+        github.main()
+    assert not published
+
+
+def test_green_suite_is_published(monkeypatch: pytest.MonkeyPatch, published: list[int]) -> None:
+    """A green suite lets the day through to the commit."""
+    monkeypatch.setattr(github, "run_in_root", SuiteRun(0))
+    github.main()
+    assert published == [DAY]

@@ -1,4 +1,6 @@
-"""One minimal violation per aoc-lint stage: the modules planted in a throwaway day and the code the stage reports.
+"""One minimal violation per aoc-lint stage: the modules planted in a toy day and the code the stage reports.
+
+The toy day lives in an isolated project copy (tests/isolation.py).
 
 A canary proves that its stage still fires. When a tool is upgraded, misconfigured or silently skipped, the
 stage keeps printing nothing on the clean repo, which looks exactly like success; only a planted violation tells

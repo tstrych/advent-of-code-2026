@@ -63,25 +63,23 @@ def tally_row(kind: str, counts: tuple[int, ...]) -> str:
     return " ".join((kind, *cells))
 
 
-def next_outcome(current: str, report: pytest.TestReport) -> str:
-    """Fold one phase report into the test's outcome: any failure wins, a skip or a passing call comes first."""
+def phase_outcome(report: pytest.TestReport) -> tuple[TestOutcome, ...]:
+    """What one phase report decides, if anything: a failure or a skip in any phase, a pass only in the call."""
     if report.failed:
-        return TestOutcome.FAILED
-    if current:
-        return current
+        return (TestOutcome.FAILED,)
     if report.skipped:
-        return TestOutcome.SKIPPED
-    return TestOutcome.PASSED if report.when == "call" else ""
+        return (TestOutcome.SKIPPED,)
+    return (TestOutcome.PASSED,) if report.when == "call" else ()
 
 
 @dataclass(eq=False)
 class KindReport:
     """The plugin's state: each test's kind and outcome, collected over the session (hashable, as pluggy needs)."""
 
-    summary_path: str
+    summary_paths: tuple[str, ...]
     known: tuple[str, ...]
     kind_by_test: dict[str, str] = field(default_factory=dict)
-    outcome_by_test: dict[str, str] = field(default_factory=dict)
+    outcome_by_test: dict[str, TestOutcome] = field(default_factory=dict)
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
         """Refuse tests without exactly one kind; remember each test's kind."""
@@ -94,14 +92,15 @@ class KindReport:
         self.kind_by_test = {nodeid: found[0] for nodeid, found in kinds.items()}
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        """Fold each setup / call / teardown report into the test's outcome."""
-        current = self.outcome_by_test.get(report.nodeid, "")
-        self.outcome_by_test[report.nodeid] = next_outcome(current, report)
+        """Fold each setup / call / teardown report into the test's outcome: the first decision, unless one fails."""
+        for outcome in phase_outcome(report):
+            if outcome is TestOutcome.FAILED or report.nodeid not in self.outcome_by_test:
+                self.outcome_by_test[report.nodeid] = outcome
 
     def kind_outcomes(self) -> list[tuple[str, str]]:
         """(kind, outcome) of every test that ran."""
         outcomes = self.outcome_by_test.items()
-        return [(self.kind_by_test.get(test, ""), outcome) for test, outcome in outcomes]
+        return [(self.kind_by_test[test], outcome) for test, outcome in outcomes]
 
     def tallies(self) -> Tallies:
         """Outcome counts per kind ({"passed", "failed", "skipped"}), in declared order, for the kinds that ran."""
@@ -127,18 +126,24 @@ class KindReport:
             terminalreporter.write_line(tally_row(kind.ljust(width), counts))
 
     def pytest_sessionfinish(self) -> None:
-        """Write the JSON summary when --kind-summary was given."""
-        if self.summary_path:
-            kind_run = {"kinds": self.tallies(), "failures": self.failures()}
-            Path(self.summary_path).write_text(f"{json.dumps(kind_run, indent=2)}\n")
+        """Write the JSON summary to every --kind-summary path given."""
+        kind_run = {"kinds": self.tallies(), "failures": self.failures()}
+        for summary_path in self.summary_paths:
+            Path(summary_path).write_text(f"{json.dumps(kind_run, indent=2)}\n")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register --kind-summary."""
-    parser.addoption("--kind-summary", default="", help="write outcome counts per test kind as JSON to this path")
+    parser.addoption(
+        "--kind-summary",
+        action="append",
+        default=[],
+        help="write outcome counts per test kind as JSON to this path (repeatable)",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
     """Register the stateful part of the plugin for this session."""
-    report = KindReport(summary_path=str(config.getoption("--kind-summary")), known=registered_kinds(config))
+    summary_paths = tuple(map(str, config.getoption("--kind-summary")))
+    report = KindReport(summary_paths=summary_paths, known=registered_kinds(config))
     config.pluginmanager.register(report, KindReport.__name__)

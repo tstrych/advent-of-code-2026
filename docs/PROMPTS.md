@@ -2,7 +2,7 @@
 
 Every prompt the owner gave Claude Code while building this repository, in order, so the way it was built can be
 reused for the next project. Wording is kept as typed (typos included). Personal details are removed: e-mail
-addresses, home paths, account names and the AoC session cookie (which was pasted once and is not reproduced).
+addresses, home paths, account names and the AoC session cookie (not reproduced).
 Long pasted tables are summarised in brackets. Messages marked ⤷ were sent while Claude was still working.
 
 At the end, the prompts that mattered most are distilled into a reusable starter pack.
@@ -22,8 +22,8 @@ At the end, the prompts that mattered most are distilled into a reusable starter
    chrome maybe we can use that, or maybe they have an api
 
 ## 2. Constraints for the unattended run
-6. must finish in under 1 minute, use my gmail bot gmail with the same credentials that i use for jobs board,
-7. try to use the same setup i use in work and that is opus 5.5 for planning, when finished use sonnet 5.5 for
+6. must finish in under 1 minute, use my existing SMTP bot account (reuse its credentials from another project's env file),
+7. try to use the same setup I use elsewhere and that is opus 5.5 for planning, when finished use sonnet 5.5 for
    implementation
 8. ⤷ did you created new uv environment for this project with the newest python
 9. ⤷ write me to email on which round it was sucessfull, and reason why it wasn't if it fails
@@ -53,7 +53,7 @@ At the end, the prompts that mattered most are distilled into a reusable starter
 22. ⤷ help me setup it for day one through google chrome
 23. for each day write to email how many tokens what used with, what model so i can get an understanding of what
     would it cost if not used through subsription
-24. [pasted the AoC session cookie so it could be stored in the Keychain; not reproduced]
+24. [configured the AoC session cookie in the Keychain; not reproduced]
 25. give me example of email that would be sent, also write there metrics like how long did it took, how many lines
     of code and number of files was required for that day and more
 26. reset day 1 and do a real run

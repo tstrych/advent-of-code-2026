@@ -50,6 +50,7 @@ dev = [
     "prek>=0.6.0",
     "pytest-timeout>=2.4.0",
     "time-machine>=3.6.0",
+    "zizmor>=1.33.1",
 ]
 
 [project.scripts]
@@ -77,7 +78,7 @@ packages = ["config", "lib", "tools", "days"]
 # ---------------------------------------------------------------- quality gate (aoc-lint)
 [tool.ruff]
 line-length = 120
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
 # PEP 8 + validity + bug patterns + readability. wemake (flake8, WPS only) adds design rules on top.
@@ -86,7 +87,7 @@ select = [
     "F",          # pyflakes: undefined names, unused imports/variables — "is the code valid"
     "I",          # import order
     "N",          # PEP 8 naming
-    "UP",         # modern syntax for py3.14+
+    "UP",         # modern syntax for py3.15+
     "B",          # bugbear: likely bugs (mutable defaults, loop-variable capture, …)
     "C4", "SIM", "RET", "PIE", "PERF", "FURB",  # simpler / faster idioms
     "C90",        # mccabe cyclomatic complexity
@@ -174,7 +175,7 @@ DEP002 = ["numpy", "networkx", "z3-solver", "sympy", "pydantic", "polars", "pand
 [tool.pytest.ini_options]
 testpaths = ["tests", "days"]
 python_files = ["test_*.py"]
-addopts = "-q --strict-markers --benchmark-disable --basetemp=.pytest-tmp"
+addopts = "-q --strict-markers --benchmark-disable --basetemp=.pytest-tmp/basetemp"
 required_plugins = ["pytest-cov", "pytest-timeout", "pytest-benchmark", "hypothesis", "time-machine"]
 timeout = 60
 markers = [
@@ -183,13 +184,17 @@ markers = [
     "functional: observable behaviour of a part or a CLI command",
     "acceptance: the puzzle's examples, or an end-to-end flow, against the expected result",
     "regression: a bug fixed or an answer accepted, pinned forever",
-    "smoke: imports and starts quickly; the first thing to break",
+    "smoke: runs end to end quickly (a day: every example through parse and its parts in under a second; a tool: starts)",
     "property: hypothesis invariants over generated inputs",
     "fuzz: random or malformed input fails loudly and predictably",
     "contract: deal pre/post-conditions checked at runtime",
     "performance: stays within its time budget",
     "penetration: the safety nets are attacked on purpose",
 ]
+
+[tool.coverage.run]
+# A day's coverage (aoc-test N) counts its solution modules only: not the planner's explore.py, not its tests.
+omit = ["*/solution/explore.py", "*/solution/test_*.py"]
 
 [tool.mypy]
 python_version = "3.15"

@@ -13,9 +13,8 @@ from enum import Enum
 from whenever import Instant
 
 from tools.answers import Part
-from tools.pipeline import usage
-from tools.pipeline.headless import ClaudeRun
-from tools.pipeline.suite.roles import (
+from tools.pipeline.accounting import usage
+from tools.pipeline.accounting.spend import (
     Cost,
     Role,
     RoleUsage,
@@ -25,6 +24,7 @@ from tools.pipeline.suite.roles import (
     no_cost,
     stage_label,
 )
+from tools.pipeline.headless import ClaudeRun
 from tools.publishing import agent_log
 
 
@@ -140,8 +140,8 @@ class RunStart:
 
 
 @dataclass
-class PartLedger:
-    """What a part's rounds spent and tried; `solved` / `stuck` turn it into the part's outcome."""
+class RunLedger:
+    """What one part, the test phase or the review loop spent and tried; `solved` / `stuck` end a part."""
 
     cost: Cost = field(default_factory=no_cost)
     tokens: usage.Usage = field(default_factory=dict)
@@ -165,7 +165,7 @@ class PartLedger:
             round_number=start.round_number,
             role_name=start.role,
             model=start.model,
-            session_id=reply.session_id,
+            session_id=reply.transcript_id,
             started_at=start.started_at,
             cost_usd=reply.cost_usd,
             turns=reply.turns,

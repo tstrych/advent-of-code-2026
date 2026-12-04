@@ -13,21 +13,22 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
 2. Append a `## Test plan` section to `output/PLAN.md` (keep everything above it unchanged). One subsection per
    kind, each listing concrete cases: the function called, the exact input (literal values or a hypothesis
    strategy with its bounds) and the exact expected result or invariant. Name the file: `tests/test_<kind>.py`.
-   Only acceptance / regression / performance cases may use puzzle files; all others use literal inputs.
+   Only smoke / performance cases may use puzzle files; all others use literal inputs.
    Required kinds (all of them, each with at least one case):
-   - `smoke`: the solution package imports; `parse` of the smallest example returns the planned type.
+   - `smoke`: one test: every example with an expected answer runs end to end (parse, then each part it answers)
+     in under a second, via `day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})`.
+     Never `callable(...)` or constant checks: a smoke test must exercise the real path.
    - `unit`: each helper function in isolation, including the edge cases PLAN.md names; small literal inputs.
    - `functional`: `parse` → `part1` / `part2` on hand-made inputs smaller than the examples, expected by hand.
-   - `acceptance`: every example in `output/answers.json` through `parse` + `partN`, read with the `day_files`
-     fixture (`day_files.text(name)`, `day_files.answers()`; it skips when the private file is absent, as on CI).
-     Never copy expected answers into the test.
+   - `acceptance`: nothing to plan. `tests/test_days.py` checks every example answer in `output/answers.json`
+     (and `aoc-test N` counts it for this day); make sure every example the plan relies on has its answers there.
    - `property`: hypothesis invariants (round trips, monotonicity, agreement with a brute force on tiny inputs,
      order independence); give the strategy and `max_examples` (≤ 50).
    - `fuzz`: malformed or random text into `parse`: it raises the documented exception (name it) or returns
      the planned type, never anything else; `max_examples` ≤ 50.
    Optional, when they apply:
-   - `regression`: one case per rejected answer in `output/attempts.json` (the solution must not return it)
-     and one per accepted real-input answer, read via `day_files.answers()` / `day_files.text("input.txt")`.
+   - `regression`: accepted real-input answers are already checked by `tests/test_days.py`; plan one case per
+     rejected answer in `output/attempts.json` (the solution must not return it), in `tests/test_regression.py`.
    - `performance`: the real input stays under the plan's time target (only if the part is slow-prone).
    - `contract`: [deal](https://github.com/life4/deal) contracts for invariants that are crisp and cheap to
      check (output sorted, counts never negative, a result inside the input's bounds). The plan names the

@@ -8,12 +8,14 @@ committed and always readable.
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-type Answer = int | str
+from lib.answer import Answer
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,27 @@ class DayFiles:
             filename: {part: answer for part, answer in parts.items() if answer is not None}
             for filename, parts in stored.items()
         }
+
+    def example_seconds[Puzzle](
+        self,
+        parse: Callable[[str], Puzzle],
+        solvers: Mapping[str, Callable[[Puzzle], object]],
+    ) -> dict[str, float]:
+        """Seconds each example with an expected answer takes end to end: parse, then every part it answers.
+
+        Only that the whole path runs is checked here; whether the answers are right is the acceptance tests' job.
+        Skips the test when an example file is absent (private, as on CI).
+        """
+        seconds: dict[str, float] = {}
+        for name, parts in self.answers().items():
+            if not name.startswith("example"):
+                continue
+            started = time.perf_counter()
+            puzzle = parse(self.text(name))
+            for part in parts:
+                solvers[part](puzzle)
+            seconds[name] = time.perf_counter() - started
+        return seconds
 
 
 @pytest.fixture

@@ -2,18 +2,23 @@
 
 Every test carries exactly one kind marker (`pytestmark = pytest.mark.unit`, or a decorator). The summary lives
 in days/dayNN/output/tests.json: whether the run was green, outcome counts per kind, line coverage of the day's
-solution package, and the failing test ids.
+solution package, and the failing test ids. Both JSON files are validated on reading (pydantic TypeAdapter).
+
+Where the day's private puzzle files are absent (CI), the tests that need them skip: a required kind then also
+counts when its tests were skipped. The coverage floor holds either way (the other kinds must reach it alone).
 """
 
 from __future__ import annotations
 
 import json
-from enum import StrEnum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import TypedDict
 
+from pydantic import TypeAdapter
+
 from config.settings import settings
-from tools.day_files import output_files
+from tools.day_files import input_dir, output_files
 
 
 class TestKind(StrEnum):
@@ -58,31 +63,52 @@ class SuiteSummary(TypedDict):
     failures: list[str]
 
 
-def missing_kinds(summary: SuiteSummary) -> tuple[TestKind, ...]:
-    """Kinds every day must have (settings().testing.required_day_kinds) that have no passing test."""
-    passing = {kind for kind, tally in summary["kinds"].items() if tally["passed"]}
+class PuzzleFiles(Enum):
+    """Whether the day's private input/ folder (puzzle, examples, input) is present: locally yes, on CI no."""
+
+    PRESENT = "present"
+    ABSENT = "absent"
+
+    @classmethod
+    def of(cls, day: int) -> PuzzleFiles:
+        """PRESENT when days/dayNN/input/ holds files; a missing or empty folder (CI) is ABSENT."""
+        folder = input_dir(day)
+        has_files = folder.is_dir() and any(entry.is_file() for entry in folder.iterdir())
+        return cls.PRESENT if has_files else cls.ABSENT
+
+
+def missing_kinds(summary: SuiteSummary, puzzle_files: PuzzleFiles = PuzzleFiles.PRESENT) -> tuple[TestKind, ...]:
+    """Kinds every day must have (settings().testing.required_day_kinds) that have no passing test.
+
+    Without the puzzle files, a kind whose tests were all skipped (they need those files) is not missing.
+    """
+    absent = puzzle_files is PuzzleFiles.ABSENT
+    passed = {kind for kind, tally in summary["kinds"].items() if tally["passed"]}
+    skipped = {kind for kind, tally in summary["kinds"].items() if tally["skipped"]}
+    present = passed | skipped if absent else passed
     required = (TestKind(kind) for kind in settings().testing.required_day_kinds)
-    return tuple(kind for kind in required if kind not in passing)
+    return tuple(kind for kind in required if kind not in present)
 
 
-def capped_ids(test_ids: list[str]) -> str:
-    """The first settings().testing.max_listed_failures ids, then how many more there are."""
-    limit = settings().testing.max_listed_failures
-    more = f" (+{len(test_ids) - limit} more)" if len(test_ids) > limit else ""
-    return f"{', '.join(test_ids[:limit])}{more}"
-
-
-def red_reasons(summary: SuiteSummary) -> list[str]:
+def red_reasons(summary: SuiteSummary, puzzle_files: PuzzleFiles = PuzzleFiles.PRESENT) -> list[str]:
     """Why a run is not green, apart from pytest itself: missing kinds, low coverage, failing tests."""
+    reasons: list[str] = []
+    missing = missing_kinds(summary, puzzle_files)
+    if missing:
+        reasons.append(f"missing {', '.join(missing)}")
     floor = settings().testing.day_coverage_floor
-    missing = ", ".join(missing_kinds(summary))
     coverage = summary["coverage"]
-    reasons = (
-        f"missing {missing}" if missing else "",
-        f"coverage {coverage:.0f}% < {floor:g}%" if coverage < floor else "",
-        f"failing {capped_ids(summary['failures'])}" if summary["failures"] else "",
-    )
-    return [reason for reason in reasons if reason]
+    if coverage < floor:
+        reasons.append(f"coverage {coverage:.0f}% < {floor:g}%")
+    failures = summary["failures"]
+    limit = settings().testing.max_listed_failures
+    listed = ", ".join(failures[:limit])
+    hidden = len(failures) - limit
+    if hidden > 0:
+        listed = f"{listed} (+{hidden} more)"
+    if failures:
+        reasons.append(f"failing {listed}")
+    return reasons
 
 
 def kind_cell(kind: str, tally: KindTally) -> str:
@@ -111,14 +137,12 @@ def save_summary(day: int, summary: SuiteSummary) -> None:
 
 
 def load_summary(day: int) -> SuiteSummary:
-    """Read days/dayNN/output/tests.json; FileNotFoundError when the day's tests never ran."""
-    raw: SuiteSummary = json.loads(output_files(day).tests_summary.read_text())
-    return raw
+    """Read and validate days/dayNN/output/tests.json; FileNotFoundError when the day's tests never ran."""
+    return TypeAdapter(SuiteSummary).validate_json(output_files(day).tests_summary.read_bytes())
 
 
 def read_kind_run(path: Path) -> KindRun:
-    """What the kind plugin wrote (no kinds and no failures when the file is missing: nothing ran)."""
+    """What the kind plugin wrote, validated (no kinds and no failures when the file is missing: nothing ran)."""
     if not path.exists():
         return KindRun(kinds={}, failures=[])
-    stored: KindRun = json.loads(path.read_text())
-    return stored
+    return TypeAdapter(KindRun).validate_json(path.read_bytes())

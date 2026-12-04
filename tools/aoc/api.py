@@ -18,13 +18,14 @@ from collections.abc import Mapping
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from config.settings import project_root, settings
+from config.settings import repo_relative, settings
 from tools.answers import Part, load_answers, save_answers
 from tools.aoc import reply
 from tools.aoc.article import ArticleToMarkdown
 from tools.aoc.attempts import Allowed, AttemptLog, Outcome, Refused, Verdict
-from tools.aoc.cookie import session
+from tools.aoc.cookie import NoSessionError, find_session
 from tools.day_files import input_dir, input_files, output_dir
+from tools.runtime import fail
 
 
 def _url(path: str) -> str:
@@ -32,7 +33,7 @@ def _url(path: str) -> str:
 
 
 def _headers() -> dict[str, str]:
-    return {"Cookie": f"session={session()}", "User-Agent": settings().aoc.user_agent}
+    return {"Cookie": f"session={find_session()}", "User-Agent": settings().aoc.user_agent}
 
 
 def _fetch(http_request: Request) -> str:
@@ -56,7 +57,7 @@ def fetch_input(day: int) -> None:
     """Fetch the personal input once into days/dayNN/input/input.txt."""
     input_path = input_files(day).real_input
     if input_path.exists() and input_path.read_text().strip():
-        print(f"cached {input_path.relative_to(project_root())}")
+        print(f"cached {repo_relative(input_path)}")
         return
     input_path.write_text(get_page(f"day/{day}/input"))
     print(f"saved input ({len(input_path.read_text())} chars) — use `uv run aoc-peek {day}`, don't cat it")
@@ -107,33 +108,39 @@ def submit(day: int, part: Part, answer: str, *, offline: bool = False) -> Outco
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aoc", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for fetch_command in ("input", "puzzle"):
-        commands.add_parser(fetch_command).add_argument("day", type=int)
+    input_command = commands.add_parser("input")
+    input_command.set_defaults(run=lambda arguments: fetch_input(arguments.day))
+    puzzle_command = commands.add_parser("puzzle")
+    puzzle_command.set_defaults(run=lambda arguments: fetch_puzzle(arguments.day))
+    for fetch_command in (input_command, puzzle_command):
+        fetch_command.add_argument("day", type=int)
     submit_command = commands.add_parser("submit")
+    submit_command.set_defaults(run=_submit_and_report)
     submit_command.add_argument("day", type=int)
     submit_command.add_argument("part", type=Part.from_text)
     submit_command.add_argument("answer")
     return parser
 
 
-def _submit_and_report(day: int, part: Part, answer: str) -> None:
+def _submit_and_report(arguments: argparse.Namespace) -> None:
+    day: int = arguments.day
+    part: Part = arguments.part
+    answer: str = arguments.answer
     previous = len(AttemptLog(day).for_part(part))
     outcome = submit(day, part, answer)
     print(f"day{day:02d} {part.key} {answer}: {outcome} (previous attempts: {previous})")
 
 
 def main() -> None:
-    """CLI entry point: aoc input|puzzle DAY, aoc submit DAY PART ANSWER."""
+    """CLI entry point: aoc input|puzzle DAY, aoc submit DAY PART ANSWER; no session cookie stops with its setup."""
     arguments = _parser().parse_args()
     day: int = arguments.day
     input_dir(day).mkdir(parents=True, exist_ok=True)
     output_dir(day).mkdir(parents=True, exist_ok=True)
-    if arguments.command == "input":
-        fetch_input(day)
-    elif arguments.command == "puzzle":
-        fetch_puzzle(day)
-    else:
-        _submit_and_report(day, arguments.part, arguments.answer)
+    try:
+        arguments.run(arguments)
+    except NoSessionError as missing:
+        fail(str(missing))
 
 
 if __name__ == "__main__":

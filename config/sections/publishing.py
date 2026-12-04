@@ -23,7 +23,12 @@ class PublishingSettings(Section):
 
 
 class GuardSettings(Section):
-    """aoc-guard: what may never be committed. Patterns are regular expressions, compiled by the guard."""
+    """aoc-guard: what may never be committed.
+
+    Paths are fnmatch globs; `days/*/input.txt`, `puzzle.md` and `example*.txt` directly in a day folder are
+    still refused because .gitignore only covers days/*/input/, so a puzzle file saved one level too high would
+    otherwise be committable. `patterns` are regular expressions, compiled by the guard.
+    """
 
     forbidden_paths: tuple[str, ...] = (
         "days/*/input/*",

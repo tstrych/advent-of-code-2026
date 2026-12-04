@@ -1,20 +1,21 @@
 """aoc-test N on a toy day: a suite with every required kind is GREEN; a missing kind turns it RED.
 
+The toy day lives in an isolated project copy (tests/isolation.py), and aoc-test runs inside that copy.
 The toy suite reads its example through the `day_files` fixture of days/conftest.py, and also asks for input.txt,
-which the toy day does not have: that test is skipped (as on CI), not failed.
+which the toy day does not have: that test is skipped (as on CI), not failed. tests/test_days.py runs with the toy's
+suite: its example answer adds one acceptance test, and with no accepted answer its regression test is skipped.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from tests.conftest import DayReservations
+from tests.isolation import IsolatedProject
 from tools.answers import save_answers
 from tools.day_files import day_dir, day_tests_dir, input_dir, solution_dir
 from tools.kinds import load_summary
 from tools.ops.new_day import create_files
-from tools.process import Completed, run_in_root
-from tools.runtime import python_executable
+from tools.process import Completed
 
 pytestmark = pytest.mark.functional
 
@@ -76,9 +77,9 @@ CASES = (
 )
 
 
-def toy_day(reservations: DayReservations) -> int:
+def toy_day() -> int:
     """Scaffold the toy day with its solution, example, answers and one test module per required kind."""
-    day = reservations(SUITE_DAY)
+    day = SUITE_DAY
     create_files(day)
     (solution_dir(day) / "solve.py").write_text(TOY_SOLVE)
     (input_dir(day) / "example1.txt").write_text(EXAMPLE)
@@ -89,28 +90,29 @@ def toy_day(reservations: DayReservations) -> int:
     return day
 
 
-def aoc_test(day: int) -> Completed:
-    """`aoc-test DAY`, as the hook and the pipeline run it."""
-    command = [python_executable(), "-m", "tools.verify.testing", str(day), "-p", "no:randomly"]
-    return run_in_root(command)
+def aoc_test(project: IsolatedProject, day: int) -> Completed:
+    """`aoc-test DAY`, as the hook and the pipeline run it, inside the isolated copy."""
+    return project.run("tools.verify.testing", str(day), "-p", "no:randomly")
 
 
-def test_full_suite_is_green(throwaway_day: DayReservations) -> None:
+def test_full_suite_is_green(isolated_project: IsolatedProject) -> None:
     """Every required kind passes and the solution is fully covered: GREEN, exit 0, tests.json says green."""
-    day = toy_day(throwaway_day)
-    completed = aoc_test(day)
+    day = toy_day()
+    completed = aoc_test(isolated_project, day)
     verdict = completed.stdout.strip().splitlines()[-1]
     assert completed.succeeded, completed.stdout
-    assert verdict.startswith(f"{day_dir(day).name} tests GREEN | unit 1 · functional 1 · acceptance 1/2")
+    assert verdict.startswith(
+        f"{day_dir(day).name} tests GREEN | unit 1 · functional 1 · acceptance 2/3 · regression 0/1"
+    )
     assert verdict.endswith("| coverage 100%")
     assert load_summary(day)["green"]
 
 
-def test_missing_kind_is_red(throwaway_day: DayReservations) -> None:
+def test_missing_kind_is_red(isolated_project: IsolatedProject) -> None:
     """Without the fuzz module the suite is RED and says what is missing; tests.json says red."""
-    day = toy_day(throwaway_day)
+    day = toy_day()
     (day_tests_dir(day) / "test_fuzz.py").unlink()
-    completed = aoc_test(day)
+    completed = aoc_test(isolated_project, day)
     assert completed.status == 1
     assert completed.stdout.strip().endswith("| missing fuzz")
     assert not load_summary(day)["green"]

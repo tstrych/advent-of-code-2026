@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from config.settings import settings
 from tools.answers import Part
-from tools.pipeline import usage
+from tools.pipeline.accounting import usage
 from tools.publishing import agent_log
 
 
@@ -85,9 +85,9 @@ def merge_role_usages(role_usages: Iterable[RoleUsage]) -> RoleUsage:
 
 
 def _role_line(role: Role, model: str, model_usage: usage.ModelUsage) -> str:
-    pipeline = settings().pipeline
-    role_width, model_width = pipeline.role_column_width, pipeline.usage_model_column_width
-    tokens = f"{model_usage.total_tokens:>{pipeline.token_column_width},}"
+    formats = settings().formats
+    role_width, model_width = formats.role_column_width, formats.usage_model_column_width
+    tokens = f"{model_usage.total_tokens:>{formats.token_column_width},}"
     return f"  {role:<{role_width}} {model:<{model_width}} {tokens} tokens · ${model_usage.cost_usd:.2f}"
 
 
@@ -97,7 +97,7 @@ def split_lines(role_usage: RoleUsage) -> list[str]:
     for role in Role:
         per_model = role_usage.get(role, {})
         if not per_model:
-            width = settings().pipeline.role_column_width
+            width = settings().formats.role_column_width
             lines.append(f"  {role:<{width}} -")
         lines.extend(_role_line(role, model, per_model[model]) for model in sorted(per_model))
     return lines

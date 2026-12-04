@@ -5,9 +5,8 @@ from __future__ import annotations
 import ast
 
 from config.settings import settings
+from tools.lint.rules.scoped import Line
 from tools.lint.sources import checked_files
-
-type Line = int
 
 
 def is_constant_name(name: str) -> bool:

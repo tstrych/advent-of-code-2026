@@ -22,6 +22,7 @@ jobs:
       - name: mutate lib/ and run tests/lib against every mutant
         run: uv run mutmut run
       - name: surviving mutants in the job summary
+        if: always()
         run: |
           {
             echo '### mutmut on lib/'
@@ -31,3 +32,13 @@ jobs:
             uv run mutmut results
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: fail when more mutants survive than settings().testing.mutation_max_survivors
+        run: |
+          uv run mutmut export-cicd-stats
+          survived="$(jq .survived mutants/mutmut-cicd-stats.json)"
+          ceiling="$(uv run python -c 'from config.settings import settings; print(settings().testing.mutation_max_survivors)')"
+          echo "surviving mutants: $survived (ceiling $ceiling)"
+          if [ "$survived" -gt "$ceiling" ]; then
+            echo "::error::$survived mutants of lib/ survive, more than the $ceiling allowed: a test lost its teeth"
+            exit 1
+          fi

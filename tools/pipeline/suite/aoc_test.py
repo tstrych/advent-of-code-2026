@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 from config.settings import settings
+from tools.commands import day_tests_command
 from tools.day_files import output_files
 from tools.kinds import SuiteSummary, load_summary
 from tools.pipeline.suite.outcome import empty_summary
 from tools.process import Expired, run_in_root_within
-from tools.runtime import python_executable
 
 
 def run_aoc_test(day: int) -> SuiteSummary:
     """Run `aoc-test N` from scratch; red when it times out, exits non-zero or writes no tests.json."""
     output_files(day).tests_summary.unlink(missing_ok=True)
-    command = [python_executable(), "-m", "tools.verify.testing", str(day)]
+    command = day_tests_command(day)
     timeout = settings().pipeline.suite_timeout_s
     completed = run_in_root_within(command, timeout)
     if isinstance(completed, Expired):

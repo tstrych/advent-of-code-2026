@@ -8,39 +8,17 @@ logs/usage.jsonl so the email can show the season total as well.
 from __future__ import annotations
 
 import functools
-import json
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
 from itertools import starmap
 from pathlib import Path
-from typing import NamedTuple
 
+from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 
 from config.settings import project_root, settings
 from tools.clock import iso_seconds
 
 type Usage = dict[str, ModelUsage]
-
-
-class UsageKeys(NamedTuple):
-    """JSON key names of the ModelUsage fields in one source format."""
-
-    input_tokens: str
-    output_tokens: str
-    cache_write_tokens: str
-    cache_read_tokens: str
-    cost_usd: str
-
-    @classmethod
-    def cli(cls) -> UsageKeys:
-        """The camelCase names of `claude -p --output-format json` modelUsage entries."""
-        return cls("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD")
-
-    @classmethod
-    def log(cls) -> UsageKeys:
-        """The field names themselves, as written to logs/usage.jsonl."""
-        return cls(*cls._fields)
 
 
 def usage_log() -> Path:
@@ -54,9 +32,10 @@ def _amount(raw: dict[str, object], key: str) -> float:
     return float(number) if isinstance(number, int | float) else 0
 
 
-@dataclass(frozen=True)
-class ModelUsage:
-    """Tokens one model used and their API list-price cost."""
+class ModelUsage(BaseModel):
+    """Tokens one model used and their API list-price cost (field names as logs/usage.jsonl stores them)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     input_tokens: int = 0
     output_tokens: int = 0
@@ -65,22 +44,17 @@ class ModelUsage:
     cost_usd: float = 0
 
     @classmethod
-    def from_json(cls, raw: object, keys: UsageKeys) -> ModelUsage:
-        """Build from one JSON entry whose field names are given by `keys` (UsageKeys.cli() or UsageKeys.log())."""
+    def from_cli(cls, raw: object) -> ModelUsage:
+        """Build from one CLI modelUsage entry; a missing or non-numeric amount (or a garbled entry) counts as 0."""
         if not isinstance(raw, dict):
             return cls()
         return cls(
-            input_tokens=int(_amount(raw, keys.input_tokens)),
-            output_tokens=int(_amount(raw, keys.output_tokens)),
-            cache_write_tokens=int(_amount(raw, keys.cache_write_tokens)),
-            cache_read_tokens=int(_amount(raw, keys.cache_read_tokens)),
-            cost_usd=_amount(raw, keys.cost_usd),
+            input_tokens=int(_amount(raw, "inputTokens")),
+            output_tokens=int(_amount(raw, "outputTokens")),
+            cache_write_tokens=int(_amount(raw, "cacheCreationInputTokens")),
+            cache_read_tokens=int(_amount(raw, "cacheReadInputTokens")),
+            cost_usd=_amount(raw, "costUSD"),
         )
-
-    @classmethod
-    def per_model(cls, models: dict[str, object], keys: UsageKeys) -> Usage:
-        """Build a Usage from {model: JSON entry}, the entries' field names given by `keys`."""
-        return {str(model): cls.from_json(raw, keys) for model, raw in models.items()}
 
     @property
     def total_tokens(self) -> int:
@@ -103,7 +77,7 @@ def from_cli_output(output: dict[str, object]) -> Usage:
     per_model = output.get("modelUsage")
     if not isinstance(per_model, dict):
         return {}
-    return ModelUsage.per_model(per_model, UsageKeys.cli())
+    return {str(model): ModelUsage.from_cli(raw) for model, raw in per_model.items()}
 
 
 def merge(first: Usage, second: Usage) -> Usage:
@@ -124,32 +98,40 @@ def total(usage: Usage) -> ModelUsage:
     return sum(usage.values(), ModelUsage())
 
 
+class UsageEntry(BaseModel):
+    """One logs/usage.jsonl line: a day's tokens per model and when they were recorded.
+
+    `at` stays text: lines written before the tools used `whenever` have no UTC offset, and nothing reads it back.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    day: int
+    at: str
+    models: dict[str, ModelUsage]
+
+
 def record(day: int, usage: Usage) -> None:
     """Append one day's usage to logs/usage.jsonl."""
     log_path = usage_log()
     log_path.parent.mkdir(exist_ok=True)
-    entry = {
-        "day": day,
-        "at": iso_seconds(Instant.now()),
-        "models": {model: asdict(model_usage) for model, model_usage in usage.items()},
-    }
+    entry = UsageEntry(day=day, at=iso_seconds(Instant.now()), models=usage)
     with log_path.open("a") as log_file:
-        log_file.write(f"{json.dumps(entry)}\n")
+        log_file.write(f"{entry.model_dump_json()}\n")
 
 
 def season() -> tuple[Usage, int]:
-    """Usage summed over every recorded run, and the number of distinct days."""
+    """Usage summed over every recorded run, and the number of distinct days; a malformed line is a ValidationError."""
     log_path = usage_log()
     if not log_path.exists():
         return {}, 0
-    entries = [json.loads(line) for line in log_path.read_text().splitlines()]
-    per_entry = (ModelUsage.per_model(entry.get("models", {}), UsageKeys.log()) for entry in entries)
-    return merge_all(per_entry), len({int(entry["day"]) for entry in entries})
+    entries = [UsageEntry.model_validate_json(line) for line in log_path.read_text().splitlines()]
+    return merge_all(entry.models for entry in entries), len({entry.day for entry in entries})
 
 
 def model_usage_line(model: str, model_usage: ModelUsage) -> str:
     """One email line: token breakdown and list-price cost for a model."""
-    width = settings().pipeline.usage_model_column_width
+    width = settings().formats.usage_model_column_width
     return (
         f"  {model:<{width}} input {model_usage.input_tokens:,} · output {model_usage.output_tokens:,}"
         f" · cache write {model_usage.cache_write_tokens:,} · cache read {model_usage.cache_read_tokens:,}"
