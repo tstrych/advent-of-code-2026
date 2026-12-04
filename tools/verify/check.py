@@ -20,10 +20,9 @@ from config.settings import settings
 from lib.answer import Answer
 from tools.answers import Part, PartAnswers, load_answers
 from tools.day_files import existing_days, input_dir, solution_files
-from tools.runner.launch import run_part
-from tools.runner.wire import Answered, Crashed, RunOutcome, TimedOut, Todo
+from tools.runner.launch import run_diff, run_part
+from tools.runner.wire import Answered, Crashed, DiffAgreed, DiffMismatch, DiffOutcome, RunOutcome, TimedOut, Todo
 from tools.runtime import exit_with
-from tools.verify.run import DiffVerdict
 
 
 @dataclass(frozen=True)
@@ -126,12 +125,12 @@ def _check_file(day: int, filename: str, expected: PartAnswers, options: CheckOp
             report.add(_part_entries(file_run, key, outcome, expected, options))
 
 
-def _diff_entries(part: Part, outcome: RunOutcome) -> Iterator[Entry]:
+def _diff_entries(part: Part, outcome: DiffOutcome) -> Iterator[Entry]:
     """The entry for one brute-vs-fast run; a todo or timed-out diff yields none."""
     match outcome:
-        case Answered(answer=DiffVerdict.MISMATCH, notes=notes):
-            yield Entry(f"diff.{part.key} {'; '.join(notes)}", failed=True)
-        case Answered(answer=DiffVerdict.OK):
+        case DiffMismatch(note=note):
+            yield Entry(f"diff.{part.key} {note}", failed=True)
+        case DiffAgreed():
             yield Entry(f"diff.{part.key} ok")
         case Crashed(error=error):
             yield Entry(f"diff.{part.key} ERR {error}", failed=True)
@@ -142,7 +141,7 @@ def _diff_entries(part: Part, outcome: RunOutcome) -> Iterator[Entry]:
 def _check_diff(day: int, report: DayCheck) -> None:
     """Brute force vs fast solution on random small inputs (needs gen + bruteN)."""
     for part in Part:
-        outcome = run_part(day, part, "-", settings().limits.diff_timeout_s, mode="diff")
+        outcome = run_diff(day, part, settings().limits.diff_timeout_s)
         report.add(_diff_entries(part, outcome))
 
 
