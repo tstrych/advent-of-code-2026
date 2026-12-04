@@ -93,6 +93,9 @@ class TestingSettings(Section):
     coverage_file: str = "coverage.json"
     crosshair_condition_timeout_s: PositiveFloat = 2
     crosshair_run_timeout_s: PositiveFloat = 50
+    check_budget_s: PositiveFloat = 20
+    lint_budget_s: PositiveFloat = 45
+    lint_budget_path: str = "lib"
 
     beartype_plugin: str = "tests.beartype_plugin"
     type_checked_packages: str = "config,lib,tools,days"
