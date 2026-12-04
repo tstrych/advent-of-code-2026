@@ -58,7 +58,7 @@ interval_lists = st.lists(
 
 @pytest.mark.unit
 class TestParsing:
-    """ints, lines, blocks."""
+    """ints, lines, blocks, strip_tags, strip_elements."""
 
     def test_ints_finds_signed_numbers(self) -> None:
         """Negative signs belong to the number, other text is ignored."""
@@ -75,6 +75,19 @@ class TestParsing:
     def test_blocks_split_on_blank_lines(self) -> None:
         """Each block keeps its own newlines."""
         assert parsing.blocks("a\nb\n\nc\n") == ["a\nb", "c"]
+
+    def test_strip_tags_keeps_text_and_stray_brackets(self) -> None:
+        """Every tag goes; a lone `<` or `>` and an empty `<>` are text."""
+        assert parsing.strip_tags('<p>a <em class="x">b</em> 1 < 2 <> 3</p>') == "a b 1 < 2 <> 3"
+
+    def test_strip_tags_by_name_prefix(self) -> None:
+        """Only tags whose name starts with the prefix go, each replaced by the replacement."""
+        stripped = parsing.strip_tags("<command-name>/day</command-name><b>", name_prefix="command-", replacement=" ")
+        assert stripped == " /day <b>"
+
+    def test_strip_elements_drops_content(self) -> None:
+        """The named element goes with everything inside it, across lines."""
+        assert parsing.strip_elements("a<x>b\nc</x>d<x>e</x>", "x", replacement=" ") == "a d "
 
 
 @pytest.mark.unit
