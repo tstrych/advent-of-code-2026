@@ -42,6 +42,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | ruff `TID251` + [whenever](https://github.com/ariebovenberg/whenever) | stdlib `datetime` and wall-clock `time.time`/`strftime`/`localtime`/`gmtime` are banned everywhere (no adapter needed); moments are `Instant`s, AoC time is a fixed UTC offset in `tools/clock.py`, and stored timestamps without an offset fail loudly, so a naive or wrong-zone time can't be written or read. |
 | `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
 | `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
+| `name` / `same` stages (NAME001, NAME002) | No `utils`/`common`-style modules and no name meaning two things, so the vocabulary stays one word per concept (see "Naming"). |
 
 **Tests (`aoc-test`)**
 | Tool | Impact over time |
@@ -55,6 +56,22 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [time-machine](https://github.com/adamchainz/time-machine) | Tests freeze the wall clock (`Instant.now()`) instead of monkeypatching modules, and code that depends on "now" takes it as a parameter, so time-dependent logic is tested at exact moments. |
 | [pytest-timeout](https://github.com/pytest-dev/pytest-timeout) | A hung test fails after 60 s instead of stalling the gate or the nightly run. |
 | [mutmut](https://github.com/boxed/mutmut) (manual) | Finds tests that pass no matter what the code does. |
+
+## Naming
+
+Names are checked at three levels, from cheapest to broadest:
+- **Gate** (`aoc-lint`, every commit, hook and PR): wemake WPS110 refuses vague variable, argument, attribute and
+  function names (`data`, `result`, `info`, `tmp`, `val`, `obj`, `item`, `handle`, plus `helper`, `manager`,
+  `process`, `util`, `misc`, `stuff`, `thing` from `.flake8`); NAME001 refuses modules and packages called `utils`,
+  `helpers`, `misc`, `common`, `stuff`, `base`, `core` or `shared`; NAME002 refuses one public function or class
+  name defined in two modules (each `days/dayNN` is its own namespace; `main`, `parse`, `partN`, `test_*` are
+  shared on purpose). Lists and allowlists live in `settings().lint`.
+- **Review** (`config/prompts/review.md` in the nightly loop, `AI review` on every PR): a naming checklist for what
+  no tool sees: names that say how instead of what, abbreviations, one concept under several words, one word for
+  two things.
+- **Monthly audit** (`.github/workflows/audit.yml`): Sonnet reviews naming and design across the whole repo and
+  opens one `audit/<date>` pull request with the renames, which goes through gate and review and is merged by a
+  human.
 
 ## Testing strategy
 
