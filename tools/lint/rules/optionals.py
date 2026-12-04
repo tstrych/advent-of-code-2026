@@ -1,24 +1,18 @@
-"""NONE001 analysis: where an annotation, type alias or parameter default uses None as a value.
+"""NONE001: where an annotation, type alias or parameter default uses None as a value.
 
 `X | None`, `Optional[X]`, `Union[..., None]` and a bare `None` annotation are findings; a function returning
-exactly `None` and `Callable[..., None]` are not. Each finding carries its enclosing qualified name.
+exactly `None` and `Callable[..., None]` are not. Each finding carries its enclosing qualified name; findings outside
+settings().lint.none_homes and not listed as `path::QualifiedName` in settings().lint.none_allowed are issues.
 """
 
 from __future__ import annotations
 
 import ast
 from collections.abc import Iterator
-from dataclasses import dataclass
 from typing import TypeIs
 
-
-@dataclass(frozen=True)
-class ScopedFinding:
-    """One finding of a custom rule: its line, the enclosing qualified name, and what was found there."""
-
-    line: int
-    qualname: str
-    message: str
+from config.settings import settings
+from tools.lint.rules.scoped import ScopedFinding, kept_findings, scoped_issue
 
 
 def _is_none(node: object) -> TypeIs[ast.Constant]:
@@ -108,3 +102,11 @@ def _scope_findings(node: ast.AST, scope: str) -> Iterator[ScopedFinding]:
 def none_findings(source: str) -> list[ScopedFinding]:
     """Every None used as a value in annotations, type aliases and parameter defaults."""
     return list(_scope_findings(ast.parse(source), ""))
+
+
+def none_issues(paths: list[str]) -> list[str]:
+    """None used as a value outside its homes and the allowed scopes (NONE001 lines)."""
+    lint = settings().lint
+    hint = "use a concrete default, a never-function, a split function or a specific exception"
+    kept = kept_findings(paths, lint.none_homes, lint.none_allowed, none_findings)
+    return [scoped_issue(path, "NONE001", finding, hint) for path, finding in kept]

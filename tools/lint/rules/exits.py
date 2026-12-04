@@ -10,7 +10,7 @@ import ast
 from collections.abc import Iterator
 
 from config.settings import settings
-from tools.lint.rules import checked_files
+from tools.lint.sources import checked_files
 
 type Line = int
 

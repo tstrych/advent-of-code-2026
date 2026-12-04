@@ -6,7 +6,7 @@ import textwrap
 
 import pytest
 
-from tools.lint import exits
+from tools.lint.rules import exits
 
 pytestmark = pytest.mark.unit
 

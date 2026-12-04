@@ -7,8 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.lint import falsy, rules
-from tools.lint.optionals import ScopedFinding
+from tools.lint.rules import falsy, scoped
 
 pytestmark = pytest.mark.unit
 
@@ -80,8 +79,10 @@ def test_finds_tested_defaults_and_mixed_returns() -> None:
 
 def test_issue_line_format() -> None:
     """The issue names the code, the scope, what was found and the way out."""
-    finding = ScopedFinding(line=3, qualname="emit", message="parameter note defaults to '' and is tested for truth")
-    issue = rules.scoped_issue(Path("tools/x.py"), "FALSY001", finding, "use a variant")
+    finding = scoped.ScopedFinding(
+        line=3, qualname="emit", message="parameter note defaults to '' and is tested for truth"
+    )
+    issue = scoped.scoped_issue(Path("tools/x.py"), "FALSY001", finding, "use a variant")
     assert issue == "tools/x.py:3 FALSY001 emit: parameter note defaults to '' and is tested for truth; use a variant"
 
 

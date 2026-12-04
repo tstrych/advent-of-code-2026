@@ -31,8 +31,9 @@ import argparse
 from collections.abc import Callable, Mapping
 
 from config.settings import project_root, settings
-from tools.lint import exits, falsy, rules, size, stages
+from tools.lint import size, stages
 from tools.lint.comments import comment_issues
+from tools.lint.rules import constants, exits, falsy, optionals
 from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
@@ -46,8 +47,8 @@ def path_stages() -> Mapping[str, PathStage]:
         "mypy": stages.mypy_issues,
         "wps ": stages.wemake_issues,
         "cmt ": comment_issues,
-        "const": rules.const_issues,
-        "none": rules.none_issues,
+        "const": constants.const_issues,
+        "none": optionals.none_issues,
         "exit": exits.exit_issues,
         "falsy": falsy.falsy_issues,
         "dead": stages.dead_code_issues,

@@ -8,24 +8,8 @@ from __future__ import annotations
 import tokenize
 from pathlib import Path
 
-from config.settings import project_root, settings
-
-
-def _kept(candidate: Path) -> bool:
-    skipped = settings().lint.skipped_dirs
-    return set(skipped).isdisjoint(candidate.relative_to(project_root()).parts)
-
-
-def python_files(paths: list[str]) -> list[Path]:
-    """Every .py file under the given repo-relative paths, skipping environments and caches."""
-    found: list[Path] = []
-    for raw in paths:
-        path = project_root() / raw
-        if path.is_file() and path.suffix == ".py":
-            found.append(path)
-        elif path.is_dir():
-            found.extend(candidate for candidate in sorted(path.rglob("*.py")) if _kept(candidate))
-    return found
+from config.settings import settings
+from tools.lint.sources import python_files
 
 
 def _comment_issue(path: Path, token: tokenize.TokenInfo) -> str:

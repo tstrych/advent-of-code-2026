@@ -14,8 +14,7 @@ import ast
 from collections.abc import Iterable, Iterator
 
 from config.settings import settings
-from tools.lint.optionals import ScopedFinding
-from tools.lint.rules import kept_findings, scoped_issue
+from tools.lint.rules.scoped import ScopedFinding, kept_findings, scoped_issue
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
