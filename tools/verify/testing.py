@@ -127,11 +127,13 @@ def pytest_problem(exit_code: int) -> str:
 
 
 def run_pytest(day: int, extra: list[str]) -> DayRun:
-    """Run the day's tests with the JSON reports in a scratch folder inside the project, removed afterwards."""
+    """Run the day's tests with the JSON reports in a git-ignored scratch folder of the project, removed afterwards."""
     if not day_test_paths(day):
         return DayRun(PytestExit.NO_TESTS_COLLECTED, "", KindRun(kinds={}, failures=[]), 0)
     testing = settings().testing
-    with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=project_root()) as scratch_dir:
+    scratch_root = project_root() / testing.scratch_root
+    scratch_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=scratch_root) as scratch_dir:
         scratch = Path(scratch_dir)
         command = day_command(day, scratch, extra)
         completed = run_in_root(command)

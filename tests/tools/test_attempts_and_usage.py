@@ -53,9 +53,9 @@ def stored_row(at: str) -> attempts.AttemptRow:
 
 
 @pytest.fixture(name="attempt_log")
-def fixture_attempt_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> attempts.AttemptLog:
+def fixture_attempt_log(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> attempts.AttemptLog:
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
-    monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(tmp_path))
+    monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(project_scratch))
     writer = attempts.AttemptLog(LOG_DAY)
     writer.record(Part.ONE, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
     writer.record(Part.ONE, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))

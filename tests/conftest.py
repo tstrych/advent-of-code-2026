@@ -1,8 +1,11 @@
-"""Shared fixtures: scratch folders and throwaway day folders, always inside the project and removed after."""
+"""Shared fixtures: scratch folders and isolated project copies, always inside the project and removed after.
+
+Both live under settings().testing.scratch_root, which git ignores, so the whole-repo tools of this checkout never
+see them while a test runs; every folder is unique to its test, so concurrent runs cannot collide.
+"""
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -12,7 +15,7 @@ from hypothesis import HealthCheck
 from hypothesis import settings as hypothesis_settings
 
 from config.settings import project_root, settings
-from tools.day_files import day_dir
+from tests.isolation import IsolatedProject
 
 hypothesis_settings.register_profile(
     "mutation",
@@ -21,36 +24,26 @@ hypothesis_settings.register_profile(
 )
 
 
-class DayReservations:
-    """Unused day numbers handed to one test; their folders are removed when it ends."""
-
-    def __init__(self) -> None:
-        """Start with no day reserved."""
-        self.reserved: list[int] = []
-
-    def __call__(self, day: int) -> int:
-        """Reserve `day`; fails the test when days/dayNN already exists (a real day is never touched)."""
-        if day_dir(day).exists():
-            pytest.fail(f"{day_dir(day)} already exists; a test must never touch a real day")
-        self.reserved.append(day)
-        return day
-
-    def release(self) -> None:
-        """Delete every reserved day folder."""
-        for day in self.reserved:
-            shutil.rmtree(day_dir(day), ignore_errors=True)
+def scratch_root() -> Path:
+    """settings().testing.scratch_root inside the project, created when missing."""
+    root = project_root() / settings().testing.scratch_root
+    root.mkdir(exist_ok=True)
+    return root
 
 
 @pytest.fixture
 def project_scratch() -> Iterator[Path]:
     """An empty folder inside the project (never /tmp), deleted with its contents after the test."""
-    with tempfile.TemporaryDirectory(prefix=settings().testing.scratch_prefix, dir=project_root()) as scratch:
+    with tempfile.TemporaryDirectory(prefix=settings().testing.scratch_prefix, dir=scratch_root()) as scratch:
         yield Path(scratch)
 
 
 @pytest.fixture
-def throwaway_day() -> Iterator[DayReservations]:
-    """Reserve unused day numbers (e.g. 97, 98) for one test; their days/dayNN folders are removed afterwards."""
-    reservations = DayReservations()
-    yield reservations
-    reservations.release()
+def isolated_project(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[IsolatedProject]:
+    """A private copy of the project (tests/isolation.py) whose days/ this process and its commands use."""
+    project = IsolatedProject.copied_to(project_scratch)
+    monkeypatch.setenv("PYTHONPATH", str(project.root))
+    monkeypatch.setenv("AOC_PATHS__DAYS", str(project.root / settings().paths.days))
+    settings.cache_clear()
+    yield project
+    settings.cache_clear()

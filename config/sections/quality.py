@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import Field, PositiveFloat, PositiveInt
+from pydantic import Field, NonNegativeInt, PositiveFloat, PositiveInt
 
 from config.sections.solving import Section
 
@@ -100,8 +100,10 @@ class TestingSettings(Section):
     day_coverage_omit: tuple[str, ...] = ("explore.py", "test_*.py")
     max_listed_failures: PositiveInt = 5
     scratch_prefix: str = ".aoc-test-"
+    scratch_root: str = ".pytest-tmp"
     kind_summary_file: str = "kinds.json"
     coverage_file: str = "coverage.json"
+    mutation_max_survivors: NonNegativeInt = 14
     crosshair_condition_timeout_s: PositiveFloat = 2
     crosshair_run_timeout_s: PositiveFloat = 50
     check_budget_s: PositiveFloat = 20

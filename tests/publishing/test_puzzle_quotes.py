@@ -1,7 +1,7 @@
 """Puzzle text must not leak: committed day files never copy a long run of the day's private puzzle.md.
 
 The repo check runs on this machine's real puzzles (skipped where none is present, as on CI); the planted cases
-use an invented puzzle in a throwaway day and try to slip a quote past the guard by re-wrapping it.
+use an invented puzzle in a day of an isolated project copy and try to slip a quote past the guard by re-wrapping it.
 """
 
 from __future__ import annotations
@@ -9,7 +9,6 @@ from __future__ import annotations
 import pytest
 
 from config.settings import project_root, settings
-from tests.conftest import DayReservations
 from tests.tools.test_guard import scan_staged
 from tools.day_files import input_files
 from tools.process import run_in_root
@@ -66,9 +65,10 @@ def test_short_overlap_passes() -> None:
     assert not quotes.quoted_passages(f"Paraphrase: {phrase} ...", INVENTED_PUZZLE)
 
 
-def test_guard_blocks_a_quoting_plan(monkeypatch: pytest.MonkeyPatch, throwaway_day: DayReservations) -> None:
+@pytest.mark.usefixtures("isolated_project")
+def test_guard_blocks_a_quoting_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     """With the day's puzzle.md present, staging a plan that copies it is blocked; a paraphrase is not."""
-    puzzle = input_files(throwaway_day(PLANTED_DAY)).puzzle
+    puzzle = input_files(PLANTED_DAY).puzzle
     puzzle.parent.mkdir(parents=True)
     puzzle.write_text(INVENTED_PUZZLE)
     quoting = {PLAN: f"# Plan\n\n{rewrapped(INVENTED_PUZZLE, WIDE)}\n"}
