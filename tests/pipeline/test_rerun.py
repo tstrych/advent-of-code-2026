@@ -31,10 +31,12 @@ class SolverSpy:
     """Stands in for PartSolver: records which parts it was asked to solve and reports them solved."""
 
     solved_parts: list[int] = field(default_factory=list)
+    submit_flags: list[bool] = field(default_factory=list)
 
     def __call__(self, _day: int, part: int, _pipeline: PipelineSettings, *, submit: bool) -> SolverSpy:
         """Mimic PartSolver(day, part, pipeline, submit=...)."""
         self.solved_parts.append(part)
+        self.submit_flags.append(submit)
         return self
 
     def solve(self) -> PartResult:
@@ -61,6 +63,7 @@ def test_rerun_solves_parts_already_accepted(spy: SolverSpy) -> None:
     """With rerun on, both parts are solved again instead of being skipped."""
     auto.solve_day(DAY, pipeline_with(rerun=True), submit=True)
     assert spy.solved_parts == [1, 2]
+    assert spy.submit_flags == [True, True]
 
 
 def test_normal_run_skips_parts_already_accepted(spy: SolverSpy) -> None:

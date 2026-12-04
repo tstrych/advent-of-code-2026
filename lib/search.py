@@ -17,7 +17,7 @@ type WeightedEdges[State] = Iterable[tuple[State, StepCost]]
 type Frontier[State] = list[tuple[int, int, State]]
 
 
-def never(state: object) -> bool:
+def never(_state: object) -> bool:
     """The goal that is never reached: search the whole reachable space."""
     return False
 

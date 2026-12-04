@@ -38,10 +38,12 @@ class GitHubSpy:
     pushed: list[str] = field(default_factory=list)
     pushed_runs: list[RunRecord] = field(default_factory=list)
     archived: list[str] = field(default_factory=list)
+    pushed_solved: list[bool] = field(default_factory=list)
 
     def publish_day(self, _day: int, subject: str, _body: str, runs: list[RunRecord], *, solved: bool) -> str:
         """Mimic github.publish_day."""
         self.pushed.append(subject)
+        self.pushed_solved.append(solved)
         self.pushed_runs.extend(runs)
         return "published: fake"
 
@@ -83,6 +85,7 @@ def test_green_suite_is_published_with_its_runs(spy: GitHubSpy) -> None:
     assert status == "published: fake"
     assert f"tests {passed}✓" in spy.pushed[0]
     assert len(spy.pushed_runs) == len(green.suite["runs"])
+    assert spy.pushed_solved == [True]
 
 
 def test_red_suite_is_not_pushed(spy: GitHubSpy) -> None:
@@ -96,7 +99,8 @@ def test_red_suite_is_not_pushed(spy: GitHubSpy) -> None:
     assert "Tests: RED" in red.body()
 
 
-def test_body_shows_kinds_and_split(spy: GitHubSpy) -> None:
+@pytest.mark.usefixtures("spy")
+def test_body_shows_kinds_and_split() -> None:
     """The Tests section lists every kind and coverage; the spend section names the test roles."""
     body = day_report(suite_with(red_summary(), green_summary())).body()
     assert "Tests: GREEN after 1 of" in body
