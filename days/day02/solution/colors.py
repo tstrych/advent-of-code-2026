@@ -24,12 +24,11 @@ type ColorCounts = Counter[Color]
 
 def color_of(letter: str) -> Color:
     """Translate a program letter into its colour."""
-    colors = dict(zip(COLOR_LETTERS, Color, strict=True))
-    if letter not in colors:
+    if len(letter) != 1 or letter not in COLOR_LETTERS:
         raise ValueError(
             f"unknown colour letter {letter!r}, expected one of {COLOR_LETTERS!r}",
         )
-    return colors[letter]
+    return Color(COLOR_LETTERS.index(letter))
 
 
 def distance(current: Color, target: Color) -> int:
