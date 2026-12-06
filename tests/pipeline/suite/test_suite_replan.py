@@ -40,7 +40,7 @@ def test_upheld_solution_bug_ends_red() -> None:
     assert suite.status is SuiteStatus.RED
     assert len(fake_claude.calls) == len(["test plan", "tests", "replan"])
     assert any(SOLUTION_BUG in text for text in suite.reason.texts)
-    assert "corrected" not in suite_section_lines(suite)[0]
+    assert "writer STUCK sent to the test planner 1x" in suite_section_lines(suite)[0]
 
 
 def test_replans_are_capped() -> None:
@@ -65,7 +65,7 @@ def test_turn_counts() -> None:
 
 
 def test_stages_are_logged_and_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The journal names the STUCK hand-off and the planner's verdict; the e-mail says the plan was corrected."""
+    """The journal names the STUCK hand-off and the planner's verdict; the e-mail heading counts the hand-off."""
     journal: list[str] = []
     monkeypatch.setattr(phase, "log", journal.append)
     fake_claude = FakeClaude(replies=["planned", FALSE_PROPERTY, f"{REVISED}\ndetails", "tests fixed"])
