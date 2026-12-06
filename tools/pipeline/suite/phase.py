@@ -2,7 +2,11 @@
 
 Opus writes the `## Test plan` (`test_plan_command`), Sonnet writes the tests (`test_command`), then the runner
 itself runs `aoc-test N`. While the suite is red, Sonnet gets up to `settings().testing.fix_rounds` more turns in
-the same session with the failure summary (config/prompts/test_fix.md). Every Claude run goes to the ledger, so
+the same session with the failure summary (config/prompts/test_fix.md). A writer that replies STUCK (the plan asks
+for something false) sends it to Opus, up to `settings().testing.replan_rounds` times: Opus checks the claim with
+evidence, corrects the test plan or explains (config/prompts/test_replan.md), and the writer continues from that
+reply (config/prompts/test_replanned.md); Opus finding a solution bug ends the phase red. Every run goes to the
+ledger, so
 its cost, tokens and agent-log record land under the TEST_PLAN / TEST_IMPLEMENT roles.
 """
 
@@ -42,6 +46,53 @@ def mutants_prompt(day: int, mutation: MutationReport) -> str:
     )
 
 
+def fix_prompt(day: int, summary: SuiteSummary) -> str:
+    """The writer's turn on a red suite: missing kinds, coverage against the floor, the failing tests."""
+    return prompt("test_fix").format(
+        day=day,
+        missing=", ".join(missing_kinds(summary)) or "none",
+        coverage=summary["coverage"],
+        floor=settings().testing.day_coverage_floor,
+        failures="\n".join(f"- {failure}" for failure in summary["failures"]) or "- none",
+    )
+
+
+def replan_prompt(day: int, stuck: str) -> str:
+    """The planner's turn on the writer's STUCK: judge it with evidence, correct the plan, or uphold it."""
+    return prompt("test_replan").format(day=day, stuck=stuck)
+
+
+def replanned_prompt(day: int, planner_reply: str) -> str:
+    """The writer's turn after the planner's verdict, in the writer's own session."""
+    return prompt("test_replanned").format(day=day, planner_reply=planner_reply)
+
+
+@dataclass(frozen=True)
+class WriterTurns:
+    """How many fix rounds and STUCK replans the test writer has had."""
+
+    fix_round: int = 0
+    replans: int = 0
+
+    @property
+    def round_number(self) -> int:
+        """The round shown in the journal and the ledger: the first writer turn is round 1."""
+        return self.fix_round + self.replans + 1
+
+    def another(self, summary: SuiteSummary, written: ClaudeRun) -> bool:
+        """A STUCK writer goes to the planner while replans remain; a red suite gets a fix round while they remain."""
+        testing = settings().testing
+        if written.gave_up:
+            return self.replans < testing.replan_rounds
+        return not passes(summary) and self.fix_round < testing.fix_rounds
+
+    def after(self, written: ClaudeRun) -> WriterTurns:
+        """The count once the turn that `written` asks for is taken."""
+        if written.gave_up:
+            return WriterTurns(self.fix_round, self.replans + 1)
+        return WriterTurns(self.fix_round + 1, self.replans)
+
+
 @dataclass(frozen=True)
 class SuiteAgents:
     """What the phase calls out to: the headless Claude runner, aoc-test and aoc-mutate (fakes in tests)."""
@@ -67,43 +118,52 @@ class SuitePhase:
         planned = self._ask(self._pipeline.test_plan_command.format(day=self.day), 1, Role.TEST_PLAN)
         if planned.gave_up:
             reason = f"the test planner ({self._pipeline.plan_model}) couldn't plan the tests: {self._excerpt(planned)}"
-            return self._finish(empty_summary(reason), 0, Because(reason), MutationReport.none())
+            return self._finish(empty_summary(reason), WriterTurns(), Because(reason), MutationReport.none())
         written = self._ask(self._pipeline.test_command.format(day=self.day), 1, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)
-        fix_round = 0
-        while not passes(summary) and not written.gave_up and fix_round < settings().testing.fix_rounds:
-            fix_round += 1
-            written = self._ask(self._fix_prompt(summary), fix_round + 1, Role.TEST_IMPLEMENT)
+        turns = WriterTurns()
+        while turns.another(summary, written):
+            turns = turns.after(written)
+            next_turn = self._writer_turn(written, summary, turns)
+            if isinstance(next_turn, Because):
+                return self._finish(summary, turns, next_turn, MutationReport.none())
+            written = next_turn
             summary = self._agents.run_suite(self.day)
         if written.gave_up:
             gave_up = Because(f"the test writer gave up: {self._excerpt(written)}")
-            return self._finish(summary, fix_round, gave_up, MutationReport.none())
+            return self._finish(summary, turns, gave_up, MutationReport.none())
         if not passes(summary):
-            return self._finish(summary, fix_round, Unexplained(), MutationReport.none())
-        return self._mutation_round(summary, fix_round)
+            return self._finish(summary, turns, Unexplained(), MutationReport.none())
+        return self._mutation_round(summary, turns)
 
-    def _mutation_round(self, summary: SuiteSummary, fix_round: int) -> SuiteOutcome:
+    def _writer_turn(self, written: ClaudeRun, summary: SuiteSummary, turns: WriterTurns) -> ClaudeRun | Because:
+        """A fix round for a red suite; for a STUCK writer, Opus's verdict and then the writer's turn on it."""
+        if not written.gave_up:
+            return self._ask(fix_prompt(self.day, summary), turns.round_number, Role.TEST_IMPLEMENT)
+        log(f"day{self.day:02d} tests round {turns.round_number}: writer STUCK, the test planner checks the plan")
+        replan_instruction = replan_prompt(self.day, self._excerpt(written))
+        planner_reply = self._ask(replan_instruction, turns.round_number, Role.TEST_PLAN)
+        verdict, _, _ = planner_reply.reply.partition("\n")
+        log(f"day{self.day:02d} tests round {turns.round_number}: planner verdict: {verdict}")
+        if planner_reply.gave_up:
+            return Because(f"the test planner upheld the writer's STUCK: {self._excerpt(planner_reply)}")
+        replanned_instruction = replanned_prompt(self.day, self._excerpt(planner_reply))
+        return self._ask(replanned_instruction, turns.round_number, Role.TEST_IMPLEMENT)
+
+    def _mutation_round(self, summary: SuiteSummary, turns: WriterTurns) -> SuiteOutcome:
         """Mutation-test the green suite; when too few mutants are caught, one more writer turn to strengthen it."""
         mutation = self._agents.run_mutation(self.day)
         if mutation.strong:
-            return self._finish(summary, fix_round, Unexplained(), mutation)
-        self._ask(mutants_prompt(self.day, mutation), fix_round + 2, Role.TEST_IMPLEMENT)
+            return self._finish(summary, turns, Unexplained(), mutation)
+        strengthened = WriterTurns(turns.fix_round + 1, turns.replans)
+        self._ask(mutants_prompt(self.day, mutation), strengthened.round_number, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)
         if passes(summary):
             mutation = self._agents.run_mutation(self.day)
-        return self._finish(summary, fix_round + 1, Unexplained(), mutation)
+        return self._finish(summary, strengthened, Unexplained(), mutation)
 
     def _excerpt(self, reply: ClaudeRun) -> str:
         return reply.reply[: self._pipeline.excerpt_chars]
-
-    def _fix_prompt(self, summary: SuiteSummary) -> str:
-        return prompt("test_fix").format(
-            day=self.day,
-            missing=", ".join(missing_kinds(summary)) or "none",
-            coverage=summary["coverage"],
-            floor=settings().testing.day_coverage_floor,
-            failures="\n".join(f"- {failure}" for failure in summary["failures"]) or "- none",
-        )
 
     def _ask(self, instruction: str, round_number: int, role: Role) -> ClaudeRun:
         """One headless run, logged and recorded; the test writer keeps one session across its fix rounds."""
@@ -118,11 +178,12 @@ class SuitePhase:
         return reply
 
     def _finish(
-        self, summary: SuiteSummary, fix_rounds: int, reason: PhaseReason, mutation: MutationReport
+        self, summary: SuiteSummary, turns: WriterTurns, reason: PhaseReason, mutation: MutationReport
     ) -> SuiteOutcome:
         status = SuiteStatus.GREEN if passes(summary) and mutation.strong else SuiteStatus.RED
         log(" ".join((f"day{self.day:02d} tests {status}", *reason.texts)))
-        return SuiteOutcome(status, reason, summary, fix_rounds, self._ledger.spend(), mutation)
+        spend = self._ledger.spend()
+        return SuiteOutcome(status, reason, summary, turns.fix_round, spend, mutation, turns.replans)
 
 
 def suite_for(

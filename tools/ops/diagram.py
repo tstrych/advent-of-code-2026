@@ -42,6 +42,7 @@ def filled(template: str) -> str:
             repo_coverage=testing.repo_coverage_floor,
             module_coverage=testing.module_coverage_floor,
             fix_rounds=testing.fix_rounds,
+            replan_rounds=testing.replan_rounds,
             day_mutation=testing.day_mutation_floor,
             lib_survivors=testing.mutation_max_survivors,
             max_module_lines=lint.max_module_lines,

@@ -81,11 +81,12 @@ def test_toml_array_is_valid_toml() -> None:
 
 
 def test_mutmut_section_aims_at_the_day() -> None:
-    """The table mutates the day's solution and selects its tests plus the answers test."""
+    """The table mutates the day's solution (not its tests, nor explore.py) and selects its tests and answers."""
     table = tomllib.loads(mutmut_section(DAY))["tool"]["mutmut"]
     assert table["source_paths"] == ["days/day02/solution/"]
     assert table["pytest_add_cli_args_test_selection"] == ["days/day02/", settings().testing.answers_tests]
     assert table["process_isolation"] == "spawn"
+    assert table["do_not_mutate"] == ["*/test_*.py", "*/explore.py"]
 
 
 def test_repository_mutmut_table_is_cut_out() -> None:

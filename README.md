@@ -29,6 +29,9 @@ flowchart TD
     test_plan --> tests["tests · claude-sonnet-5-5"]
     tests --> suite["aoc-test N: 6 kinds, coverage ≥ 90%"]
     suite -->|red: up to 2 fix rounds| tests
+    tests -->|"STUCK: the plan is wrong"| replan["test planner checks the claim · claude-opus-5-5<br/>corrects the test plan, up to 1×"]
+    replan -->|corrected or explained| tests
+    replan -->|solution bug| mail
     suite --> mutate["aoc-mutate N: ≥ 80% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
     mutate --> review["review · claude-sonnet-5-5<br/>separate fixer, up to 2 rounds, whole gate re-run"]
@@ -296,6 +299,10 @@ the gate is green and the AI review says `REVIEW: CLEAN`. Each run starts by
 fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
 the plan in the next round (max 3 wrong submissions per part).
+A STUCK test writer (the test plan asks for something false) goes to Opus too: it checks the claim with evidence,
+corrects that item of `## Test plan` to the strongest true statement (or explains it to the writer), and the writer
+carries on in its own session (`AOC_TESTING__REPLAN_ROUNDS`, default 1). If Opus finds a real solution bug instead,
+the day stays red. The journal logs the hand-off and the verdict; the e-mail counts the hand-offs and quotes the outcome.
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
 per-round history** (what failed in each round, each submitted answer and its verdict, cost per model).
 
