@@ -62,9 +62,9 @@ def replan_prompt(day: int, stuck: str) -> str:
     return prompt("test_replan").format(day=day, stuck=stuck)
 
 
-def replanned_prompt(day: int, revision: str) -> str:
+def replanned_prompt(day: int, planner_reply: str) -> str:
     """The writer's turn after the planner's verdict, in the writer's own session."""
-    return prompt("test_replanned").format(day=day, revision=revision)
+    return prompt("test_replanned").format(day=day, planner_reply=planner_reply)
 
 
 @dataclass(frozen=True)
@@ -141,14 +141,14 @@ class SuitePhase:
         if not written.gave_up:
             return self._ask(fix_prompt(self.day, summary), turns.round_number, Role.TEST_IMPLEMENT)
         log(f"day{self.day:02d} tests round {turns.round_number}: writer STUCK, the test planner checks the plan")
-        verdict = replan_prompt(self.day, self._excerpt(written))
-        revised = self._ask(verdict, turns.round_number, Role.TEST_PLAN)
-        first_line, _, _ = revised.reply.partition("\n")
-        log(f"day{self.day:02d} tests round {turns.round_number}: planner verdict: {first_line}")
-        if revised.gave_up:
-            return Because(f"the test planner upheld the writer's STUCK: {self._excerpt(revised)}")
-        revision = replanned_prompt(self.day, self._excerpt(revised))
-        return self._ask(revision, turns.round_number, Role.TEST_IMPLEMENT)
+        replan_instruction = replan_prompt(self.day, self._excerpt(written))
+        planner_reply = self._ask(replan_instruction, turns.round_number, Role.TEST_PLAN)
+        verdict, _, _ = planner_reply.reply.partition("\n")
+        log(f"day{self.day:02d} tests round {turns.round_number}: planner verdict: {verdict}")
+        if planner_reply.gave_up:
+            return Because(f"the test planner upheld the writer's STUCK: {self._excerpt(planner_reply)}")
+        replanned_instruction = replanned_prompt(self.day, self._excerpt(planner_reply))
+        return self._ask(replanned_instruction, turns.round_number, Role.TEST_IMPLEMENT)
 
     def _mutation_round(self, summary: SuiteSummary, turns: WriterTurns) -> SuiteOutcome:
         """Mutation-test the green suite; when too few mutants are caught, one more writer turn to strengthen it."""
