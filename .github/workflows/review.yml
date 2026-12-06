@@ -110,6 +110,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: steps.decide.outputs.run == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: steps.decide.outputs.run == 'true'
+        run: uv sync --locked
+      - if: steps.decide.outputs.run == 'true'
         uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -119,8 +123,12 @@ jobs:
             You are the fixer. The AI review asked for changes on this PR; its inline comments are below. First read
             CLAUDE.md: its rules are binding. For each comment, either fix it properly in the files it names, or
             reject it when it is wrong. Never weaken, skip or delete a test, never lower a check, never touch
-            pyproject.toml, uv.lock, .github/ or anything under days/*/input. You cannot run the gate here; CI runs
-            it again on your push, so keep changes minimal and exactly what each comment asks.
+            pyproject.toml, uv.lock, .github/ or anything under days/*/input. Keep changes minimal and exactly what
+            each comment asks. The day number N is in the branch name (day/NN-...). To delete a file of the day's
+            solution or tests run `uv run aoc-remove N <path>`; never leave a stub. Before committing, run
+            `uv run aoc-lint days/dayNN` (must print `quality: clean`) and `uv run aoc-test N` (must end GREEN; the
+            private puzzle inputs are absent here, so tests needing them skip). Fix what they report; never commit
+            while either fails, and say so instead.
             Then stage only the files you changed (`git add <path>`), commit ONCE with a message whose first line
             starts with `review-fix: ` and summarises the fixes (list rejected comments with the reason in the
             body), and `git push origin HEAD:${{ github.event.pull_request.head.ref }}`. Do not commit when you
@@ -131,7 +139,7 @@ jobs:
             ${{ steps.decide.outputs.comments }}
           claude_args: >-
             --model sonnet --max-turns 40
-            --allowedTools "Read,Edit,Write,Grep,Glob,Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
+            --allowedTools "Read,Edit,Write,Grep,Glob,Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(uv run aoc-lint:*),Bash(uv run aoc-test:*),Bash(uv run aoc-remove:*)"
 
   merge-day:
     needs: review
