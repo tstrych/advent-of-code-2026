@@ -133,7 +133,7 @@ class TestingSettings(Section):
     coverage_file: str = "coverage.json"
     coverage_data_file: str = ".coverage"
     coverage_data_variable: str = "COVERAGE_FILE"
-    mutation_max_survivors: NonNegativeInt = 14
+    mutation_max_survivors: NonNegativeInt = 6
     day_mutation_floor: PositiveFloat = 80
     mutation_timeout_s: PositiveFloat = 900
     mutation_scratch: str = "mutation"

@@ -19,6 +19,7 @@ class PublishingSettings(Section):
     branch_prefix: str = "day/"
     trailer: str = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     shown_findings: PositiveInt = 3
+    park_message: str = "aoc-park: unpublished days set aside while publishing"
     push_error_chars: PositiveInt = 200
 
 

@@ -124,7 +124,7 @@ flowchart LR
 | a day's optional test kinds | each decided in the test plan: component, regression, performance, contract | `aoc-test N` |
 | whole-repo coverage (config, lib, tools) | ≥ 95% | `aoc-test` |
 | every repo module's coverage | ≥ 80% (exceptions ratchet up) | `aoc-test` |
-| surviving mutants in lib/ | ≤ 14 | nightly mutation workflow |
+| surviving mutants in lib/ | ≤ 6 | nightly mutation workflow |
 | implementation rounds per part | 4 | `aoc-auto` |
 | test fix rounds / review fix rounds | 2 / 2 | `aoc-auto` |
 | one part on the real input | < 60 s | `aoc-check` |
@@ -186,7 +186,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [deal](https://github.com/life4/deal) contracts | `bfs`, `dijkstra`, `find_cycle` and `merge_intervals` check their postconditions on every call, so a broken invariant fails where it happens. |
 | [CrossHair](https://github.com/pschanely/CrossHair) (`tests/lib/test_formal.py`) | Symbolic search for inputs that break a contract, about 5 s per run (bounded, not a proof). |
 | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) | `lib/` helpers have timings (`uv run aoc-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov`); off in the normal run. |
-| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 206 mutants of `lib/`, 93 % caught (14 survivors), about 40 s. |
+| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 227 mutants of `lib/`, 97 % caught (6 survivors, all equivalent), about 45 s. |
 | gate canaries (`tests/lint/test_gate_canaries.py`) | Every `aoc-lint` stage and every TID251 ban must report a planted violation, so a tool that silently stops working fails the tests instead of looking clean. |
 | wiring checks (`tests/lint/test_dev_dependencies.py`, `test_gate_paths.py`) | Every dev dependency is run by something or is a documented manual tool, and every tracked Python file is inside the gate's paths. |
 
@@ -268,6 +268,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | `uv.lock` (sha256 per package) | Every install is byte-for-byte the reviewed one; a tampered package is refused. |
 | `aoc-guard` | Secrets (real cookie / SMTP values), private keys, home paths, personal e-mails, puzzle inputs and verbatim puzzle text (≥ 120 characters of the day's `puzzle.md`) can never be committed: the staged files on every commit, every tracked file (`aoc-guard --all`) on every push and in CI, so bot commits that skip local hooks are still checked. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
+| Parking other days at publish (`tools/publishing/parking.py`) | A day left red stays in the working tree for you to read, but the commit hooks run the whole-repo gate on the working tree, so it would fail every later day's commit. While a day is committed, every other day folder with untracked or modified files is stashed (untracked files included, ignored inputs left in place) and applied back afterwards. The status line says what was parked; if the stash can't be applied back, it stays in `git stash list` as `aoc-park` and the status says so. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, typos, actionlint, zizmor, shellcheck, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
 | GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine, and `master` is re-checked daily at 05:20 UTC (06:20 CET, after the nightly day PR) and on demand (`workflow_dispatch`): a day PR merged by `merge-day.sh` with the workflow's `GITHUB_TOKEN` triggers no push run, so without the schedule merged code would go unchecked; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
 | GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN <sha>` or `REVIEW: CHANGES <sha>` for the head commit it reviewed (`review-verdict.sh` ignores a verdict for any other commit, so a stale CLEAN never merges new code); never on fork PRs. |
