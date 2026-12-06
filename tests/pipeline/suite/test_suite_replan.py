@@ -40,6 +40,7 @@ def test_upheld_solution_bug_ends_red() -> None:
     assert suite.status is SuiteStatus.RED
     assert len(fake_claude.calls) == len(["test plan", "tests", "replan"])
     assert any(SOLUTION_BUG in text for text in suite.reason.texts)
+    assert "corrected" not in suite_section_lines(suite)[0]
 
 
 def test_replans_are_capped() -> None:
@@ -71,4 +72,4 @@ def test_stages_are_logged_and_reported(monkeypatch: pytest.MonkeyPatch) -> None
     suite = run_phase(fake_claude, FakeSuite([red_summary(), green_summary()]))
     assert any(line.endswith("writer STUCK, the test planner checks the plan") for line in journal)
     assert any(line.endswith(f"planner verdict: {REVISED}") for line in journal)
-    assert "test plan corrected 1x after a STUCK writer" in suite_section_lines(suite)[0]
+    assert "writer STUCK sent to the test planner 1x" in suite_section_lines(suite)[0]

@@ -302,7 +302,7 @@ the plan in the next round (max 3 wrong submissions per part).
 A STUCK test writer (the test plan asks for something false) goes to Opus too: it checks the claim with evidence,
 corrects that item of `## Test plan` to the strongest true statement (or explains it to the writer), and the writer
 carries on in its own session (`AOC_TESTING__REPLAN_ROUNDS`, default 1). If Opus finds a real solution bug instead,
-the day stays red. The journal logs the hand-off and the verdict; the e-mail says when the plan was corrected.
+the day stays red. The journal logs the hand-off and the verdict; the e-mail counts the hand-offs and quotes the outcome.
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
 per-round history** (what failed in each round, each submitted answer and its verdict, cost per model).
 

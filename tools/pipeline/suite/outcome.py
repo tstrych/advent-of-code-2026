@@ -99,8 +99,8 @@ def _heading(suite: SuiteOutcome) -> str:
     fix_rounds = f"{suite.fix_rounds} of {settings().testing.fix_rounds} fix round(s)"
     verdict = suite.status.upper()
     coverage = f"coverage {summary['coverage']:.1f}% (floor {floor:.0f}%)"
-    corrections = f" · test plan corrected {suite.replans}x after a STUCK writer" if suite.replans else ""
-    return f"Tests: {verdict} after {fix_rounds}{corrections} · {coverage} · {suite.mutation.text()}"
+    replans = f" · writer STUCK sent to the test planner {suite.replans}x" if suite.replans else ""
+    return f"Tests: {verdict} after {fix_rounds}{replans} · {coverage} · {suite.mutation.text()}"
 
 
 def suite_section_lines(suite: SuiteOutcome) -> list[str]:
