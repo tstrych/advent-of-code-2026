@@ -3,7 +3,7 @@ flowchart TD
     sync --> days{{"each released day not yet run"}}
     days --> plan["plan · {plan_model}<br/>PLAN.md, examples, expected answers"]
     plan --> implement["implement · {impl_model}<br/>up to {max_rounds} rounds per part"]
-    implement --> check["aoc-check: examples, then the real input under {part_timeout_s:.0f} s"]
+    implement --> check["aoc-check --diff: examples, brute force vs fast when planned, then the real input under {part_timeout_s:.0f} s"]
     check -->|wrong or slow| implement
     check --> submit["the runner submits to AoC, never Claude"]
     submit -->|rejected| implement

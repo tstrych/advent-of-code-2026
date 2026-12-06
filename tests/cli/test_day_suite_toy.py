@@ -1,7 +1,8 @@
 """aoc-test N on a toy day: a suite with every required kind is GREEN; a missing kind turns it RED.
 
 The toy day lives in an isolated project copy (tests/isolation.py), and aoc-test runs inside that copy.
-The toy suite reads its example through the `day_files` fixture of days/conftest.py, and also asks for input.txt,
+The toy suite reads its example through the `day_files` fixture of days/conftest.py from a nested tests/acceptance/
+subpackage (the fixture finds the day at any depth), and also asks for input.txt,
 which the toy day does not have: that test is skipped (as on CI), not failed. tests/test_days.py runs with the toy's
 suite: its example answer adds one acceptance test, and with no accepted answer its regression test is skipped.
 """
@@ -20,6 +21,7 @@ from tools.process import Completed
 pytestmark = pytest.mark.functional
 
 SUITE_DAY = 96
+NESTED_KIND = "acceptance"
 EXAMPLE = "1 2\n3 4\n"
 EXAMPLE_SUM = 10
 TOY_SOLVE = '''"""Toy day: the sum of every integer."""
@@ -91,9 +93,13 @@ def toy_day() -> int:
     (input_dir(day) / "example1.txt").write_text(EXAMPLE)
     save_answers(day, {"example1.txt": {"p1": EXAMPLE_SUM}})
     output_files(day).plan.write_text(TOY_PLAN)
+    nested = day_tests_dir(day) / NESTED_KIND
+    nested.mkdir()
+    (nested / "__init__.py").write_text('"""Nested toy tests."""\n')
     for kind, cases in CASES:
         module = HEADER.format(kind=kind)
-        (day_tests_dir(day) / f"test_{kind}.py").write_text(f"{module}\n\n{cases}")
+        folder = nested if kind == NESTED_KIND else day_tests_dir(day)
+        (folder / f"test_{kind}.py").write_text(f"{module}\n\n{cases}")
     return day
 
 

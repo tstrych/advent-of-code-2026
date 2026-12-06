@@ -12,6 +12,6 @@ Read ONLY the part 2 section of `input/puzzle.md` (or what I paste). Then, per C
 1. Add the part 2 example answer to `output/answers.json`.
 2. Fill the Part 2 section of `output/PLAN.md`: what scaled, naive cost, escape route, target ops (< 60s hard limit).
    If naive > 1e8 ops, the plan must NOT be the naive version.
-3. Spell the algorithm out as numbered steps, plus: whether `brute2` + `gen` are needed for a `--diff`
-   check, and the exact `uv run aoc-scale ...` command to run if part 2 has a size/steps parameter.
+3. Spell the algorithm out as numbered steps, plus `brute2` + `gen` for the `--diff` check that runs before
+   every submit (skip them only when part 2 is a direct formula), and the exact `uv run aoc-scale ...` command to run if part 2 has a size/steps parameter.
 4. Reply with one line: key insight + complexity. (Interactive: then run `/impl <day> 2`.)

@@ -21,7 +21,7 @@ flowchart TD
     sync --> days{"each released day not yet run"}
     days --> plan["plan · claude-opus-5-5<br/>PLAN.md, examples, expected answers"]
     plan --> implement["implement · claude-sonnet-5-5<br/>up to 4 rounds per part"]
-    implement --> check["aoc-check: examples, then the real input under 60 s"]
+    implement --> check["aoc-check --diff: examples, brute force vs fast when planned, then the real input under 60 s"]
     check -->|wrong or slow| implement
     check --> submit["the runner submits to AoC, never Claude"]
     submit -->|rejected| implement
@@ -248,7 +248,7 @@ the committed `tests.json` is never trusted. Status: ✅ in place · 🔜 not ye
 
 Tests are their own phase of the nightly run, planned by Opus and written by Sonnet, after the answers are in:
 
-1. **Solve** as before: Opus plans → Sonnet implements → `aoc-check` → submit.
+1. **Solve** as before: Opus plans → Sonnet implements → `aoc-check --diff` (examples, and brute force vs fast on random small inputs when the plan has `bruteN` + `gen`) → submit.
 2. **Test plan (Opus):** a `## Test plan` section in `output/PLAN.md`, naming concrete cases and invariants
    for each applicable kind above.
 3. **Test implementation (Sonnet):** `days/dayNN/tests/test_<kind>.py`, one file per kind.

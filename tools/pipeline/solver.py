@@ -1,7 +1,7 @@
 """Plan → implement → verify → submit rounds for one part of one day.
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
-(fresh session, PLAN.md is the hand-off) → `aoc-check` (tools.verify.check) + the real input → this module submits.
+(fresh session, PLAN.md is the hand-off) → `aoc-check --diff` + the real input → this module submits.
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -148,8 +148,8 @@ class PartSolver:
         return ledger.NextRound()
 
     def _verify(self) -> tuple[Completed, RunOutcome]:
-        """`aoc-check` (tools.verify.check) for the day plus the real-input run, whose runtime goes to the ledger."""
-        check = run_in_root(check_command([self.day]))
+        """`aoc-check --diff` (examples, bruteN vs fast when present) and the real run, timed in the ledger."""
+        check = run_in_root(check_command([self.day], *self._pipeline.pre_submit_check_flags))
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
         if isinstance(real_run, Answered):
             self._ledger.runtime = ledger.Seconds(real_run.seconds)

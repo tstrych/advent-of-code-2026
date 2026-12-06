@@ -76,6 +76,7 @@ class SolverScript:
     plan_calls: list[tuple[str, Session]] = field(default_factory=list)
     implement_calls: list[tuple[str, Session]] = field(default_factory=list)
     checks: int = 0
+    check_commands: list[tuple[str, ...]] = field(default_factory=list)
     submissions: list[tuple[str, bool]] = field(default_factory=list)
     fetched: list[int] = field(default_factory=list)
 
@@ -90,6 +91,7 @@ class SolverScript:
     def run_check(self, command: list[str]) -> Completed:
         """Mimic run_in_root for `aoc-check DAY`."""
         self.checks += 1
+        self.check_commands.append(tuple(command))
         planned = _next(self.verifications, self.checks)
         return Completed(tuple(command), 0 if planned.passed else 1, planned.check_output, "")
 

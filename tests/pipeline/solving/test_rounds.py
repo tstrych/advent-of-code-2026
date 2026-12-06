@@ -34,6 +34,13 @@ def test_stuck_implementer_then_solved(script: SolverScript) -> None:
     assert "output/PLAN.md" in revision
 
 
+def test_check_compares_brute_force_before_submit(script: SolverScript) -> None:
+    """The check before a submit runs with --diff, so a brute force in solve.py is compared on random inputs."""
+    solve_part_one()
+    assert all("--diff" in command for command in script.check_commands)
+    assert script.check_commands
+
+
 def test_revision_resumes_the_planner_session(script: SolverScript) -> None:
     """Round 2's planner continues round 1's conversation; implementers always start fresh."""
     script.verifications = [failing(Todo()), passing()]

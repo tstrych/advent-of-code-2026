@@ -64,5 +64,6 @@ class DayFiles:
 
 @pytest.fixture
 def day_files(request: pytest.FixtureRequest) -> DayFiles:
-    """The running test's day: its module sits in days/dayNN/tests/ or days/dayNN/solution/."""
-    return DayFiles(request.path.parents[1])
+    """The running test's day: the folder right under the days folder that holds the test module, at any depth."""
+    days_folder = Path(__file__).parent
+    return DayFiles(next(folder for folder in request.path.parents if folder.parent == days_folder))

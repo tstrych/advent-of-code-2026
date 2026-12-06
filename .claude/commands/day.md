@@ -17,5 +17,8 @@ Day layout: `input/` (puzzle.md, input.txt, example*.txt) · `solution/` (solve.
    `uv run aoc-explore $ARGUMENTS`. Note anything the example doesn't show.
 3. Fill the Part 1 section of `output/PLAN.md` so a less capable model can implement it without the puzzle:
    file structure (modules in `solution/` + responsibilities), sizes → target complexity, parse format, types,
-   algorithm as numbered steps naming the functions, edge cases.
+   algorithm as numbered steps naming the functions, edge cases. Fixed kinds that carry different data are one
+   frozen dataclass per kind joined in a `type` union (never an Enum plus fields some kinds leave meaningless).
+   Unless part 1 is a direct formula, plan `brute1` + `gen(rng)` (tiny random inputs): `aoc-check --diff`
+   compares them before every submit.
 4. Reply with one line: approach + complexity. (Interactive: then run `/impl $ARGUMENTS 1`.)
