@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from whenever import Instant
@@ -24,7 +25,7 @@ from tools.clock import file_stamp
 from tools.commands import check_command, day_tests_command, quality_command
 from tools.day_files import day_dir, output_files, solution_dir
 from tools.process import Completed, git, run_in_root
-from tools.publishing import agent_log, guard
+from tools.publishing import agent_log, guard, parking
 from tools.publishing.pull_request import PublishError, branch_name, open_pull_request
 from tools.runtime import fail
 
@@ -57,7 +58,14 @@ def has_archived_email(day: int) -> bool:
 
 
 def commit_and_open_pull_request(day: int, paths: list[str], message: str, body_file: Path) -> str:
-    """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status."""
+    """Stage `paths`, guard them, commit, and open a PR described by `body_file`; a one-line status.
+
+    Other days' unpublished folders are parked meanwhile, so the commit hooks see only published work.
+    """
+    return parking.with_others_parked(day, partial(_commit_and_open, day, paths, message, body_file))
+
+
+def _commit_and_open(day: int, paths: list[str], message: str, body_file: Path) -> str:
     publishing = settings().publishing
     git("add", "--", *paths)
     findings, _checked = guard.scan()
