@@ -29,10 +29,11 @@ Day $0 — TEST IMPLEMENTATION phase.
    - module constants are fine in tests; no `#` comments, full type hints, docstrings on every test.
 3. Run `uv run aoc-test $0` until it prints `day.. tests GREEN`. Then `uv run aoc-lint days/dayNN/tests` must
    print `quality: clean`.
-   - A test that fails because the solution is wrong is a real bug: fix it in `solution/` (smallest fix, root
-     cause first), re-run `uv run aoc-check $0`, and state the bug in your reply.
+   - A test that fails because the solution is wrong is a real bug, but never edit `solution/` yourself: reply
+     `STUCK: <the bug and the smallest input showing it>`. The test planner confirms it and the implementer fixes
+     it against the accepted answers; you then continue in this session.
    - Never weaken, skip or delete a planned test to get green. Coverage below 90%: add the cases the plan's
      coverage notes call for, not assertion-free calls.
-   - If you cannot get green (the plan is wrong, or a fix would change the planned algorithm), reply
-     `STUCK: <why>`.
+   - If you cannot get green because the plan asks for something false, reply `STUCK: <why>`: the test planner
+     checks the claim and corrects the plan or explains it.
 4. Reply with ONLY the `aoc-test` line, the `aoc-lint` line, and any bug fixed in one line.

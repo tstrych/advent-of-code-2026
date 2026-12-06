@@ -89,3 +89,20 @@ def test_failed_push_opens_no_pull_request(monkeypatch: pytest.MonkeyPatch, proj
         pull_request.open_pull_request(BRANCH, TITLE, project_scratch / "body.md")
     assert remote.steps() == ["push"]
     assert len(str(raised.value)) < len(long_error)
+
+
+def test_red_day_opens_an_issue(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A day kept local opens an issue whose body is the archived e-mail; the status names its URL."""
+    remote = use_remote(monkeypatch, FakeRemote())
+    body = Path(settings().testing.scratch_root) / "email.md"
+    assert pull_request.open_issue(TITLE, body) == f"issue: {PR_URL}"
+    assert remote.commands == [
+        (settings().publishing.gh, "issue", "create", "--title", TITLE, "--body-file", str(body))
+    ]
+
+
+def test_failed_issue_is_a_status_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gh failing (offline, no auth) never stops the run: the status says why."""
+    use_remote(monkeypatch, FakeRemote(frozenset(("issue",))))
+    status = pull_request.open_issue(TITLE, Path("email.md"))
+    assert status.startswith("issue not opened: gh issue create failed")

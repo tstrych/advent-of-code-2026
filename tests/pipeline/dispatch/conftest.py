@@ -13,7 +13,7 @@ from tools.pipeline import auto, journal
 from tools.pipeline.dispatch.agents import DayAgents, SolvePart
 from tools.pipeline.report import DayReport
 from tools.pipeline.review.phase import ReviewAgents
-from tools.pipeline.suite.phase import SuiteAgents
+from tools.pipeline.suite.turns import SuiteAgents
 
 
 @dataclass

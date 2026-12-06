@@ -35,7 +35,7 @@ from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
 from tools.pipeline.suite.reason import Because, PhaseReason, Unexplained
 
 type Ask = Callable[[str, Session, str, PipelineSettings], ClaudeRun]
-type RunGate = Callable[[], GateRun]
+type RunGate = Callable[[int], GateRun]
 type ReadChanges = Callable[[int], str]
 
 
@@ -97,7 +97,7 @@ class ReviewPhase:
         return self._finish(Unexplained())
 
     def _check(self, round_number: int) -> ReviewRound:
-        gate = self._agents.run_gate()
+        gate = self._agents.run_gate(self.day)
         findings = self._review(round_number)
         log(f"day{self.day:02d} review round {round_number}: gate green={gate.green}, {len(findings)} finding(s)")
         return ReviewRound(round_number, gate, findings)

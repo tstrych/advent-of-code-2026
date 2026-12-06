@@ -69,6 +69,7 @@ aoc-notify = "tools.ops.notify:main"
 aoc-test = "tools.verify.testing:main"
 aoc-mutate = "tools.pipeline.suite.mutation:main"
 aoc-diagram = "tools.ops.diagram:main"
+aoc-remove = "tools.ops.remove:main"
 
 [build-system]
 requires = ["hatchling"]

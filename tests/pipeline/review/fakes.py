@@ -45,7 +45,7 @@ class FakeGate:
     queued: list[GateRun]
     runs: int = 0
 
-    def __call__(self) -> GateRun:
+    def __call__(self, _day: int) -> GateRun:
         """Mimic tools.pipeline.review.gate.run_gate."""
         self.runs += 1
         return self.queued[min(self.runs, len(self.queued)) - 1]

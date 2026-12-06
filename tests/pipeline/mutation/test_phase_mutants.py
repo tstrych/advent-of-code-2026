@@ -17,9 +17,10 @@ from tests.pipeline.fakes import (
 from tools.answers import Part
 from tools.pipeline.headless import Resume
 from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
-from tools.pipeline.suite import phase
+from tools.pipeline.suite import instructions, phase
 from tools.pipeline.suite.mutation import MutationReport
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines
+from tools.pipeline.suite.turns import SuiteAgents
 
 pytestmark = pytest.mark.functional
 
@@ -30,7 +31,7 @@ WRITER_TURNS_BEFORE_MUTANTS = 2
 def run_mutation_phase(suite: FakeSuite, mutation: FakeMutation, fake_claude: FakeClaude) -> SuiteOutcome:
     """The phase for a day whose two parts are solved, on a submit run."""
     outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
-    agents = phase.SuiteAgents(ask=fake_claude, run_suite=suite, run_mutation=mutation)
+    agents = SuiteAgents(ask=fake_claude, run_suite=suite, run_mutation=mutation)
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 
@@ -51,7 +52,7 @@ def test_weak_then_strong_mutation_is_green() -> None:
     assert suite.status is SuiteStatus.GREEN
     assert (mutation.runs, fake_suite.runs, suite.fix_rounds) == (2, 2, 1)
     mutants_turn, session, _model = fake_claude.calls[-1]
-    assert mutants_turn == phase.mutants_prompt(DAY, weak_mutation())
+    assert mutants_turn == instructions.mutants_prompt(DAY, weak_mutation())
     writer_model = settings().pipeline.impl_model
     assert session == Resume(f"session-{writer_model}")
 
@@ -87,9 +88,9 @@ def test_red_suite_never_mutates() -> None:
 def test_mutants_prompt_names_score_and_survivors() -> None:
     """The prompt names the day, caught/total, the floor and each shown survivor; none listed says so."""
     weak = weak_mutation()
-    text = phase.mutants_prompt(DAY, weak)
+    text = instructions.mutants_prompt(DAY, weak)
     assert f"{weak.caught} of {weak.total}" in text
     floor = settings().testing.day_mutation_floor
     assert f"floor {floor:.0f}%" in text
     assert all(f"- {name}" in text for name in weak.survivors)
-    assert "- none listed" in phase.mutants_prompt(DAY, MutationReport(caught=1, total=2, survivors=()))
+    assert "- none listed" in instructions.mutants_prompt(DAY, MutationReport(caught=1, total=2, survivors=()))

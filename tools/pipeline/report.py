@@ -24,7 +24,7 @@ from tools.pipeline.review.outcome import (
 )
 from tools.pipeline.solver import plan_command
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tags
-from tools.publishing import github
+from tools.publishing import github, pull_request
 
 
 def day_tokens(outcomes: dict[Part, PartOutcome], suite: SuiteOutcome, review: ReviewOutcome) -> usage.Usage:
@@ -71,9 +71,10 @@ def part_heading(part: Part, outcome: PartOutcome, max_rounds: int) -> str:
 
 
 def keep_locally(day: int, subject: str, body: str, digest: str) -> str:
-    """Archive the e-mail without pushing anything; the status line says why (`digest`)."""
+    """Archive the e-mail without pushing the day, and open an issue with it so the red day shows on GitHub."""
     archived = github.archive_email(day, subject, body)
-    return f"NOT published ({digest}); e-mail kept locally in {archived}"
+    issue = pull_request.open_issue(subject, archived)
+    return f"NOT published ({digest}); e-mail kept locally in {archived}; {issue}"
 
 
 @dataclass(frozen=True)

@@ -31,14 +31,16 @@ flowchart TD
     suite -->|red: up to 2 fix rounds| tests
     tests -->|"STUCK: the plan is wrong"| replan["test planner checks the claim · claude-opus-5-5<br/>corrects the test plan, up to 1×"]
     replan -->|corrected or explained| tests
-    replan -->|solution bug| mail
+    replan -->|solution bug| repair["implementer fixes the bug · claude-sonnet-5-5<br/>aoc-check must keep the accepted answers"]
+    repair -->|answers kept| tests
+    repair -->|"answers changed or STUCK: solution restored"| mail
     suite --> mutate["aoc-mutate N: ≥ 80% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
-    mutate --> review["review · claude-sonnet-5-5<br/>separate fixer, up to 2 rounds, whole gate re-run"]
+    mutate --> review["review · claude-sonnet-5-5<br/>separate fixer, up to 2 rounds, gate on HEAD + this day only"]
     review --> pull_request["PR day/NN: CI gate + AI review"]
     pull_request -->|green and REVIEW: CLEAN| merge(["auto-merge into master"])
     implement -->|stuck| mail
-    suite -->|still red: kept locally| mail
+    suite -->|still red: kept locally + GitHub issue| mail
     merge --> mail(["e-mail report: rounds, tests, tokens, cost"])
 ```
 
@@ -295,31 +297,36 @@ Every night at 05:30 CET (= 23:30 AoC time, after people had 23.5 hours), per pa
 Opus plans → Sonnet implements → `aoc-check` verifies (< 60s) → the script submits. Then the test phase: Opus
 writes a test plan, Sonnet the tests, `aoc-test N` runs them (2 fix rounds), then the review loop below. Only a
 green, cleanly reviewed day is published: as a `day/NN-<timestamp>` branch and pull request, which CI merges once
-the gate is green and the AI review says `REVIEW: CLEAN`. Each run starts by
-fast-forwarding from GitHub.
+the gate is green and the AI review says `REVIEW: CLEAN`. A red or unreviewed day stays local, and a GitHub
+issue carrying its e-mail report is opened, so it shows on GitHub too. Each run starts by fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
 the plan in the next round (max 3 wrong submissions per part).
 A STUCK test writer (the test plan asks for something false) goes to Opus too: it checks the claim with evidence,
 corrects that item of `## Test plan` to the strongest true statement (or explains it to the writer), and the writer
-carries on in its own session (`AOC_TESTING__REPLAN_ROUNDS`, default 1). If Opus finds a real solution bug instead,
-the day stays red. The journal logs the hand-off and the verdict; the e-mail counts the hand-offs and quotes the outcome.
+carries on in its own session (`AOC_TESTING__REPLAN_ROUNDS`, default 1). If Opus confirms a real solution bug
+instead, Sonnet as implementer gets one fix turn: `aoc-check` must still give the accepted answers, otherwise the
+solution folder is restored from a snapshot and the day stays red. Test writers never edit `solution/` themselves. The journal logs the hand-off and the verdict; the e-mail counts the hand-offs and quotes the outcome.
 Email: **solved, with the round each part was solved in**, or **STUCK, with the reason and a
 per-round history** (what failed in each round, each submitted answer and its verdict, cost per model).
 
 ### Review loop
 After a green test phase (submit and `--rerun`, not `--no-submit`) the day is reviewed before it is published:
-1. **Verify**: the runner runs `prek run --all-files` (lock check, guard, gitleaks, `aoc-lint`, `aoc-test`).
+1. **Verify**: the runner runs `prek run --all-files` (lock check, guard, gitleaks, `aoc-lint`, `aoc-test`) in a
+   scratch git worktree of HEAD holding only this day's working copy, so another day left unpublished in the
+   checkout never fails it. The worktree uses the checkout's venv without syncing it (`UV_NO_SYNC`).
 2. **Review**: a fresh, read-only Sonnet session (`AOC_PIPELINE__REVIEW_MODEL`) reviews the day's diff against
    HEAD plus its new files with `config/prompts/review.md` (CLAUDE.md as the standard, a naming checklist) and
    answers `{"findings": [{"path", "line", "problem", "fix"}]}`; unreadable JSON gets one retry, then counts as a
    finding.
 3. **Fix**: a separate Sonnet fixer session gets the gate output and the findings (`config/prompts/review_fix.md`),
-   fixes each one or rejects it with a reason (the next review sees the reason); then back to 1.
+   fixes each one or rejects it with a reason (the next review sees the reason); then back to 1. It deletes a
+   file only through `aoc-remove N PATH`, which refuses anything outside the day's `solution/` and `tests/`.
 
 It stops when the gate is green and the review is clean, or after `AOC_PIPELINE__REVIEW_ROUNDS` (2) fix rounds;
 then the day is not published and the e-mail's Review section lists the open findings. CI repeats the idea on
-the day PR: `AI review` posts the verdict, its `fix` job pushes up to two `review-fix:` commits, and the PR is
-merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
+the day PR: `AI review` posts the verdict, its `fix` job pushes up to two `review-fix:` commits (each one only
+after `aoc-lint` and `aoc-test` pass in the job, and re-reviewed, since the review accepts the fixer bot's pushes),
+and the PR is merged only when the gate is green and the latest verdict is `REVIEW: CLEAN`.
 
 ### One-time setup
 1. **AoC session cookie** (Chrome): adventofcode.com, logged in → ⌥⌘I → Application → Storage → Cookies →

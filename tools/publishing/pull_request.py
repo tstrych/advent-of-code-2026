@@ -63,3 +63,15 @@ def open_pull_request(branch: str, title: str, body_file: Path) -> str:
         "--body-file",
         str(body_file),
     )
+
+
+def open_issue(title: str, body_file: Path) -> str:
+    """Open an issue (a day that stays local: red tests or an open review); its URL or why it was not opened."""
+    publishing = settings().publishing
+    try:
+        url = _checked(
+            "gh issue create", publishing.gh, "issue", "create", "--title", title, "--body-file", str(body_file)
+        )
+    except PublishError as error:
+        return f"issue not opened: {error}"
+    return f"issue: {url}"

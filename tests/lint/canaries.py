@@ -89,6 +89,7 @@ def path_canaries() -> Mapping[str, Canary]:
         ),
         "typo": Canary({"spelling": f'"""Typo."""\n\n\ndef {MISSPELLED}() -> int:\n    return 1\n'}, MISSPELLED),
         "long": Canary({"lengthy": _long_module()}, "C0302"),
+        "pkg ": Canary(_wide_package(), "subpackages"),
     }
 
 
@@ -98,7 +99,6 @@ def repo_canaries() -> Mapping[str, Canary]:
         "arch": Canary(
             {"layered": '"""Crosses a layer."""\n\nimport tools.runtime\n\nprint(tools.runtime)\n'}, "tools.runtime"
         ),
-        "pkg ": Canary(_wide_package(), "subpackages"),
         "same": Canary(
             {
                 "first_twin": '"""One twin."""\n\n\ndef canary_twin() -> int:\n    return 1\n',

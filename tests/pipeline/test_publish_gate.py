@@ -14,6 +14,7 @@ from tools.pipeline.report import DayReport
 from tools.pipeline.review.outcome import skipped_review
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.outcome import SuiteOutcome
+from tools.pipeline.suite.turns import SuiteAgents
 
 pytestmark = pytest.mark.acceptance
 
@@ -37,7 +38,7 @@ def day_report(suite: SuiteOutcome) -> DayReport:
 def suite_with(*summaries: SuiteSummary) -> SuiteOutcome:
     """Run the phase against queued aoc-test summaries."""
     fake_suite = FakeSuite(list(summaries))
-    agents = phase.SuiteAgents(ask=FakeClaude(), run_suite=fake_suite, run_mutation=FakeMutation())
+    agents = SuiteAgents(ask=FakeClaude(), run_suite=fake_suite, run_mutation=FakeMutation())
     outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
@@ -60,7 +61,7 @@ def test_red_suite_is_not_pushed(github_spy: GitHubSpy) -> None:
     assert not github_spy.pushed
     assert "TESTS RED" in github_spy.archived[0]
     assert status.startswith("NOT published (TESTS RED")
-    assert "test_unit.py::test_parse" in status
+    assert ("test_unit.py::test_parse" in status, github_spy.issues) == (True, github_spy.archived)
     assert "Tests: RED" in red.body()
 
 
