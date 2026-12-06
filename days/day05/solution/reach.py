@@ -33,12 +33,12 @@ def start_within_ceiling(start: int, _buttons: tuple[Button, ...], ceiling: int)
     return 0 <= start <= ceiling
 
 
-def bounded_by_ceiling(start: int, _buttons: tuple[Button, ...], ceiling: int, **outcome: frozenset[int]) -> bool:
+def bounded_by_ceiling(start: int, _buttons: tuple[Button, ...], ceiling: int, **returned: frozenset[int]) -> bool:
     """The postcondition of reachable_capped: the start is reachable and nothing exceeds the ceiling.
 
     deal passes the returned screens as the keyword `result`.
     """
-    screens = outcome["result"]
+    screens = returned["result"]
     return start in screens and max(screens) <= ceiling
 
 
