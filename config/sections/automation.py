@@ -31,6 +31,7 @@ class PipelineSettings(Section):
     subject_package_chars: PositiveInt = 63
     plan_commands: tuple[str, ...] = ("/day {day}", "/part2 {day}")
     impl_command: str = "/impl {day} {part}"
+    pre_submit_check_flags: tuple[str, ...] = ("--diff",)
     test_plan_command: str = "/testplan {day}"
     test_command: str = "/tests {day}"
     suite_timeout_s: PositiveFloat = 900
