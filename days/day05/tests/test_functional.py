@@ -3,7 +3,7 @@
 import pytest
 
 from days.day05.solution import solve
-from days.day05.solution.buttons.model import Button, ButtonKind
+from days.day05.solution.buttons.model import Append, Multiply
 
 pytestmark = pytest.mark.functional
 
@@ -45,7 +45,7 @@ def test_parse_empty_is_empty_tuple() -> None:
 
 def test_parse_any_whitespace() -> None:
     """Tabs, spaces and newlines all separate tokens."""
-    expected = (Button(ButtonKind.APPEND, "5", "5"), Button(ButtonKind.MULTIPLY, "3", "*3"))
+    expected = (Append("5"), Multiply(3))
     assert solve.parse("  [5]\t[*3]\n\n") == expected
 
 

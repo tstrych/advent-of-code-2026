@@ -220,3 +220,13 @@ real logic:
 - `buttons.press_capped`: no-op branch only by unit 15 (`8192`, `9999`, `4096` cases) and functional 1/5; kept branch unit 15/16.
 - `reach.reachable` / `reachable_capped`: units 17–23, functional 1–6; contract predicates by contract 1–4.
 - `solve.strip_brackets` `raise`: functional 8 only; `parse`/`part1`/`part2`: functional 1–7, smoke.
+
+## After review (published by hand)
+
+The review rejected the `Button(kind, operand, replacement)` model above: `replacement` held the whole token for
+five of six kinds, and `press` re-parsed the operand on every press. The published code models one frozen record
+per kind instead (`Append(digits)`, `Multiply(factor)`, `Divide(divisor)`, `Replace(old_digits, new_digits)`,
+`Octal()`, `Backspace()`; `type Button` is their union), parsed once in `solution/buttons/parsing.py` and matched in
+`solution/buttons/pressing.py`. `classify`, `classify_symbolic`, `is_symbolic` and `operands` are gone, and the unit
+tests check `parse_button` against the records. Modules live in `solution/buttons/` and `tests/unit/` to stay within
+the 8-modules-per-package limit.

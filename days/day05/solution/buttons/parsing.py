@@ -1,6 +1,14 @@
 """Parsing button tokens: the bracketed line and each token inside it."""
 
-from days.day05.solution.buttons.model import Button, ButtonKind
+from days.day05.solution.buttons.model import (
+    Append,
+    Backspace,
+    Button,
+    Divide,
+    Multiply,
+    Octal,
+    Replace,
+)
 from days.day05.solution.constants import (
     BACKSPACE_NAME,
     CLOSE_BRACKET,
@@ -18,57 +26,38 @@ def is_replace(token: str) -> bool:
     return old.isdecimal() and new.isdecimal()
 
 
-def is_symbolic(token: str) -> bool:
-    """Whether the token is oct, bksp or a well-formed replace."""
-    return token in {OCTAL_NAME, BACKSPACE_NAME} or is_replace(token)
-
-
-def classify_symbolic(token: str) -> ButtonKind:
-    """Kind of an oct, bksp or replace token."""
-    if token == OCTAL_NAME:
-        return ButtonKind.OCTAL
-    if token == BACKSPACE_NAME:
-        return ButtonKind.BACKSPACE
-    return ButtonKind.REPLACE
-
-
-def classify_divide(token: str) -> ButtonKind:
-    """Kind of a `/A` token, whose divisor must not be zero."""
-    if int(token[1:]) == 0:
+def parse_divide(token: str) -> Divide:
+    """A `/A` token, whose divisor must not be zero."""
+    divisor = int(token[1:])
+    if divisor == 0:
         message = f"zero divisor in {token!r}, expected [/A] with A greater than 0"
         raise ValueError(message)
-    return ButtonKind.DIVIDE
+    return Divide(divisor)
 
 
-def classify(token: str) -> ButtonKind:
-    """Decide which kind of button a bracket-free token describes."""
-    if is_symbolic(token):
-        return classify_symbolic(token)
-    if token.startswith(MULTIPLY_PREFIX) and token[1:].isdecimal():
-        return ButtonKind.MULTIPLY
-    if token.startswith(DIVIDE_PREFIX) and token[1:].isdecimal():
-        return classify_divide(token)
+def parse_numeric(token: str) -> Append | Multiply | Divide:
+    """A `*A`, `/A` or `A` token; anything else is an unknown button."""
+    operand = token[1:]
+    if token.startswith(MULTIPLY_PREFIX) and operand.isdecimal():
+        return Multiply(int(operand))
+    if token.startswith(DIVIDE_PREFIX) and operand.isdecimal():
+        return parse_divide(token)
     if token.isdecimal():
-        return ButtonKind.APPEND
+        return Append(token)
     message = f"unknown button {token!r}, expected [A], [*A], [/A], [A->B], [oct] or [bksp]"
     raise ValueError(message)
 
 
-def operands(kind: ButtonKind, token: str) -> tuple[str, str]:
-    """Split a token into operand text and replacement text."""
-    if kind is ButtonKind.REPLACE:
-        old, new = token.split(REPLACE_ARROW, 1)
-        return old, new
-    if kind in {ButtonKind.MULTIPLY, ButtonKind.DIVIDE}:
-        return token[1:], token
-    return token, token
-
-
 def parse_button(token: str) -> Button:
     """Parse one button token written without its brackets."""
-    kind = classify(token)
-    operand, replacement = operands(kind, token)
-    return Button(kind, operand, replacement)
+    if token == OCTAL_NAME:
+        return Octal()
+    if token == BACKSPACE_NAME:
+        return Backspace()
+    if is_replace(token):
+        old_digits, new_digits = token.split(REPLACE_ARROW, 1)
+        return Replace(old_digits, new_digits)
+    return parse_numeric(token)
 
 
 def strip_brackets(token: str) -> str:

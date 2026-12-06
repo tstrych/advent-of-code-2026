@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from days.day05.solution import solve
-from days.day05.solution.buttons.model import Button
+from days.day05.solution.buttons.pressing import press
 
 pytestmark = pytest.mark.fuzz
 
@@ -17,11 +17,11 @@ NEAR_VALID_ALPHABET = "[]0123456789*/->octbksp \n"
 
 
 def assert_parses_or_rejects(text: str) -> None:
-    """Parsing returns a tuple of buttons or raises a ValueError, nothing else."""
+    """Parsing returns a tuple of buttons that can all be pressed, or raises a ValueError, nothing else."""
     with contextlib.suppress(ValueError):
         puzzle = solve.parse(text)
         assert isinstance(puzzle, tuple)
-        assert all(isinstance(button, Button) for button in puzzle)
+        assert all(press(1, button) >= 0 for button in puzzle)
 
 
 @settings(max_examples=MAX_EXAMPLES)

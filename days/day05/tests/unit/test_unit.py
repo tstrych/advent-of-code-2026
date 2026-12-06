@@ -1,65 +1,69 @@
-"""Unit tests of button classification and parsing."""
+"""Unit tests of parsing a button token into its record."""
 
 import pytest
 
-from days.day05.solution.buttons.model import Button, ButtonKind
-from days.day05.solution.buttons.parsing import (
-    classify,
-    classify_symbolic,
-    is_symbolic,
-    operands,
-    parse_button,
+from days.day05.solution.buttons.model import (
+    Append,
+    Backspace,
+    Button,
+    Divide,
+    Multiply,
+    Octal,
+    Replace,
 )
-from days.day05.tests.unit.cases_parse import (
-    CLASSIFY_TEXT,
-    OPERAND_TEXT,
-    PARSE_TEXT,
-    SYMBOLIC_KIND_TEXT,
-    SYMBOLIC_TEXT,
-)
+from days.day05.solution.buttons.parsing import is_replace, parse_button, parse_divide, parse_numeric
+from days.day05.tests.unit.cases_parse import REPLACE_TEXT
 from days.day05.tests.unit.tables import table
 
 pytestmark = pytest.mark.unit
 
+FACTOR = 11
+DIVISOR = 12
 
-@pytest.mark.parametrize("row", table(SYMBOLIC_TEXT))
-def test_is_symbolic(row: tuple[str, ...]) -> None:
-    """Only oct, bksp and replace tokens are symbolic."""
+
+@pytest.mark.parametrize("row", table(REPLACE_TEXT))
+def test_is_replace(row: tuple[str, ...]) -> None:
+    """Only `A->B` with decimal digits on both sides is a replace token."""
     token, flag = row
-    assert is_symbolic(token) is (flag == "yes")
+    assert is_replace(token) is (flag == "yes")
 
 
-@pytest.mark.parametrize("row", table(SYMBOLIC_KIND_TEXT))
-def test_classify_symbolic(row: tuple[str, ...]) -> None:
-    """Symbolic tokens map to their kind."""
-    token, kind = row
-    assert classify_symbolic(token) is ButtonKind[kind]
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [
+        ("3", Append("3")),
+        ("007", Append("007")),
+        ("*11", Multiply(FACTOR)),
+        ("/7", Divide(7)),
+        ("1->8", Replace("1", "8")),
+        ("12->345", Replace("12", "345")),
+        ("0->8", Replace("0", "8")),
+        ("oct", Octal()),
+        ("bksp", Backspace()),
+    ],
+)
+def test_parse_button(token: str, expected: Button) -> None:
+    """Each token parses to the record of its kind, with numbers parsed once."""
+    assert parse_button(token) == expected
 
 
-@pytest.mark.parametrize("row", table(CLASSIFY_TEXT))
-def test_classify(row: tuple[str, ...]) -> None:
-    """Every token shape maps to its kind."""
-    token, kind = row
-    assert classify(token) is ButtonKind[kind]
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [("42", Append("42")), ("*0", Multiply(0)), ("/12", Divide(DIVISOR))],
+)
+def test_parse_numeric(token: str, expected: Append | Multiply | Divide) -> None:
+    """Digits append, `*` multiplies and `/` divides."""
+    assert parse_numeric(token) == expected
 
 
-@pytest.mark.parametrize("bad_token", ["abc", "", "-3", "octa"])
-def test_classify_rejects_unknown(bad_token: str) -> None:
+def test_parse_divide_keeps_the_divisor() -> None:
+    """A non-zero divisor is parsed to its integer."""
+    assert parse_divide("/09") == Divide(9)
+
+
+@pytest.mark.parametrize("bad_token", ["abc", "", "-3", "octa", "1->2->3", "*", "/"])
+def test_unknown_token_is_rejected(bad_token: str) -> None:
     """Unknown tokens raise a ValueError naming the token and the expectation."""
     with pytest.raises(ValueError, match="expected") as raised:
-        classify(bad_token)
+        parse_button(bad_token)
     assert repr(bad_token) in str(raised.value)
-
-
-@pytest.mark.parametrize("row", table(OPERAND_TEXT))
-def test_operands(row: tuple[str, ...]) -> None:
-    """Operand and replacement text are split per kind."""
-    kind, token, operand, replacement = row
-    assert operands(ButtonKind[kind], token) == (operand, replacement)
-
-
-@pytest.mark.parametrize("row", table(PARSE_TEXT))
-def test_parse_button(row: tuple[str, ...]) -> None:
-    """Each token parses to the expected button."""
-    token, kind, operand, replacement = row
-    assert parse_button(token) == Button(ButtonKind[kind], operand, replacement)

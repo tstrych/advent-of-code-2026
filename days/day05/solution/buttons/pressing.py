@@ -1,23 +1,31 @@
 """Pressing a button on the microwave screen."""
 
-from days.day05.solution.buttons.model import Button, ButtonKind
+from days.day05.solution.buttons.model import (
+    Append,
+    Backspace,
+    Button,
+    Divide,
+    Multiply,
+    Octal,
+    Replace,
+)
 from days.day05.solution.constants import DECIMAL_BASE, OCTAL_FORMAT
 
 
 def press(screen: int, button: Button) -> int:
     """Return the screen value after pressing the button."""
-    match button.kind:
-        case ButtonKind.APPEND:
-            new_screen = int(str(screen) + button.operand)
-        case ButtonKind.MULTIPLY:
-            new_screen = screen * int(button.operand)
-        case ButtonKind.DIVIDE:
-            new_screen = screen // int(button.operand)
-        case ButtonKind.REPLACE:
-            new_screen = int(str(screen).replace(button.operand, button.replacement))
-        case ButtonKind.OCTAL:
+    match button:
+        case Append(digits=digits):
+            new_screen = int(f"{screen}{digits}")
+        case Multiply(factor=factor):
+            new_screen = screen * factor
+        case Divide(divisor=divisor):
+            new_screen = screen // divisor
+        case Replace(old_digits=old_digits, new_digits=new_digits):
+            new_screen = int(str(screen).replace(old_digits, new_digits))
+        case Octal():
             new_screen = int(format(screen, OCTAL_FORMAT))
-        case ButtonKind.BACKSPACE:
+        case Backspace():
             new_screen = screen // DECIMAL_BASE
     return new_screen
 
