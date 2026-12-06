@@ -33,7 +33,7 @@ def test_positive_period_predicate() -> None:
     assert not is_positive_period(0)
 
 
-def zero_period(barcode: str) -> int:
+def zero_period(_barcode: str) -> int:
     """Always return an invalid period of zero."""
     return 0
 
