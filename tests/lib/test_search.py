@@ -151,3 +151,9 @@ class TestSearchProperties:
         """With every edge costing 1, Dijkstra and BFS agree."""
         graph = Graph(dict(enumerate(adjacency)))
         assert search.dijkstra(0, graph.unit_steps) == search.bfs(0, graph.successors)
+
+
+@pytest.mark.contract
+def test_distances_must_be_a_mapping() -> None:
+    """A result that is not a mapping of distances breaks the bfs / dijkstra postcondition."""
+    assert not search.starts_at_zero("start", result=[0])

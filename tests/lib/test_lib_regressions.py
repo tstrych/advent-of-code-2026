@@ -1,4 +1,4 @@
-"""Focused tests in lib/: whitespace collapsing, bfs with repeated neighbours, grid shape and point arithmetic."""
+"""Focused tests in lib/: whitespace, element stripping, bfs with repeated neighbours, grid shape, points."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from lib.grid import EmptyGridError, ParsedGrid, grid, grid_cells, moved, negated, offset_between
-from lib.parsing import collapsed
+from lib.parsing import collapsed, strip_elements
 from lib.search import bfs
 
 
@@ -57,6 +57,19 @@ def test_empty_text_is_no_grid(text: str) -> None:
     with pytest.raises(EmptyGridError, match="at least one row"):
         grid(text)
     assert not grid_cells(text)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("text", "cell"), [(" \n", " "), ("X", "X")])
+def test_one_row_of_spaces_or_letters_is_a_grid(text: str, cell: str) -> None:
+    """Only newlines make a text empty: a row of one space, or of one X, is a 1x1 grid."""
+    assert grid(text) == ParsedGrid({(0, 0): cell}, height=1, width=1)
+
+
+@pytest.mark.unit
+def test_strip_elements_leaves_nothing_by_default() -> None:
+    """Without a replacement the element vanishes and its neighbours close up."""
+    assert strip_elements("a<x>b</x>c", "x") == "ac"
 
 
 @pytest.mark.unit
