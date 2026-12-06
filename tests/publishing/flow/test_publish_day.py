@@ -15,7 +15,7 @@ import pytest
 from config.settings import repo_relative, settings
 from tools.day_files import day_dir, output_files
 from tools.process import Completed
-from tools.publishing import github, guard
+from tools.publishing import github, guard, parking
 from tools.publishing.pull_request import PublishError
 
 DAY = 5
@@ -24,6 +24,7 @@ BODY = "both parts right"
 PR_URL = "https://github.com/example/aoc/pull/9"
 CHECK_LINE = "day05 p1=1 p2=2 ok"
 DAY_NUMBER = "05"
+PARKING_READS = ("ls-files", "diff")
 BLOCKED = guard.LineFinding("days/day05/solution/solve.py", 3, "session cookie")
 
 pytestmark = pytest.mark.usefixtures("scratch_days")
@@ -81,6 +82,7 @@ def fake_git(monkeypatch: pytest.MonkeyPatch) -> PublishGit:
     """git, the guard, verification and the PR step all replaced; the guard passes and the PR opens."""
     recorder = PublishGit()
     monkeypatch.setattr(github, "git", recorder)
+    monkeypatch.setattr(parking, "git", recorder)
     monkeypatch.setattr(github, "run_in_root", verification_run)
     monkeypatch.setattr(guard, "scan", FakeGuard())
     monkeypatch.setattr(github, "open_pull_request", opened)
@@ -92,8 +94,8 @@ def test_publish_commits_and_opens_a_pr(fake_git: PublishGit) -> None:
     """A clean publish stages, commits with the trailer, and reports the PR URL."""
     status = github.commit_and_open_pull_request(DAY, ["days/day05"], "day 05: solved", Path("body.md"))
     assert status == f"published: {PR_URL}"
-    assert fake_git.subcommands() == ["add", "commit"]
-    assert settings().publishing.trailer in fake_git.calls[1]
+    assert fake_git.subcommands() == [*PARKING_READS, "add", "commit"]
+    assert settings().publishing.trailer in fake_git.calls[-1]
 
 
 @pytest.mark.functional
@@ -102,7 +104,7 @@ def test_guard_findings_unstage_and_stop(fake_git: PublishGit, monkeypatch: pyte
     monkeypatch.setattr(guard, "scan", FakeGuard((BLOCKED,)))
     status = github.commit_and_open_pull_request(DAY, ["days/day05"], "msg", Path("body.md"))
     assert status == f"NOT published, aoc-guard blocked 1 finding(s): {BLOCKED}"
-    assert fake_git.subcommands() == ["add", "reset"]
+    assert fake_git.subcommands() == [*PARKING_READS, "add", "reset"]
 
 
 @pytest.mark.functional
@@ -141,5 +143,5 @@ def test_solved_run_publishes_the_whole_day(fake_git: PublishGit) -> None:
     assert not github.has_archived_email(DAY)
     github.publish_day(DAY, SUBJECT, BODY, [], solved=True)
     assert output_files(DAY).agent_log.read_text().startswith(f"# Day {DAY} agent log")
-    assert fake_git.calls[0] == ("add", "--", repo_relative(day_dir(DAY)))
+    assert ("add", "--", repo_relative(day_dir(DAY))) in fake_git.calls
     assert github.has_archived_email(DAY)
