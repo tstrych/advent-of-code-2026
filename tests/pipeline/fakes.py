@@ -36,17 +36,21 @@ def red_summary() -> SuiteSummary:
 
 @dataclass
 class FakeClaude:
-    """Answers every prompt with a fixed-cost run and records (instruction, session, model)."""
+    """Answers every prompt with a fixed-cost run and records (instruction, session, model).
+
+    The replies are the queued ones in order (a `STUCK: ...` makes that run give up), then "done".
+    """
 
     calls: list[tuple[str, Session, str]] = field(default_factory=list)
+    replies: list[str] = field(default_factory=list)
 
     def __call__(self, instruction: str, session: Session, model: str, _pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic tools.pipeline.headless.claude."""
         self.calls.append((instruction, session, model))
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
-        return ClaudeRun(
-            reply="done", cost_usd=RUN_COST_USD, session=Resume(f"session-{model}"), turns=1, tokens=tokens
-        )
+        reply = self.replies.pop(0) if self.replies else "done"
+        session = Resume(f"session-{model}")
+        return ClaudeRun(reply=reply, cost_usd=RUN_COST_USD, session=session, turns=1, tokens=tokens)
 
 
 @dataclass

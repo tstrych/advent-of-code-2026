@@ -11,6 +11,9 @@ flowchart TD
     test_plan --> tests["tests · {impl_model}"]
     tests --> suite["aoc-test N: {kinds} kinds, coverage ≥ {day_coverage:.0f}%"]
     suite -->|red: up to {fix_rounds} fix rounds| tests
+    tests -->|"STUCK: the plan is wrong"| replan["test planner checks the claim · {plan_model}<br/>corrects the test plan, up to {replan_rounds}×"]
+    replan -->|corrected or explained| tests
+    replan -->|solution bug| mail
     suite --> mutate["aoc-mutate N: ≥ {day_mutation:.0f}% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
     mutate --> review["review · {review_model}<br/>separate fixer, up to {review_rounds} rounds, whole gate re-run"]
