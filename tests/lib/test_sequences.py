@@ -81,3 +81,10 @@ class TestStateAfterProperties:
     def test_total_matches_brute_force(self, successor: list[int], total: int) -> None:
         """For any step function on a small domain, the jump equals stepping one by one."""
         assert sequences.state_after(0, successor.__getitem__, total) == walk(successor, total)
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("span", [(-1, 3), (2, 0)])
+def test_cycle_span_needs_both_bounds(span: tuple[int, int]) -> None:
+    """A negative start or an empty cycle each break the find_cycle postcondition on their own."""
+    assert not sequences.is_cycle_span(span)

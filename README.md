@@ -122,7 +122,7 @@ flowchart LR
 | a day's optional test kinds | each decided in the test plan: component, regression, performance, contract | `aoc-test N` |
 | whole-repo coverage (config, lib, tools) | ≥ 95% | `aoc-test` |
 | every repo module's coverage | ≥ 80% (exceptions ratchet up) | `aoc-test` |
-| surviving mutants in lib/ | ≤ 14 | nightly mutation workflow |
+| surviving mutants in lib/ | ≤ 6 | nightly mutation workflow |
 | implementation rounds per part | 4 | `aoc-auto` |
 | test fix rounds / review fix rounds | 2 / 2 | `aoc-auto` |
 | one part on the real input | < 60 s | `aoc-check` |
@@ -184,7 +184,7 @@ repo when run without paths), in `uv run aoc-test`, or before every publish. One
 | [deal](https://github.com/life4/deal) contracts | `bfs`, `dijkstra`, `find_cycle` and `merge_intervals` check their postconditions on every call, so a broken invariant fails where it happens. |
 | [CrossHair](https://github.com/pschanely/CrossHair) (`tests/lib/test_formal.py`) | Symbolic search for inputs that break a contract, about 5 s per run (bounded, not a proof). |
 | [pytest-benchmark](https://github.com/ionelmc/pytest-benchmark) | `lib/` helpers have timings (`uv run aoc-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov`); off in the normal run. |
-| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 206 mutants of `lib/`, 93 % caught (14 survivors), about 40 s. |
+| [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 227 mutants of `lib/`, 97 % caught (6 survivors, all equivalent), about 45 s. |
 | gate canaries (`tests/lint/test_gate_canaries.py`) | Every `aoc-lint` stage and every TID251 ban must report a planted violation, so a tool that silently stops working fails the tests instead of looking clean. |
 | wiring checks (`tests/lint/test_dev_dependencies.py`, `test_gate_paths.py`) | Every dev dependency is run by something or is a documented manual tool, and every tracked Python file is inside the gate's paths. |
 
