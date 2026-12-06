@@ -3,7 +3,6 @@
 import deal
 import pytest
 
-from days.day04.solution.constants import UNKNOWN_COLOR
 from days.day04.solution.period import is_positive_period, shortest_period
 
 pytestmark = pytest.mark.contract
@@ -35,8 +34,8 @@ def test_positive_period_predicate() -> None:
 
 
 def zero_period(barcode: str) -> int:
-    """Count unknown stripes, which is zero for a fully readable barcode."""
-    return barcode.count(UNKNOWN_COLOR)
+    """Always return an invalid period of zero."""
+    return 0
 
 
 def test_postcondition_rejects_zero_period() -> None:
