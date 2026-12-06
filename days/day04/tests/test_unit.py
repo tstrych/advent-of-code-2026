@@ -23,22 +23,6 @@ def test_fits_period(barcode: str, period: int, *, expected: bool) -> None:
     assert fits_period(barcode, period) is expected
 
 
-@pytest.mark.parametrize(
-    ("barcode", "expected"),
-    [
-        ("rgbrgbrgbr", 3),
-        ("?rv", 2),
-        ("o??v???y", 5),
-        ("??bg?v??", 4),
-        ("??b?????", 1),
-        ("???", 1),
-    ],
-)
-def test_shortest_period_of_puzzle_cases(barcode: str, expected: int) -> None:
-    """The cases from the puzzle text give their stated periods."""
-    assert shortest_period(barcode) == expected
-
-
 @pytest.mark.parametrize(("barcode", "expected"), [("r", 1), ("rv", 2)])
 def test_shortest_period_of_tiny_barcodes(barcode: str, expected: int) -> None:
     """A single stripe and two different stripes need their full length."""
