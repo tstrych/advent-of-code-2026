@@ -13,7 +13,7 @@ from tools.answers import Part
 from tools.pipeline import ledger
 from tools.pipeline.review.phase import ReviewAgents
 from tools.pipeline.solver import PartSolver
-from tools.pipeline.suite.phase import SuiteAgents
+from tools.pipeline.suite.turns import SuiteAgents
 
 type SolvePart = Callable[[int, Part, PipelineSettings, ledger.RunMode], ledger.Solved | ledger.Stuck]
 

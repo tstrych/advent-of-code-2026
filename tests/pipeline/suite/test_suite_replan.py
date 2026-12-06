@@ -11,12 +11,13 @@ from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import NewSession, Resume
 from tools.pipeline.suite import phase
 from tools.pipeline.suite.outcome import SuiteStatus, suite_section_lines
+from tools.pipeline.suite.turns import WriterTurns
 
 pytestmark = pytest.mark.functional
 
 FALSE_PROPERTY = "STUCK: property 5 is false, 'bgb' has period 2 and 'bgbbgb' period 3"
 REVISED = "REVISED: property 5 now bounds the period instead of claiming equality"
-SOLUTION_BUG = "STUCK: solution bug: shortest_period('rr') returns 2"
+UNDECIDABLE = "STUCK: the puzzle text does not say what an empty barcode prints"
 
 
 def test_corrected_plan_lets_the_writer_finish() -> None:
@@ -33,13 +34,13 @@ def test_corrected_plan_lets_the_writer_finish() -> None:
     assert (suite.fix_rounds, suite.replans) == (0, 1)
 
 
-def test_upheld_solution_bug_ends_red() -> None:
-    """Opus finding a real bug stops the phase: red, its reason quoted, the writer not asked again."""
-    fake_claude = FakeClaude(replies=["planned", FALSE_PROPERTY, SOLUTION_BUG])
+def test_upheld_stuck_ends_red() -> None:
+    """Opus upholding the STUCK for a reason no agent can fix stops the phase: red, reason quoted."""
+    fake_claude = FakeClaude(replies=["planned", FALSE_PROPERTY, UNDECIDABLE])
     suite = run_phase(fake_claude, FakeSuite([red_summary()]))
     assert suite.status is SuiteStatus.RED
     assert len(fake_claude.calls) == len(["test plan", "tests", "replan"])
-    assert any(SOLUTION_BUG in text for text in suite.reason.texts)
+    assert any(UNDECIDABLE in text for text in suite.reason.texts)
     assert "writer STUCK sent to the test planner 1x" in suite_section_lines(suite)[0]
 
 
@@ -59,7 +60,7 @@ def test_turn_counts() -> None:
     """A STUCK reply uses a replan, any other reply a fix round; the round number counts both."""
     stuck = FakeClaude(replies=[FALSE_PROPERTY])("x", NewSession(), "m", settings().pipeline)
     done = FakeClaude()("x", NewSession(), "m", settings().pipeline)
-    turns = phase.WriterTurns().after(stuck).after(done)
+    turns = WriterTurns().after(stuck).after(done)
     assert (turns.fix_round, turns.replans, turns.round_number) == (1, 1, 3)
     assert not turns.another(green_summary(), done)
 

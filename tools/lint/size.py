@@ -7,6 +7,8 @@ package with too many modules hides its structure. The limits live in settings()
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from config.settings import project_root, settings
 from tools.process import run_in_root
 from tools.runtime import python_executable
@@ -44,10 +46,26 @@ def _packages() -> set[str]:
     }
 
 
-def package_size_issues() -> list[str]:
-    """Packages holding more modules than the limit: time to split into subpackages."""
+def _touches(package: Path, linted: Path) -> bool:
+    """The linted path is the package, lies inside it, or contains it."""
+    return package == linted or package in linted.parents or linted in package.parents
+
+
+def _linted(package: Path, linted: list[Path]) -> bool:
+    return any(_touches(package, path) for path in linted)
+
+
+def package_size_issues(paths: list[str]) -> list[str]:
+    """Packages the linted paths are in or contain, holding more modules than the limit: time to split them.
+
+    A path run (`aoc-lint days/day05/solution`) checks the same limit as the whole-repository run, so an agent
+    linting its own folder sees what the gate will reject.
+    """
+    root = project_root()
+    linted = [(root / path).resolve() for path in paths]
     limit = settings().lint.max_modules_per_package
-    oversized = sorted((package, _module_count(package)) for package in _packages())
+    touched = (package for package in _packages() if _linted(root / package, linted))
+    oversized = sorted((package, _module_count(package)) for package in touched)
     return [
         f"{package}: {count} modules > {limit}, split it into subpackages"
         for package, count in oversized

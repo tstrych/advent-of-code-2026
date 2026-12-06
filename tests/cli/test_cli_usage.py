@@ -44,6 +44,7 @@ def bad_arguments() -> dict[str, Refused]:
         "aoc-test": REFUSED_OPTION,
         "aoc-mutate": REFUSED_DAY,
         "aoc-diagram": REFUSED_OPTION,
+        "aoc-remove": (("3",), "required: paths"),
     }
 
 

@@ -12,7 +12,7 @@ from config.settings import settings
 from tools.pipeline import journal, metrics
 from tools.pipeline.review import phase as review_phase
 from tools.pipeline.suite import phase as suite_phase
-from tools.publishing import github
+from tools.publishing import github, pull_request
 from tools.publishing.agent_log import RunRecord
 
 ARCHIVED_EMAIL = "days/day03/output/emails/fake.md"
@@ -34,6 +34,7 @@ class GitHubSpy:
     pushed: list[str] = field(default_factory=list)
     pushed_runs: list[RunRecord] = field(default_factory=list)
     archived: list[str] = field(default_factory=list)
+    issues: list[str] = field(default_factory=list)
     pushed_solved: list[bool] = field(default_factory=list)
 
     def publish_day(self, _day: int, subject: str, _body: str, runs: list[RunRecord], *, solved: bool) -> str:
@@ -42,6 +43,11 @@ class GitHubSpy:
         self.pushed_solved.append(solved)
         self.pushed_runs.extend(runs)
         return f"published: solved={solved}"
+
+    def open_issue(self, title: str, _body_file: Path) -> str:
+        """Mimic pull_request.open_issue."""
+        self.issues.append(title)
+        return "issue: opened"
 
     def archive_email(self, _day: int, subject: str, _body: str) -> str:
         """Mimic github.archive_email."""
@@ -63,6 +69,7 @@ def github_spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
     spy = GitHubSpy()
     monkeypatch.setattr(github, "publish_day", spy.publish_day)
     monkeypatch.setattr(github, "archive_email", spy.archive_email)
+    monkeypatch.setattr(pull_request, "open_issue", spy.open_issue)
     monkeypatch.setattr(metrics, "code_stats", no_code_stats)
     return spy
 

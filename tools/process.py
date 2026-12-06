@@ -90,6 +90,13 @@ def run_in_root_within(command: Sequence[str], timeout_s: float) -> Completed | 
 
 def run_in_folder_within(command: Sequence[str], folder: Path, timeout_s: float) -> Completed | Expired:
     """Like run_in_root_within, but in `folder` (a scratch copy of the project that a tool reads its config from)."""
+    return run_in_folder_with(command, folder, timeout_s, {})
+
+
+def run_in_folder_with(
+    command: Sequence[str], folder: Path, timeout_s: float, variables: Mapping[str, str]
+) -> Completed | Expired:
+    """Like run_in_folder_within, with `variables` added to the environment."""
     try:
         finished = subprocess.run(
             list(command),
@@ -97,7 +104,7 @@ def run_in_folder_within(command: Sequence[str], folder: Path, timeout_s: float)
             capture_output=True,
             text=True,
             check=False,
-            env=_uncoloured({}),
+            env=_uncoloured(variables),
             timeout=timeout_s,
         )
     except subprocess.TimeoutExpired:

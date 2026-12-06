@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
-from config.settings import settings
-from tools.pipeline.review.gate import GateRun, day_changes, run_gate
+from config.settings import project_root, settings
+from tools.pipeline.review.gate import GateRun, day_changes, run_gate, worktree_environment
 from tools.process import Completed, Expired
+from tools.runtime import python_executable
 
 pytestmark = pytest.mark.unit
 
@@ -25,19 +28,28 @@ def gate_exiting(status: int, output: str) -> Completed:
 
 @dataclass(frozen=True)
 class PlannedRun:
-    """A stand-in for run_in_root_within returning `run` whatever the command."""
+    """A stand-in for run_in_folder_with returning `run` whatever the command."""
 
     run: Completed | Expired
 
-    def __call__(self, _command: Sequence[str], _timeout_s: float) -> Completed | Expired:
+    def __call__(
+        self, _command: Sequence[str], _folder: Path, _timeout_s: float, _variables: Mapping[str, str]
+    ) -> Completed | Expired:
         """The planned run."""
         return self.run
 
 
+@contextmanager
+def no_worktree(_day: int) -> Iterator[Path]:
+    """A stand-in for day_worktree that creates nothing."""
+    yield Path(settings().testing.scratch_root)
+
+
 def gate_with(monkeypatch: pytest.MonkeyPatch, run: Completed | Expired) -> GateRun:
-    """run_gate with the gate command's run replaced by `run`."""
-    monkeypatch.setattr("tools.pipeline.review.gate.run_in_root_within", PlannedRun(run))
-    return run_gate()
+    """run_gate with no worktree and the gate command's run replaced by `run`."""
+    monkeypatch.setattr("tools.pipeline.review.gate.day_worktree", no_worktree)
+    monkeypatch.setattr("tools.pipeline.review.gate.run_in_folder_with", PlannedRun(run))
+    return run_gate(DAY)
 
 
 def test_passing_gate_is_green(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,3 +97,16 @@ def test_no_changes_are_said_plainly(monkeypatch: pytest.MonkeyPatch) -> None:
     """With nothing changed, the reviewer reads that there is no diff and no new file."""
     monkeypatch.setattr("tools.pipeline.review.gate.git", DiffGit("", ""))
     assert day_changes(DAY) == "(no changes to tracked files)\n\nNew files:\n- none"
+
+
+def test_environment_never_syncs_the_venv() -> None:
+    """Uv never syncs (so the shared venv is not reinstalled) and imports resolve to the worktree first."""
+    worktree = project_root() / settings().testing.scratch_root / "gate"
+    environment = worktree_environment(worktree)
+    venv = str(Path(python_executable()).parent.parent)
+    assert environment == {
+        "UV_NO_SYNC": "1",
+        "UV_PROJECT_ENVIRONMENT": venv,
+        "VIRTUAL_ENV": venv,
+        "PYTHONPATH": str(worktree),
+    }

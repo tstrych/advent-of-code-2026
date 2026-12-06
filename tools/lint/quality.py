@@ -19,9 +19,9 @@ Path stages (every run):
   pyscn clones                     duplicated code
   typos                            misspelled names
   pylint too-many-lines            modules over 200 lines (split them)
+  package size                     packages over 8 modules that the paths are in or contain (split them)
 Repo stages (whole-repository runs only):
   tach + pyscn deps                declared architecture layers, import cycles
-  package size                     packages over 8 modules (split into subpackages)
   same name                        one public function / class name defined in two modules (NAME002)
   deptry                           imports of undeclared packages
 Prints `quality: clean` or one line per issue (capped, so it stays short enough to act on).
@@ -58,6 +58,7 @@ def path_stages() -> Mapping[str, PathStage]:
         "dup ": stages.clone_issues,
         "typo": stages.spelling_issues,
         "long": size.file_length_issues,
+        "pkg ": size.package_size_issues,
     }
 
 
@@ -65,7 +66,6 @@ def repo_stages() -> Mapping[str, RepoStage]:
     """Label -> stage for the whole-repository stages."""
     return {
         "arch": stages.architecture_issues,
-        "pkg ": size.package_size_issues,
         "same": names.duplicate_name_issues,
         "deps": stages.dependency_issues,
     }

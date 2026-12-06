@@ -5,7 +5,7 @@ Gate: {gate}
 Review findings (numbered):
 {findings}
 
-Fix every gate failure. For each finding, either fix it properly in days/day{day:02d} or reject it when it is wrong. Never weaken, skip or delete a test, never lower a check, and never edit files outside days/day{day:02d}. After editing, run `uv run aoc-check {day}`, `uv run aoc-lint days/day{day:02d}/solution` and `uv run aoc-test {day}`; all must pass.
+Fix every gate failure. For each finding, either fix it properly in days/day{day:02d} or reject it when it is wrong. Never weaken, skip or delete a test, never lower a check, and never edit files outside days/day{day:02d}. To delete a file of the day's solution or tests, run `uv run aoc-remove {day} <path>` (never leave a stub behind). After editing, run `uv run aoc-check {day}`, `uv run aoc-lint days/day{day:02d}` and `uv run aoc-test {day}`; all must pass.
 
 End your reply with only this JSON object (no code fence), listing the findings you rejected and why; an empty list means you fixed them all:
 {{"rejected": [{{"finding": <number>, "reason": "<why the finding is wrong>"}}]}}

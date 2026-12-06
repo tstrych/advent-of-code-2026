@@ -57,6 +57,20 @@ def test_oversized_package_is_reported(project_scratch: Path, monkeypatch: pytes
     monkeypatch.setenv("AOC_LINT__MAX_MODULES_PER_PACKAGE", str(MODULE_LIMIT))
     settings.cache_clear()
     big_name = str(big.relative_to(project_root()))
-    assert size.package_size_issues() == [
+    assert size.package_size_issues([repo_relative(project_scratch)]) == [
         f"{big_name}: {OVER_LIMIT} modules > {MODULE_LIMIT}, split it into subpackages",
     ]
+
+
+@pytest.mark.component
+@pytest.mark.usefixtures("reread_lint_settings")
+def test_path_run_checks_only_its_packages(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Linting a package, or a module in it, reports its size; linting a sibling package does not."""
+    big = package(project_scratch / "big", OVER_LIMIT)
+    small = package(project_scratch / "small", MODULE_LIMIT)
+    monkeypatch.setenv("AOC_LINT__PACKAGE_ROOTS", f'["{repo_relative(project_scratch)}"]')
+    monkeypatch.setenv("AOC_LINT__MAX_MODULES_PER_PACKAGE", str(MODULE_LIMIT))
+    settings.cache_clear()
+    assert len(size.package_size_issues([repo_relative(big)])) == 1
+    assert len(size.package_size_issues([repo_relative(big / "module_0.py")])) == 1
+    assert not size.package_size_issues([repo_relative(small)])

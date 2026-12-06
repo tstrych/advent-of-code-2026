@@ -120,6 +120,7 @@ class TestingSettings(Section):
     coverage_ratchet_margin: PositiveFloat = 5
     fix_rounds: PositiveInt = 2
     replan_rounds: PositiveInt = 1
+    solution_bug_prefix: str = "STUCK: solution bug"
     report_plugin: str = "tools.verify.kind_report"
     random_order_plugin: str = "randomly"
     day_test_files: str = "test_*.py"
