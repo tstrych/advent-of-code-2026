@@ -36,6 +36,11 @@
   `helpers`, `misc`, `common`, `stuff`, `base`, `core`, `shared` (NAME001); one public function or class name means
   one thing across the repo, each day being its own namespace (NAME002; `main`, `parse`, `partN`, `test_*` exempt).
   If no good name comes, the design is wrong, not the name.
+- **One concept, one word; one word, one concept**: a day's modules, tests, test files and PLAN.md call one thing by
+  one word (not `beam` here and `ray` there, not `shift` and `translate`), and a word never names two things, private
+  locals included (not `edge` for a wire and for a side's length). The words are fixed in PLAN.md's `## Vocabulary`
+  (`- `word`: what it means in this puzzle`), written by the planner first and extended, never contradicted, by
+  every later phase; a concept the vocabulary lacks is added there before it is named in code.
 - **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
   `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
 - **No duplication**: shared logic goes to `lib/`; never magic numbers or the same string literal repeated.

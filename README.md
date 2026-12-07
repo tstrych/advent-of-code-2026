@@ -297,7 +297,12 @@ repo when run without paths), in `uv run advent-of-code-test`, or before every p
 
 ## Naming
 
-Names are checked at three levels, from cheapest to broadest:
+Names are fixed before any code, then checked at three levels, from cheapest to broadest:
+- **Plan** (`## Vocabulary` in each day's `output/PLAN.md`): the planner writes one line per puzzle concept,
+  `- `word`: meaning`, before anything else; part 2, the test plan, the implementer and the fixer reuse and extend
+  it, never coin a synonym. The solver gives a planner whose vocabulary is missing or repeats a word one turn to fix
+  it (`tools/pipeline/solving/vocabulary.py`). The rule itself ("one concept, one word; one word, one concept") is in
+  CLAUDE.md, so every agent writes to the standard the review checks.
 - **Gate** (`advent-of-code-lint`, every commit, hook and PR): wemake WPS110 refuses vague variable, argument, attribute and
   function names (`data`, `result`, `info`, `tmp`, `val`, `obj`, `item`, `handle`, plus `helper`, `manager`,
   `process`, `util`, `misc`, `stuff`, `thing` from `.flake8`); NAME001 refuses modules and packages called `utils`,
@@ -307,9 +312,9 @@ Names are checked at three levels, from cheapest to broadest:
   tracks or would track, naming the readable word that replaced it. Commands, settings and folders are spelled
   out (`advent-of-code-check`, `ADVENT_OF_CODE_*`), so a person or an agent reads them cold. Lists and
   allowlists live in `settings().lint`.
-- **Review** (`config/prompts/review.md` in the nightly loop, `AI review` on every PR): a naming checklist for what
-  no tool sees: names that say how instead of what, abbreviations, one concept under several words, one word for
-  two things.
+- **Review** (`config/prompts/review.md` in the nightly loop, `AI review` on every PR): CLAUDE.md's naming rules
+  checked against the day's `## Vocabulary`, for what no tool sees: names that say how instead of what,
+  abbreviations, one concept under several words, one word for two things.
 - **Monthly audit** (`.github/workflows/audit.yml`): Sonnet reviews naming and design across the whole repo and
   opens one `audit/<date>` pull request with the renames, which goes through gate and review and is merged by a
   human.

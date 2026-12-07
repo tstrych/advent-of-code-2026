@@ -13,6 +13,7 @@ Implement day/part: $ARGUMENTS — IMPLEMENTATION phase.
    "File structure" names, all inside
    `days/dayNN/solution/` (absolute imports: `from days.dayNN.solution.model import X`); `solve.py` only
    wires `parse` + `partN`, using `lib/`.
+   Name everything with the words of the plan's `## Vocabulary`; a concept it lacks is added there first.
    Don't swap in a different algorithm: if the plan is wrong or too slow, reply `STUCK: <why>`
    and the planner will revise it. Never install packages: if one is required reply
    `NEED PACKAGE: <name>: <why>`.

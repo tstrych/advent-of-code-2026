@@ -13,7 +13,8 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
 2. Append a `## Test plan` section to `output/PLAN.md` (keep everything above it unchanged). One subsection per
    kind, each listing concrete cases: the function called, the exact input (literal values or a hypothesis
    strategy with its bounds) and the exact expected result or invariant. Name the file: `tests/test_<kind>.py`.
-   Only smoke / performance cases may use puzzle files; all others use literal inputs.
+   Only smoke / performance cases may use puzzle files; all others use literal inputs. Test, file and helper names
+   use the words of `## Vocabulary`.
    Required kinds (all of them, each with at least one case):
    - `smoke`: one test: every example with an expected answer runs end to end (parse, then each part it answers)
      in under a second, via `day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})`.

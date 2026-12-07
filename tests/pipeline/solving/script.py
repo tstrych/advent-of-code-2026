@@ -1,4 +1,4 @@
-"""A scripted world for PartSolver: planner and implementer replies, check results and website verdicts, in order.
+"""A scripted world for PartSolver: replies, plan vocabularies, check results and website verdicts, in order.
 
 Each queue hands out one entry per call and repeats its last entry once exhausted; every call is recorded.
 """
@@ -13,7 +13,7 @@ from tools.answers import Part
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.ledger import RunMode, Solved, Stuck
-from tools.pipeline.solver import PartSolver
+from tools.pipeline.solving.solver import PartSolver
 from tools.process import Completed
 from tools.runner.wire import Answered, RunOutcome
 from tools.website.attempts import Outcome, Verdict
@@ -79,6 +79,8 @@ class SolverScript:
     check_commands: list[tuple[str, ...]] = field(default_factory=list)
     submissions: list[tuple[str, bool]] = field(default_factory=list)
     fetched: list[int] = field(default_factory=list)
+    vocabulary: list[list[str]] = field(default_factory=lambda: [[]])
+    vocabulary_checks: int = 0
 
     def claude(self, instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic headless.claude: the planner is recognised by its model."""
@@ -107,6 +109,11 @@ class SolverScript:
     def fetch_puzzle(self, day: int) -> None:
         """Mimic api.fetch_puzzle."""
         self.fetched.append(day)
+
+    def plan_vocabulary_problems(self, _day: int) -> list[str]:
+        """Mimic vocabulary.plan_vocabulary_problems: by default every plan's vocabulary is complete."""
+        self.vocabulary_checks += 1
+        return _next(self.vocabulary, self.vocabulary_checks)
 
 
 def quick_pipeline(**overrides: object) -> PipelineSettings:

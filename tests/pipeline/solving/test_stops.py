@@ -8,7 +8,7 @@ from config.settings import settings
 from tests.pipeline.solving.script import DAY, SolverScript, Verification, crashed_run, quick_pipeline, reply
 from tools.answers import Part
 from tools.pipeline.ledger import RunMode, Solved, Stuck
-from tools.pipeline.solver import PartSolver
+from tools.pipeline.solving.solver import PartSolver
 from tools.runner.wire import Crashed
 
 pytestmark = pytest.mark.functional

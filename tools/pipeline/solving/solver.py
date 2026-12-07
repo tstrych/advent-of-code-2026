@@ -2,6 +2,7 @@
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
 (fresh session, PLAN.md is the hand-off) → `advent-of-code-check --diff` + the real input → this module submits.
+A plan whose `## Vocabulary` is missing or repeats a word gets one planner turn to fix it (solving.vocabulary).
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -13,76 +14,22 @@ import time
 from typing import ClassVar
 
 from config.sections.automation import PipelineSettings
-from config.settings import prompt, settings
+from config.settings import prompt
 from tools.answers import Part
-from tools.commands import check_command
 from tools.pipeline import journal, ledger
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
-from tools.process import Completed, run_in_root
-from tools.runner.launch import run_part
-from tools.runner.wire import Answered, RunOutcome
+from tools.pipeline.solving.packages import package_request
+from tools.pipeline.solving.rounds import round_outcome, verify
+from tools.pipeline.solving.vocabulary import plan_vocabulary_problems
+from tools.runner.wire import Answered
 from tools.website import api
 from tools.website.attempts import Verdict
-
-
-def package_request(text: str, pipeline: PipelineSettings) -> str:
-    """Failure reason for a NEED PACKAGE request (what the user approves by email)."""
-    marker = pipeline.need_package_marker
-    _, found, after = text.partition(marker)
-    detail = (after if found else text).strip()[: pipeline.package_detail_chars]
-    return f"{pipeline.package_request_prefix}{detail}  (approve: `uv add <name>` in the project, then rerun)"
 
 
 def plan_command(pipeline: PipelineSettings, day: int, part: Part) -> str:
     """The planner's slash command for a part (`/day N` or `/part2 N` by default), also how a human resumes it."""
     return pipeline.plan_commands[part - 1].format(day=day)
-
-
-class NoMissingModuleError(LookupError):
-    """The text holds no "No module named '...'" error naming a valid dotted module."""
-
-
-def missing_module(text: str) -> str:
-    """The dotted module name of the first "No module named '...'" error in `text`; NoMissingModuleError if none."""
-    opening = "No module named '"
-    _, found, rest = text.partition(opening)
-    name = rest.partition("'")[0]
-    if not (found and name and all(map(str.isidentifier, name.split(".")))):
-        raise NoMissingModuleError(
-            f"expected {opening}<dotted.name>' in {text[-settings().pipeline.excerpt_chars :]!r}"
-        )
-    return name
-
-
-def _requested_package(reply: str, check_output: str, marker: str) -> str:
-    """The implementer's NEED PACKAGE text, or one built from a "No module named" error.
-
-    NoMissingModuleError when the implementer asked for nothing and nothing is missing.
-    """
-    if marker in reply:
-        return reply
-    return f"{marker} {missing_module(check_output + reply)}: solution imports it, not installed"
-
-
-def _implementation_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome) -> ledger.RoundOutcome:
-    """The real-input answer when the check passes and the part answered, else why the round failed."""
-    excerpt_chars = settings().pipeline.excerpt_chars
-    if reply.gave_up:
-        return ledger.Problem(f"The implementer gave up: {reply.reply[:excerpt_chars]}")
-    match real_run:
-        case Answered(answer=answer) if check.succeeded and answer:
-            return ledger.Verified(answer)
-        case _:
-            return ledger.Problem(f"After implementation the check fails: {check.stdout.strip()[:excerpt_chars]}")
-
-
-def _round_outcome(reply: ClaudeRun, check: Completed, real_run: RunOutcome, marker: str) -> ledger.RoundOutcome:
-    """A package request first (the round cannot succeed without it), else the implementation's outcome."""
-    try:
-        return ledger.PackageNeeded(_requested_package(reply.reply, check.stdout, marker))
-    except NoMissingModuleError:
-        return _implementation_outcome(reply, check, real_run)
 
 
 class PartSolver:
@@ -145,22 +92,29 @@ class PartSolver:
             return self._ledger.stuck(
                 round_number, f"the planner ({self._pipeline.plan_model}) couldn't produce a plan: {excerpt}"
             )
+        problems = plan_vocabulary_problems(self.day)
+        if problems:
+            self._fix_vocabulary(round_number, problems)
         return ledger.NextRound()
 
-    def _verify(self) -> tuple[Completed, RunOutcome]:
-        """`advent-of-code-check --diff` (examples, bruteN vs fast) and the real run, timed in the ledger."""
-        check = run_in_root(check_command([self.day], *self._pipeline.pre_submit_check_flags))
-        real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
-        if isinstance(real_run, Answered):
-            self._ledger.runtime = ledger.Seconds(real_run.seconds)
-        return check, real_run
+    def _fix_vocabulary(self, round_number: int, problems: list[str]) -> None:
+        """One planner turn on the plan's vocabulary; still broken, the history says so and the round goes on."""
+        journal.log(f"{self._tag} round {round_number}: plan vocabulary: {'; '.join(problems)}")
+        instruction = prompt("plan_vocabulary").format(problems="\n".join(problems), day=self.day)
+        reply = self._ask(instruction, round_number, Role.PLAN)
+        self._plan_session = continued(self._plan_session, reply.session)
+        remaining = plan_vocabulary_problems(self.day)
+        if remaining:
+            self._ledger.history.append(f"round {round_number}: plan vocabulary still broken: {'; '.join(remaining)}")
 
     def _implement(self, round_number: int) -> ledger.Step:
         """Implementer step (fresh session) + check + real input; ledger.NextRound means the planner revises next."""
         implement_prompt = self._pipeline.impl_command.format(day=self.day, part=self.part)
         reply = self._ask(implement_prompt, round_number, Role.IMPLEMENT)
-        check, real_run = self._verify()
-        match _round_outcome(reply, check, real_run, self._pipeline.need_package_marker):
+        verified = verify(self.day, self.part, self._pipeline)
+        if isinstance(verified.real_run, Answered):
+            self._ledger.runtime = ledger.Seconds(verified.real_run.seconds)
+        match round_outcome(reply, verified.check, verified.real_run, self._pipeline.need_package_marker):
             case ledger.PackageNeeded(request=package):
                 excerpt = package[: self._pipeline.excerpt_chars]
                 self._ledger.history.append(f"round {round_number}: implementer requests a package: {excerpt}")

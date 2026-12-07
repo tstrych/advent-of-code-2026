@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import settings
-from tools.pipeline.solver import NoMissingModuleError, missing_module, package_request
+from tools.pipeline.solving.packages import NoMissingModuleError, missing_module, package_request
 
 pytestmark = pytest.mark.unit
 

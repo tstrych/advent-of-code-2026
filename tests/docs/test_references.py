@@ -32,6 +32,13 @@ def test_placeholders_become_globs() -> None:
 
 
 @pytest.mark.unit
+def test_ignore_query_keeps_a_folders_slash() -> None:
+    """Git matches `days/*/input/` against a missing folder only when the query ends in a slash, as on CI."""
+    assert reference_kinds.ignore_query("days/dayNN/input/") == "days/dayx/input/"
+    assert reference_kinds.ignore_query("days/dayNN/input/input.txt") == "days/dayx/input/input.txt"
+
+
+@pytest.mark.unit
 def test_only_rooted_spans_are_paths() -> None:
     """A span is a path when its first part is a top-level entry; day-relative names and prose are not."""
     assert reference_kinds.looks_like_path("tools/verify/check.py", TOP_LEVEL)

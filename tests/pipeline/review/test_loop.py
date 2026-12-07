@@ -47,7 +47,7 @@ def test_clean_first_try_needs_no_fixer() -> None:
     assert gate.runs == 1
     assert len(claude.review_calls) == 1
     assert not claude.fix_calls
-    assert "NAMING checklist" in claude.review_calls[0]
+    assert all(word in claude.review_calls[0] for word in ("NAMING", "## Vocabulary"))
 
 
 def test_red_gate_goes_to_the_fixer_then_passes() -> None:
