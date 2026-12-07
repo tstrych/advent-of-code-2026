@@ -14,6 +14,7 @@ def script(monkeypatch: pytest.MonkeyPatch) -> SolverScript:
     """A default script (plan, implement, check passes, Advent of Code says right) wired into the solver."""
     scripted = SolverScript()
     monkeypatch.setattr(solver, "claude", scripted.claude)
+    monkeypatch.setattr(solver, "plan_vocabulary_problems", scripted.plan_vocabulary_problems)
     monkeypatch.setattr(rounds, "run_in_root", scripted.run_check)
     monkeypatch.setattr(rounds, "run_part", scripted.run_real)
     monkeypatch.setattr(api, "submit", scripted.submit)

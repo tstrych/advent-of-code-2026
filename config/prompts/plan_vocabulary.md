@@ -1,0 +1,2 @@
+{problems}
+Before the implementer reads it, the `## Vocabulary` section of days/day{day:02d}/output/PLAN.md must fix the day's words: one line per concept, `- `word`: what it means in this puzzle (the types and functions it names)`, every word listed once and meaning one thing (CLAUDE.md, "one concept, one word"). Write or fix that section, then make the rest of the plan use exactly those words for types, functions and locals. Planning only: do not write solution code.

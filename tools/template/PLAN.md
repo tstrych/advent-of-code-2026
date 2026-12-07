@@ -1,5 +1,9 @@
 # Day DD plan  (written by the planner/Opus, implemented by Sonnet; precise enough to need no puzzle text)
 
+## Vocabulary
+- `<word>`: what it means in this puzzle (the types and functions it names); not: <synonyms the puzzle text uses>
+- (One line per concept, written before anything else; every name below uses these words, no word means two things.)
+
 ## File structure
 - `solution/solve.py`: entry point; `parse`, `part1`, `part2` only wire the modules below together.
 - `solution/<module>.py`: <single responsibility, public functions/types with signatures>

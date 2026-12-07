@@ -45,6 +45,9 @@ class PipelineSettings(Section):
     review_denied_tools: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash")
     need_package_marker: str = "NEED PACKAGE:"
     package_request_prefix: str = "PACKAGE REQUEST: "
+    vocabulary_heading: str = "## Vocabulary"
+    vocabulary_entry_prefix: str = "- `"
+    next_section: str = "\n## "
     allowed_tools: tuple[str, ...] = (
         "Read",
         "Edit",

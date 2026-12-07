@@ -15,7 +15,9 @@ Day layout: `input/` (puzzle.md, input.txt, example*.txt) · `solution/` (solve.
    expected answers in `output/answers.json`.
 2. `uv run advent-of-code-input-stats $ARGUMENTS` the real input; for deeper structure write `solution/explore.py` and run
    `uv run advent-of-code-explore-input $ARGUMENTS`. Note anything the example doesn't show.
-3. Fill the Part 1 section of `output/PLAN.md` so a less capable model can implement it without the puzzle:
+3. First fill `## Vocabulary` in `output/PLAN.md`: one line per puzzle concept, `- `word`: meaning`, one word per
+   concept and no word with two meanings (CLAUDE.md). Every type, function and local the plan names uses those words.
+   Then fill the Part 1 section so a less capable model can implement it without the puzzle:
    file structure (modules in `solution/` + responsibilities), sizes → target complexity, parse format, types,
    algorithm as numbered steps naming the functions, edge cases. Fixed kinds that carry different data are one
    frozen dataclass per kind joined in a `type` union (never an Enum plus fields some kinds leave meaningless).

@@ -2,6 +2,7 @@
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
 (fresh session, PLAN.md is the hand-off) → `advent-of-code-check --diff` + the real input → this module submits.
+A plan whose `## Vocabulary` is missing or repeats a word gets one planner turn to fix it (solving.vocabulary).
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -19,7 +20,8 @@ from tools.pipeline import journal, ledger
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.solving.packages import package_request
-from tools.pipeline.solving.rounds import RoundCheck, round_outcome, verify
+from tools.pipeline.solving.rounds import round_outcome, verify
+from tools.pipeline.solving.vocabulary import plan_vocabulary_problems
 from tools.runner.wire import Answered
 from tools.website import api
 from tools.website.attempts import Verdict
@@ -90,20 +92,28 @@ class PartSolver:
             return self._ledger.stuck(
                 round_number, f"the planner ({self._pipeline.plan_model}) couldn't produce a plan: {excerpt}"
             )
+        problems = plan_vocabulary_problems(self.day)
+        if problems:
+            self._fix_vocabulary(round_number, problems)
         return ledger.NextRound()
 
-    def _verify(self) -> RoundCheck:
-        """The round's check and real run (rounds.verify), the real run timed in the ledger."""
-        verification = verify(self.day, self.part, self._pipeline)
-        if isinstance(verification.real_run, Answered):
-            self._ledger.runtime = ledger.Seconds(verification.real_run.seconds)
-        return verification
+    def _fix_vocabulary(self, round_number: int, problems: list[str]) -> None:
+        """One planner turn on the plan's vocabulary; still broken, the history says so and the round goes on."""
+        journal.log(f"{self._tag} round {round_number}: plan vocabulary: {'; '.join(problems)}")
+        instruction = prompt("plan_vocabulary").format(problems="\n".join(problems), day=self.day)
+        reply = self._ask(instruction, round_number, Role.PLAN)
+        self._plan_session = continued(self._plan_session, reply.session)
+        remaining = plan_vocabulary_problems(self.day)
+        if remaining:
+            self._ledger.history.append(f"round {round_number}: plan vocabulary still broken: {'; '.join(remaining)}")
 
     def _implement(self, round_number: int) -> ledger.Step:
         """Implementer step (fresh session) + check + real input; ledger.NextRound means the planner revises next."""
         implement_prompt = self._pipeline.impl_command.format(day=self.day, part=self.part)
         reply = self._ask(implement_prompt, round_number, Role.IMPLEMENT)
-        verified = self._verify()
+        verified = verify(self.day, self.part, self._pipeline)
+        if isinstance(verified.real_run, Answered):
+            self._ledger.runtime = ledger.Seconds(verified.real_run.seconds)
         match round_outcome(reply, verified.check, verified.real_run, self._pipeline.need_package_marker):
             case ledger.PackageNeeded(request=package):
                 excerpt = package[: self._pipeline.excerpt_chars]
