@@ -1,0 +1,18 @@
+"""Puzzle constants for day 06."""
+
+CORNER_DEGREE = 2
+CORNER_COUNT = 4
+LINE_SEPARATOR = "-"
+LIST_SEPARATOR = ","
+GRID_SIDES = (3, 5, 7)
+LABEL_SPREAD = 10
+ANCHOR_SEPARATOR = "@"
+QUERY_MARK = "?"
+ANCHOR_COUNT = 3
+DEFAULT_ANCHORS = (
+    (1, (47, 30)),
+    (2, (29, 59)),
+    (3, (56, 35)),
+)
+DEFAULT_QUERY = 2026
+MAX_SHIFT = 50

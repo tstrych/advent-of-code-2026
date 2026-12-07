@@ -1,0 +1,21 @@
+{
+  "caught": 417,
+  "total": 432,
+  "survivors": [
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_1 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_5 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_6 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_7 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_8 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_9 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_10 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_11 (suspicious)",
+    "days.day06.solution.panel.orientation.x_orientations__mutmut_14 (suspicious)",
+    "days.day06.solution.panel.orientation.x_neighbour_corners__mutmut_7",
+    "days.day06.solution.panel.orientation.x_shifted_query__mutmut_8",
+    "days.day06.solution.panel.placement.x_split_mark__mutmut_3",
+    "days.day06.solution.panel.wiring.x_parse_line__mutmut_3",
+    "days.day06.solution.panel.wiring.x_is_symmetric__mutmut_5",
+    "days.day06.solution.panel.wiring.x_is_symmetric__mutmut_7"
+  ]
+}
