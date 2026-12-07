@@ -42,14 +42,17 @@ def test_exempt_paths_are_skipped() -> None:
 
 
 def test_tracked_files_are_scanned(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Every tracked text file outside the exempt paths is scanned; binary files are skipped."""
+    """Every tracked text file outside the exempt paths is scanned; binary files and nested repositories are skipped."""
     root = tmp_path
     (root / "tools").mkdir()
     (root / "tools" / "clock.py").write_text("ok\nxyz_time = 1\n")
     (root / "docs").mkdir()
     (root / "docs" / "history.md").write_text("xyz forever\n")
     (root / "logo.png").write_bytes(b"\xff\xfe\x00xyz")
+    (root / "worktree").mkdir()
     monkeypatch.setattr(retired, "project_root", lambda: root)
-    monkeypatch.setattr(retired, "tracked_files", lambda: ["tools/clock.py", "docs/history.md", "logo.png"])
+    monkeypatch.setattr(
+        retired, "tracked_files", lambda: ["tools/clock.py", "docs/history.md", "logo.png", "worktree/"]
+    )
     found = retired.retired_in_tracked_files(RETIRED, EXEMPT)
     assert found == ["tools/clock.py:2 RET001 'xyz' is a retired abbreviation; write 'extra-yield-zone'"]

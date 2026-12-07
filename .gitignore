@@ -33,6 +33,7 @@ mutants/
 # pytest temporary folders (tmp_path) stay inside the project
 .pytest-tmp/
 
-# local git worktrees (git worktree add .worktrees/NAME)
+# local git worktrees (git worktree add .worktrees/NAME; Claude Code's in .claude/worktrees/)
 .worktrees/
+.claude/worktrees/
 .coverage.*

@@ -55,13 +55,13 @@ def tracked_files() -> list[str]:
 def _file_issues(path: str, retired: Retired) -> list[str]:
     try:
         text = (project_root() / path).read_text()
-    except UnicodeDecodeError, FileNotFoundError:
+    except UnicodeDecodeError, FileNotFoundError, IsADirectoryError:
         return []
     return [retired_name_issue(path, line, word, retired) for line, word in retired_word_lines(text, retired)]
 
 
 def retired_in_tracked_files(retired: Retired, exempt: Iterable[str]) -> list[str]:
-    """RET001 lines for every tracked text file outside `exempt`; binary and deleted files are skipped."""
+    """RET001 lines for every tracked text file outside `exempt`; binary, deleted and folder entries are skipped."""
     return [issue for path in checked_paths(tracked_files(), exempt) for issue in _file_issues(path, retired)]
 
 
