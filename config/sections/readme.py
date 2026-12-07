@@ -6,9 +6,13 @@ these notes cover what has no docstring (folders of prompts, workflows, a day's 
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import Field
 
 from config.sections.solving import Section
+
+type PassRatio = Annotated[float, Field(gt=0, le=1)]
 
 
 def folder_notes() -> dict[str, str]:
@@ -21,7 +25,7 @@ def folder_notes() -> dict[str, str]:
         ".github/scripts": "shell helpers the workflows call: merge a green day PR, read the review verdict",
         ".github/workflows": "CI: the gate on every PR, the AI review and fixer, mutation and dependency audits",
         "config/diagrams": "templates of the README diagrams, filled from the settings",
-        "config/prompts": "what the unattended run tells agents when it asks for a fix, a review or a new plan",
+        "config/prompts": "what the agents are told when asked for a fix, a review, a new plan or a cold read",
         "docs": "the threat model and the record of the prompts that built this repository",
         "tools/template": "what advent-of-code-new-day copies into a new day: solve.py and the PLAN.md outline",
         "days/dayNN": "one puzzle day; the folders below are the same for every day",
@@ -61,6 +65,7 @@ def command_groups() -> dict[str, tuple[str, ...]]:
             "advent-of-code-mutation-test",
             "advent-of-code-secret-guard",
             "advent-of-code-readme",
+            "advent-of-code-cold-read",
         ),
         "Run unattended": (
             "advent-of-code-nightly",
@@ -91,3 +96,13 @@ class ReadmeSettings(Section):
     folder_notes: dict[str, str] = Field(default_factory=folder_notes)
     file_notes: dict[str, str] = Field(default_factory=file_notes)
     command_groups: dict[str, tuple[str, ...]] = Field(default_factory=command_groups)
+    command_prefix: str = "advent-of-code-"
+    non_command_names: tuple[str, ...] = ("advent-of-code-session", "advent-of-code-park")
+    path_suffixes: tuple[str, ...] = (".py", ".md", ".toml", ".json", ".yml", ".yaml", ".txt", ".mmd", ".sh")
+    module_roots: tuple[str, ...] = ("config.", "days.", "lib.", "tests.", "tools.")
+    cold_read_questions: str = "config/cold_read.toml"
+    cold_read_prompt: str = "cold-read-prompt.md"
+    cold_read_answers: str = "cold-read-answers.json"
+    cold_read_pass: PassRatio = 0.9
+    cold_read_unanswered: str = "(no answer)"
+    checked_documents: tuple[str, ...] = ("README.md", "CLAUDE.md")

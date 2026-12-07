@@ -11,6 +11,8 @@ days/*/input/
 .claude/hook-state.json
 .claude/settings.local.json
 logs/
+cold-read-prompt.md
+cold-read-answers.json
 
 # environment and tool caches
 .venv/

@@ -69,6 +69,7 @@ advent-of-code-notify = "tools.ops.notify:main"
 advent-of-code-test = "tools.verify.testing:main"
 advent-of-code-mutation-test = "tools.pipeline.suite.mutation:main"
 advent-of-code-readme = "tools.ops.readme.blocks:main"
+advent-of-code-cold-read = "tools.ops.readme.cold_read:main"
 advent-of-code-remove = "tools.ops.remove:main"
 
 [build-system]

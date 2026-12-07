@@ -74,7 +74,7 @@
     (`from days.day05.solution.model import Machine`). `solve.py` stays thin: `parse` / `part1` / `part2` wire
     the modules together. `explore.py` holds the planner's input analysis. Past 8 modules, group them in
     subpackages (`solution/buttons/model.py`); the colocated `test_<module>.py` files stay directly in `solution/`
-    (the ruff, mypy and coverage patterns expect them there), while `tests/` may hold subpackages (`tests/unit/`).
+    (the ruff, mypy and coverage patterns expect them there), while the day's `tests/` may hold subpackages (`days/day05/tests/unit/`).
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.

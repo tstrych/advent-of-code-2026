@@ -45,6 +45,7 @@ def bad_arguments() -> dict[str, Refused]:
         "advent-of-code-mutation-test": REFUSED_DAY,
         "advent-of-code-readme": REFUSED_OPTION,
         "advent-of-code-remove": (("3",), "required: paths"),
+        "advent-of-code-cold-read": (("grade",), "invalid choice: 'grade'"),
     }
 
 

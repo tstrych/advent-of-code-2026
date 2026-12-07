@@ -31,7 +31,7 @@ docstring, other folders with a note in `config/sections/readme.py`. A folder wi
 |---|---|
 | `config/` | Every tunable of the repo, typed and validated: see config/settings.py and .env.example |
 | `config/diagrams/` | templates of the README diagrams, filled from the settings |
-| `config/prompts/` | what the unattended run tells agents when it asks for a fix, a review or a new plan |
+| `config/prompts/` | what the agents are told when asked for a fix, a review, a new plan or a cold read |
 | `config/sections/` | Settings sections, grouped by the part of the repo that reads them |
 | `days/` | Advent of Code 2026 puzzles, one package per day |
 | `days/dayNN/` | one puzzle day; the folders below are the same for every day |
@@ -91,6 +91,7 @@ Generated from `pyproject.toml`'s console scripts; each line is the first line o
 | `uv run advent-of-code-mutation-test` | Mutation testing of one day: how many deliberately broken versions of its solution its tests catch. |
 | `uv run advent-of-code-secret-guard` | Block a commit that would publish a secret, personal data or Advent of Code puzzle/input text. |
 | `uv run advent-of-code-readme` | Regenerate the README's generated blocks (repository map, commands, diagrams) from the code; --check only compares. |
+| `uv run advent-of-code-cold-read` | Cold-read eval: whether a newcomer answers config/cold_read.toml's questions from README.md and CLAUDE.md alone. |
 
 **Run unattended**
 
@@ -206,7 +207,7 @@ flowchart LR
         pre_push_hooks["uv-lock · advent-of-code-secret-guard-all · typos · actionlint · zizmor · shellcheck · advent-of-code-readme-check · advent-of-code-lint · advent-of-code-test · gitleaks-history · pip-audit"]
     end
     subgraph ci["GitHub Actions"]
-        ci_workflows["audit · gate · mutation · pip-audit · review"]
+        ci_workflows["audit · cold-read · gate · mutation · pip-audit · review"]
     end
 ```
 
@@ -263,6 +264,7 @@ repo when run without paths), in `uv run advent-of-code-test`, or before every p
 | `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
 | `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
 | `name` / `same` stages (NAME001, NAME002) | No `utils`/`common`-style modules and no name meaning two things, so the vocabulary stays one word per concept (see "Naming"). |
+| `ret` stage (RET001) | A retired abbreviation can't come back in any file, and the issue names the readable word to write instead. |
 
 **Tests (`advent-of-code-test`)**
 | Tool | Impact over time |
@@ -285,6 +287,13 @@ repo when run without paths), in `uv run advent-of-code-test`, or before every p
 | [mutmut](https://github.com/boxed/mutmut) (`uv run mutmut run`, nightly `mutation` workflow) | Finds tests that pass no matter what the code does: 227 mutants of `lib/`, 97 % caught (6 survivors, all equivalent), about 45 s. |
 | gate canaries (`tests/lint/test_gate_canaries.py`) | Every `advent-of-code-lint` stage and every TID251 ban must report a planted violation, so a tool that silently stops working fails the tests instead of looking clean. |
 | wiring checks (`tests/lint/test_dev_dependencies.py`, `test_gate_paths.py`) | Every dev dependency is run by something or is a documented manual tool, and every tracked Python file is inside the gate's paths. |
+
+**Docs stay true and readable**
+| Check | Impact over time |
+|---|---|
+| generated README blocks (`advent-of-code-readme`) | The repository map, the command list and the diagrams are rebuilt from the code on every commit; a folder without a docstring or note, or a command in no group, fails the gate. |
+| references (`tests/docs/test_references.py`) | Every command, path, module, heading anchor and file README.md and CLAUDE.md name must exist, so a rename or a move can't leave the docs pointing at nothing. |
+| cold read (`.github/workflows/cold-read.yml`, monthly and on PRs touching the docs) | A small model (Haiku) that may read only README.md and CLAUDE.md answers the questions in `config/cold_read.toml`; below 90% the job fails and lists what it couldn't find. If it finds its way, people and stronger agents will too. Run by hand: `uv run advent-of-code-cold-read prompt`, let any reader answer into `cold-read-answers.json`, then `uv run advent-of-code-cold-read score cold-read-answers.json`. |
 
 ## Naming
 
