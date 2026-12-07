@@ -1,10 +1,10 @@
-"""Install or remove the daily launchd job that runs `aoc-auto` at 05:30 local time (CET).
+"""Install or remove the daily launchd job that runs `advent-of-code-nightly` at 05:30 local time (CET).
 
-usage: aoc-schedule install | uninstall | status
+usage: advent-of-code-schedule install | uninstall | status
 
 The plist is generated from this machine's paths at install time, so no personal paths live in the repo.
-05:30 CET is 23:30 in AoC time (UTC-5): humans get 23.5 hours on each puzzle before the bot starts,
-and aoc-auto picks the latest day whose head start is over, so a late wake never jumps onto a fresh
+05:30 CET is 23:30 in Advent of Code time (UTC-5): humans get 23.5 hours on each puzzle before the bot starts,
+and advent-of-code-nightly picks the latest day whose head start is over, so a late wake never jumps onto a fresh
 puzzle. launchd runs a missed
 job when the Mac wakes; the Mac must be awake (on power, lid open or clamshell) and the user logged in.
 Label, time and the LaunchAgents folder come from `settings().schedule`.
@@ -43,7 +43,7 @@ def _logs() -> Path:
 
 
 def job_definition() -> dict[str, object]:
-    """The launchd job: `uv run aoc-auto` in the project, logging into logs/."""
+    """The launchd job: `uv run advent-of-code-nightly` in the project, logging into logs/."""
     uv_binary = shutil.which("uv")
     if uv_binary is None:
         fail("uv not found on PATH")
@@ -51,7 +51,7 @@ def job_definition() -> dict[str, object]:
     search_path = os.pathsep.join([str(Path(uv_binary).parent), *schedule.extra_search_path])
     return {
         "Label": schedule.label,
-        "ProgramArguments": [uv_binary, "run", "aoc-auto"],
+        "ProgramArguments": [uv_binary, "run", "advent-of-code-nightly"],
         "WorkingDirectory": str(project_root()),
         "EnvironmentVariables": {"PATH": search_path},
         "StartCalendarInterval": {"Hour": schedule.hour, "Minute": schedule.minute},
@@ -95,8 +95,8 @@ def actions() -> dict[str, Callable[[], None]]:
 
 
 def main() -> None:
-    """CLI entry point: aoc-schedule install | uninstall | status."""
-    parser = argparse.ArgumentParser(description="Manage the daily launchd job that runs aoc-auto.")
+    """CLI entry point: advent-of-code-schedule install | uninstall | status."""
+    parser = argparse.ArgumentParser(description="Manage the daily launchd job that runs advent-of-code-nightly.")
     parser.add_argument("action", choices=tuple(actions()))
     args = parser.parse_args()
     actions()[args.action]()

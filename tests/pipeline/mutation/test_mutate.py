@@ -1,4 +1,4 @@
-"""aoc-mutate around a stand-in mutmut: timeouts, missing stats, survivors, the scratch copy and the record.
+"""advent-of-code-mutation-test with a stand-in mutmut: timeouts, missing stats, survivors, scratch copy, record.
 
 mutmut never runs: run_in_folder_within is replaced by FakeMutmut, which writes the stats file mutmut would.
 """

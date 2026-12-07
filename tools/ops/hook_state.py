@@ -1,4 +1,4 @@
-"""What the Claude Code hook (.claude/hooks/aoc_hook.py) remembers between events, and how it reads them.
+"""What the Claude Code hook (.claude/hooks/quality_hooks.py) remembers between events, and how it reads them.
 
 HookState is the dirty days / repo files since the last clean Stop (settings().paths.hook_state), validated by
 pydantic on every read. edited_paths gives the file(s) a PostToolUse event names (Edit, Write, MultiEdit:

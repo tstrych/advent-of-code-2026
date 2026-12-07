@@ -1,11 +1,11 @@
 """The two things the review loop reads from the repository: the gate's verdict and the day's changes.
 
 The gate is `prek run --all-files` (`settings().pipeline.gate_command`, the default pre-commit stage): lock check,
-guard, gitleaks, aoc-lint and aoc-test, exactly what a commit would run. It runs in a scratch git worktree of HEAD
-that holds only the reviewed day's working copy, so another day left unpublished in this checkout never fails it.
-The worktree uses this checkout's virtual environment without syncing it (UV_NO_SYNC) and imports its own code
-(PYTHONPATH), so the environment is never reinstalled. The day's changes are the diff of the working tree against
-HEAD for days/dayNN plus the day's new (untracked, not ignored) files, which the reviewer reads.
+guard, gitleaks, advent-of-code-lint and advent-of-code-test, exactly what a commit would run. It runs in a scratch git
+worktree of HEAD that holds only the reviewed day's working copy, so another day left unpublished in this checkout never
+fails it. The worktree uses this checkout's virtual environment without syncing it (UV_NO_SYNC) and imports its own code
+(PYTHONPATH), so the environment is never reinstalled. The day's changes are the diff of the working tree against HEAD
+for days/dayNN plus the day's new (untracked, not ignored) files, which the reviewer reads.
 """
 
 from __future__ import annotations

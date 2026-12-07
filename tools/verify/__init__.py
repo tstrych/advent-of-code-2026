@@ -1,1 +1,1 @@
-"""Verification commands: check, run, scale, peek, explore and the test runner."""
+"""Verification commands: check, run, input stats, input exploration, scaling measurement and the test runner."""

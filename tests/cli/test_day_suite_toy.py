@@ -1,6 +1,6 @@
-"""aoc-test N on a toy day: a suite with every required kind is GREEN; a missing kind turns it RED.
+"""advent-of-code-test N on a toy day: a suite with every required kind is GREEN; a missing kind turns it RED.
 
-The toy day lives in an isolated project copy (tests/isolation.py), and aoc-test runs inside that copy.
+The toy day lives in an isolated project copy (tests/isolation.py), and advent-of-code-test runs inside that copy.
 The toy suite reads its example through the `day_files` fixture of days/conftest.py from a nested tests/acceptance/
 subpackage (the fixture finds the day at any depth), and also asks for input.txt,
 which the toy day does not have: that test is skipped (as on CI), not failed. tests/test_days.py runs with the toy's
@@ -103,15 +103,15 @@ def toy_day() -> int:
     return day
 
 
-def aoc_test(project: IsolatedProject, day: int) -> Completed:
-    """`aoc-test DAY`, as the hook and the pipeline run it, inside the isolated copy."""
+def advent_of_code_test(project: IsolatedProject, day: int) -> Completed:
+    """`advent-of-code-test DAY`, as the hook and the pipeline run it, inside the isolated copy."""
     return project.run("tools.verify.testing", str(day), "-p", "no:randomly")
 
 
 def test_full_suite_is_green(isolated_project: IsolatedProject) -> None:
     """Every required kind passes and the solution is fully covered: GREEN, exit 0, tests.json says green."""
     day = toy_day()
-    completed = aoc_test(isolated_project, day)
+    completed = advent_of_code_test(isolated_project, day)
     verdict = completed.stdout.strip().splitlines()[-1]
     assert completed.succeeded, completed.stdout
     assert verdict.startswith(
@@ -125,7 +125,7 @@ def test_missing_kind_is_red(isolated_project: IsolatedProject) -> None:
     """Without the fuzz module the suite is RED and says what is missing; tests.json says red."""
     day = toy_day()
     (day_tests_dir(day) / "test_fuzz.py").unlink()
-    completed = aoc_test(isolated_project, day)
+    completed = advent_of_code_test(isolated_project, day)
     assert completed.status == 1
     assert completed.stdout.strip().endswith("| missing fuzz")
     assert not load_summary(day)["green"]

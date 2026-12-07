@@ -1,4 +1,4 @@
-"""The everyday commands stay fast: `aoc-check 1` and `aoc-lint` on a small path finish within their budgets.
+"""The everyday commands stay fast: `advent-of-code-check 1` and `advent-of-code-lint` on a small path.
 
 The budgets live in settings().testing; a command still running at its budget is killed and the test fails.
 """
@@ -33,15 +33,15 @@ def timed_script(script: str, arguments: list[str], budget_s: float) -> float:
 
 
 def test_check_is_fast() -> None:
-    """`aoc-check 1` (both parts on the real input, plus regressions); skipped without the private input."""
+    """`advent-of-code-check 1` (both parts on the real input, plus regressions); skipped without the private input."""
     if not input_files(CHECKED_DAY).real_input.exists():
         pytest.skip(f"day {CHECKED_DAY} input is private and absent here")
     budget = settings().testing.check_budget_s
-    assert timed_script("aoc-check", [str(CHECKED_DAY)], budget) < budget
+    assert timed_script("advent-of-code-check", [str(CHECKED_DAY)], budget) < budget
 
 
 def test_lint_is_fast() -> None:
-    """`aoc-lint --no-fix` on one small package: every path stage, without rewriting files."""
+    """`advent-of-code-lint --no-fix` on one small package: every path stage, without rewriting files."""
     testing = settings().testing
-    elapsed = timed_script("aoc-lint", ["--no-fix", testing.lint_budget_path], testing.lint_budget_s)
+    elapsed = timed_script("advent-of-code-lint", ["--no-fix", testing.lint_budget_path], testing.lint_budget_s)
     assert elapsed < testing.lint_budget_s

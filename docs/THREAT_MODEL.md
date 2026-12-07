@@ -4,7 +4,7 @@ What this repository has worth protecting, what can go wrong with it, what stops
 shows that the safeguard is in place. A safeguard without a test or a tool listed here is a gap, and the gaps are
 listed at the end.
 
-The setting: a Mac runs `aoc-auto` every night unattended. Claude Code agents read the puzzle, write code, tests
+The setting: a Mac runs `advent-of-code-nightly` every night unattended. Claude Code agents read the puzzle, write code, tests
 and reports in `days/dayNN/`, a script submits answers to adventofcode.com, sends an e-mail and pushes a
 `day/NN-<timestamp>` branch with a pull request. GitHub Actions run the gate and a Claude reviewer on that pull
 request and merge it when both pass.
@@ -13,23 +13,23 @@ request and merge it when both pass.
 
 | Asset | Where it lives | Who can use it |
 |---|---|---|
-| AoC session cookie | macOS Keychain (`aoc-session`), read by `tools/aoc/cookie.py`; optionally `AOC_AOC__SESSION` in the git-ignored `.env` | the submit/fetch script on the Mac |
-| SMTP credentials and recipients | git-ignored `.env` or an env file outside the repo (`AOC_MAIL__ENV_FILE`), held as `SecretStr` | `tools/ops/notify.py` |
-| Claude OAuth token | GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`; locally the user's Claude Code login | `claude-code-action` in `review.yml` / `audit.yml`; `aoc-auto` |
+| Advent of Code session cookie | macOS Keychain (`advent-of-code-session`), read by `tools/website/cookie.py`; optionally `ADVENT_OF_CODE_WEBSITE__SESSION` in the git-ignored `.env` | the submit/fetch script on the Mac |
+| SMTP credentials and recipients | git-ignored `.env` or an env file outside the repo (`ADVENT_OF_CODE_MAIL__ENV_FILE`), held as `SecretStr` | `tools/ops/notify.py` |
+| Claude OAuth token | GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`; locally the user's Claude Code login | `claude-code-action` in `review.yml` / `audit.yml`; `advent-of-code-nightly` |
 | The repository | GitHub, branch `master`, merged automatically from `day/*` pull requests | the owner, CI with `GITHUB_TOKEN` |
-| Puzzle text and inputs (AoC's, not ours) | `days/dayNN/input/` (git-ignored) | the agents on the Mac |
+| Puzzle text and inputs (Advent of Code's, not ours) | `days/dayNN/input/` (git-ignored) | the agents on the Mac |
 
 ## Threats, mitigations and proof
 
 ### 1. A secret leaks into a commit, an e-mail archive, a log or a pull-request body
 
-- **Commits**: `aoc-guard` runs on every commit (prek) and before every automatic publish
+- **Commits**: `advent-of-code-secret-guard` runs on every commit (prek) and before every automatic publish
   (`commit_and_open_pull_request` unstages and stops on any finding). It blocks this machine's real secret values
   (cookie, SMTP user/password, recipients, git e-mail), secret-shaped text (hex tokens, private keys,
   `password=`-style assignments), home paths and personal e-mail addresses, and forbidden paths (`.env`,
   `*.key`, `logs/`, hook state). gitleaks scans staged changes on commit and the whole history on push and in CI.
   Proof: `tests/tools/test_guard.py` (each rule fed through a fake git index, fixtures cannot opt out of real
-  secrets), `.pre-commit-config.yaml` (`aoc-guard`, `gitleaks-staged`, `gitleaks-history`), `.github/workflows/gate.yml`.
+  secrets), `.pre-commit-config.yaml` (`advent-of-code-secret-guard`, `gitleaks-staged`, `gitleaks-history`), `.github/workflows/gate.yml`.
 - **E-mail archive and pull-request body**: the archived e-mail (`output/emails/*.md`) has home paths scrubbed and
   no sender or recipient; it is committed in the same guarded commit, and the pull-request body is that same file.
   Proof: `tests/tools/test_text.py` (`scrub`), `tests/tools/test_guard.py`.
@@ -51,8 +51,8 @@ request and merge it when both pass.
 ### 3. Prompt injection into the unattended agent (through puzzle text) or the CI reviewer (through PR content)
 
 - **Unattended agent**: runs headless with an allowlist of tools: Read/Edit/Write/Glob/Grep and only
-  `uv run aoc-check/scale/peek/explore/lint/test`, `head`, `wc`. No git, no network tools, no `aoc submit`, no
-  `aoc-publish`; package managers and `pyproject.toml` / `uv.lock` edits are denied. Submitting, committing and
+  `uv run advent-of-code-check/scale/peek/explore/lint/test`, `head`, `wc`. No git, no network tools, no `advent-of-code-site submit`, no
+  `advent-of-code-publish`; package managers and `pyproject.toml` / `uv.lock` edits are denied. Submitting, committing and
   pushing are done by the runner, never by the agent, and only after the gate, the tests and a review passed.
   The reviewer of the day's diff is a separate session that may only read. Proof:
   `tests/publishing/test_agent_limits.py` (allowlist, denied tools, read-only reviewer),
@@ -78,7 +78,7 @@ request and merge it when both pass.
 
 ### 5. Runaway cost
 
-- Every headless Claude run carries `--max-budget-usd` (`AOC_PIPELINE__BUDGET_USD`) and a wall-clock timeout;
+- Every headless Claude run carries `--max-budget-usd` (`ADVENT_OF_CODE_PIPELINE__BUDGET_USD`) and a wall-clock timeout;
   rounds are capped (4 solve rounds, 2 test-fix rounds, 2 review-fix rounds locally and in CI); CI jobs have
   `timeout-minutes` and the reviewer `--max-turns 30`. Cost per role and model is in every e-mail.
 - Proof: `tests/publishing/test_agent_limits.py` (`test_every_run_is_capped_in_dollars`),
@@ -88,10 +88,10 @@ request and merge it when both pass.
 ### 6. The bot spams or abuses adventofcode.com
 
 - The nightly run starts 23.5 hours after a puzzle unlocks, so it never competes with people, and only runs
-  inside the event. Answers are submitted by the script only after `aoc-check` passed on the examples; a guess
+  inside the event. Answers are submitted by the script only after `advent-of-code-check` passed on the examples; a guess
   already ruled out by an earlier verdict (same answer, or above a "too high" / below a "too low") is refused
   locally; at most 3 wrong submissions per part; a rate-limit reply makes the runner wait. Requests carry a
-  configurable User-Agent (`AOC_AOC__USER_AGENT`) so AoC can identify the client.
+  configurable User-Agent (`ADVENT_OF_CODE_WEBSITE__USER_AGENT`) so Advent of Code can identify the client.
 - Proof: `tests/pipeline/test_target_day.py` (grace period, nothing outside the event),
   `tests/tools/test_attempts_and_usage.py` (`test_refuses_doomed_guesses`), `tests/tools/test_parsers_fuzz.py`
   (any reply page maps to a known verdict, including rate limited).

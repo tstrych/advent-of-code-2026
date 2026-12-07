@@ -35,7 +35,7 @@ def summary_with(**passed: int) -> SuiteSummary:
 @pytest.fixture
 def plan_of_day(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Day 7's output/PLAN.md inside a scratch days folder."""
-    monkeypatch.setenv("AOC_PATHS__DAYS", str(project_scratch))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__DAYS", str(project_scratch))
     settings.cache_clear()
     plan = project_scratch / "day07" / settings().paths.output_folder / settings().paths.plan_file
     plan.parent.mkdir(parents=True)

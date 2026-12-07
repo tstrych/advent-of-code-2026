@@ -9,7 +9,7 @@ import pytest
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tests.pipeline.conftest import GitHubSpy
-from tests.pipeline.dispatch.conftest import DayOutbox, green_day_agents, passing_aoc_test
+from tests.pipeline.dispatch.conftest import DayOutbox, green_day_agents, passing_advent_of_code_test
 from tools.answers import Answers, Part
 from tools.pipeline import auto
 from tools.pipeline.accounting.spend import Spend
@@ -52,7 +52,7 @@ def fresh_day(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_solved_day_is_published_and_mailed(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
     """Both parts solved: scaffolded, suite run, published as solved, usage recorded, one e-mail with the status."""
     parts = PartScript()
-    suite = passing_aoc_test()
+    suite = passing_advent_of_code_test()
     report = auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, green_day_agents(suite, parts))
     assert (parts.solved, report.stuck_parts) == ([Part.ONE, Part.TWO], {})
     assert (outbox.scaffolded, outbox.recorded, suite.runs) == ([DAY], [DAY], 1)
@@ -64,7 +64,7 @@ def test_solved_day_is_published_and_mailed(outbox: DayOutbox, github_spy: GitHu
 def test_stuck_part_stops_the_day(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
     """Part 1 stuck: part 2 is never tried, no tests run, the e-mail says STUCK and the push is unsolved."""
     parts = PartScript(stuck=frozenset((Part.ONE,)))
-    suite = passing_aoc_test()
+    suite = passing_advent_of_code_test()
     report = auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, green_day_agents(suite, parts))
     assert (parts.solved, list(report.stuck_parts)) == ([Part.ONE], [Part.ONE])
     assert suite.runs == 0
@@ -76,7 +76,7 @@ def test_stuck_part_stops_the_day(outbox: DayOutbox, github_spy: GitHubSpy) -> N
 def test_dry_run_solves_part_one_only(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
     """A dry run tries part 1, runs no tests, publishes nothing and still e-mails."""
     parts = PartScript()
-    suite = passing_aoc_test()
+    suite = passing_advent_of_code_test()
     auto.run_day(DAY, settings().pipeline, RunMode.DRY, green_day_agents(suite, parts))
     assert parts.solved == [Part.ONE]
     assert suite.runs == 0
@@ -86,7 +86,7 @@ def test_dry_run_solves_part_one_only(outbox: DayOutbox, github_spy: GitHubSpy) 
 
 def test_rerun_journals_instead_of_mailing(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
     """A re-run publishes but sends no e-mail; the subject and publish status go to the journal."""
-    agents = green_day_agents(passing_aoc_test(), PartScript())
+    agents = green_day_agents(passing_advent_of_code_test(), PartScript())
     report = auto.run_day(DAY, settings().pipeline, RunMode.RERUN, agents)
     assert not outbox.mails
     assert outbox.journal[-1] == f"{report.subject()} | published: solved=True"
@@ -102,6 +102,6 @@ def failed_publish(_day: int, _subject: str, _body: str, _runs: list[agent_log.R
 def test_publish_failure_is_reported_not_raised(outbox: DayOutbox, monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed push still ends the day normally, and the e-mail quotes the failure."""
     monkeypatch.setattr(github, "publish_day", failed_publish)
-    agents = green_day_agents(passing_aoc_test(), PartScript())
+    agents = green_day_agents(passing_advent_of_code_test(), PartScript())
     auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, agents)
     assert outbox.mails[0][1].endswith(f"GitHub: {PUBLISH_FAILURE} (solved=True)")

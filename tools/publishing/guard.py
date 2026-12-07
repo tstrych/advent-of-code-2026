@@ -1,12 +1,12 @@
-"""Block a commit that would publish a secret, personal data or AoC puzzle/input text.
+"""Block a commit that would publish a secret, personal data or Advent of Code puzzle/input text.
 
-usage: aoc-guard [--all]
+usage: advent-of-code-secret-guard [--all]
   default: checks what is staged (git index); --all: every tracked and staged file.
 
 Blocks:
   - forbidden paths: inputs, puzzle text, puzzle examples, env files, local config, logs, hook state
     (settings().guard.forbidden_paths; .env.example is committable but still scanned)
-  - the real secret values on this machine: AoC session cookie, SMTP user/password, recipients,
+  - the real secret values on this machine: Advent of Code session cookie, SMTP user/password, recipients,
     the global git e-mail
   - secret-shaped text: long hex tokens, private keys, `password=`/`token=`-style assignments
   - absolute home paths and e-mail addresses other than noreply/example ones
@@ -26,11 +26,11 @@ from contextlib import suppress
 from dataclasses import dataclass
 
 from config.settings import project_root, settings
-from tools.aoc import cookie
 from tools.ops import notify
 from tools.process import git
 from tools.publishing import quotes
 from tools.runtime import exit_with
+from tools.website import cookie
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ type Finding = LineFinding | FileFinding
 
 
 def known_secrets() -> list[str]:
-    """This machine's real secret values (never printed): AoC session, SMTP login, mail addresses, git e-mail."""
+    """This machine's real secret values (never printed): website session, SMTP login, mail addresses, git e-mail."""
     mail = notify.mail_settings()
     recipients = [address.strip() for address in mail.mail_to.split(",")]
     candidates = [
@@ -147,13 +147,15 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
 
 def main() -> None:
     """CLI entry point: exit 1 when anything is blocked."""
-    parser = argparse.ArgumentParser(prog="aoc-guard", description="Block commits of secrets and puzzle material.")
+    parser = argparse.ArgumentParser(
+        prog="advent-of-code-secret-guard", description="Block commits of secrets and puzzle material."
+    )
     parser.add_argument("--all", action="store_true", help="check every tracked and staged file, not only staged")
     findings, checked = scan(check_all=parser.parse_args().all)
     if not findings:
-        print(f"aoc-guard: clean ({checked} files)")
+        print(f"advent-of-code-secret-guard: clean ({checked} files)")
         return
-    print(f"aoc-guard: BLOCKED, {len(findings)} finding(s)")
+    print(f"advent-of-code-secret-guard: BLOCKED, {len(findings)} finding(s)")
     print("\n".join(map(str, findings)))
     exit_with(1)
 

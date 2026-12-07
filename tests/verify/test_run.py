@@ -47,7 +47,7 @@ def test_numbers_are_coerced_and_words_kept() -> None:
 @pytest.mark.unit
 def test_mismatch_note_is_cut_to_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     """The note names the case and both answers, and never exceeds settings().limits.note_max_chars."""
-    monkeypatch.setenv("AOC_LIMITS__NOTE_MAX_CHARS", "20")
+    monkeypatch.setenv("ADVENT_OF_CODE_LIMITS__NOTE_MAX_CHARS", "20")
     settings.cache_clear()
     note = run._mismatch_note(3, (PART_ONE, "2"), "x" * 100)
     settings.cache_clear()

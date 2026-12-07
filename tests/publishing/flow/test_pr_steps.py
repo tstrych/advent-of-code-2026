@@ -17,7 +17,7 @@ from tools.publishing import pull_request
 
 pytestmark = pytest.mark.unit
 
-PR_URL = "https://github.com/example/aoc/pull/7"
+PR_URL = "https://github.com/example/advent-of-code/pull/7"
 BRANCH = "day/05-20261205-053012"
 TITLE = "day 05: solved"
 

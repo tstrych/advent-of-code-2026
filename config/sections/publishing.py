@@ -19,12 +19,12 @@ class PublishingSettings(Section):
     branch_prefix: str = "day/"
     trailer: str = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     shown_findings: PositiveInt = 3
-    park_message: str = "aoc-park: unpublished days set aside while publishing"
+    park_message: str = "advent-of-code-park: unpublished days set aside while publishing"
     push_error_chars: PositiveInt = 200
 
 
 class GuardSettings(Section):
-    """aoc-guard: what may never be committed.
+    """advent-of-code-secret-guard: what may never be committed.
 
     Paths are fnmatch globs; `days/*/input.txt`, `puzzle.md` and `example*.txt` directly in a day folder are
     still refused because .gitignore only covers days/*/input/, so a puzzle file saved one level too high would

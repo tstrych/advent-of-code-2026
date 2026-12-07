@@ -1,9 +1,10 @@
 """What a pytest run reports, read back: coverage.py's JSON report and the kind plugin's tallies.
 
-Coverage gives the total (a day's aoc-test N) and each module against its own floor (the whole aoc-test).
+Coverage gives the total (a day's advent-of-code-test N) and each module against its own floor (the whole
+advent-of-code-test).
 
-The whole aoc-test reads coverage.py's JSON report. A module below settings().testing.module_coverage_floor fails the
-run, unless settings().testing.module_coverage_exceptions names it with a lower floor; such an exception is a
+The whole advent-of-code-test reads coverage.py's JSON report. A module below settings().testing.module_coverage_floor
+fails the run, unless settings().testing.module_coverage_exceptions names it with a lower floor; such an exception is a
 ratchet: once its module is covered well past it, the run fails until the exception is raised or removed.
 """
 

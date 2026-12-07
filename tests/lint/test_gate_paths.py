@@ -18,7 +18,7 @@ def tracked_python_files() -> set[str]:
 
 
 def gated_python_files() -> set[str]:
-    """Every Python file `aoc-lint` (no paths) hands to its path stages."""
+    """Every Python file `advent-of-code-lint` (no paths) hands to its path stages."""
     return {repo_relative(path) for path in python_files(list(settings().lint.repo_paths))}
 
 

@@ -4,7 +4,7 @@ select = WPS
 max-line-length = 120
 show-source = false
 format = %(path)s:%(row)d %(code)s %(text)s
-# AoC-tuned limits (defaults are tuned for business code)
+# puzzle-tuned limits (defaults are tuned for business code)
 max-local-variables = 8
 max-module-members = 12
 max-cognitive-score = 14

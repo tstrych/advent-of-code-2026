@@ -1,1 +1,1 @@
-"""Command-line tools around the puzzles: AoC client, verification, quality gate, pipeline."""
+"""Command-line tools around the puzzles: Advent of Code client, verification, quality gate, pipeline."""

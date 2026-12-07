@@ -14,7 +14,7 @@
   3. `part1(puzzle) -> int`: `most_common = count_ids(puzzle).most_common(PICK_COUNT)`; return `math.prod(id_value for id_value, _ in most_common)`.
   4. If fewer than `PICK_COUNT` distinct IDs, raise `ValueError` with the distinct count in the message (via a small helper so part2 can reuse it).
 - Edge cases / traps: multiply IDs, not counts. No ties at the boundary in either input, so no tie-break rule needed. Leave `part2` returning `NOT_IMPLEMENTED`.
-- Verification: `uv run aoc-check 1 --examples` → example1 p1 = 186276; then `uv run aoc-check 1`; `uv run aoc-lint days/day01/solution`.
+- Verification: `uv run advent-of-code-check 1 --examples` → example1 p1 = 186276; then `uv run advent-of-code-check 1`; `uv run advent-of-code-lint days/day01/solution`.
 
 ## Part 2
 - Task: same input; find the 3 IDs that occur LEAST often; answer = product of those 3 IDs (IDs, not counts).
@@ -30,7 +30,7 @@
   3. Return `math.prod(id_value for id_value, _ in least_common)`.
   4. Optional tidy (separate step, only while green): extract `product_of_ids(pairs: Iterable[tuple[int, int]]) -> int` shared by part1/part2.
 - Edge cases / traps: multiply IDs, not counts; don't take `most_common(3)` by mistake.
-- Verification: `uv run aoc-check 1 --examples` → example1 p2 = 193050; then `uv run aoc-check 1`; `uv run aoc-lint days/day01/solution`. `--diff` vs brute2: no (trivial). Scale command: none (no size parameter).
+- Verification: `uv run advent-of-code-check 1 --examples` → example1 p2 = 193050; then `uv run advent-of-code-check 1`; `uv run advent-of-code-lint days/day01/solution`. `--diff` vs brute2: no (trivial). Scale command: none (no size parameter).
 
 ## Test plan
 Code under test: `days/day01/solution/solve.py` (`parse`, `count_ids`, `ranked_ids`, `part1`, `part2`) and

@@ -1,4 +1,4 @@
-"""aoc-scale in process: timings at growing sizes, the fitted exponent and the budget verdict, from a fake runner."""
+"""advent-of-code-measure-scaling in process: timings at growing sizes, fitted exponent, budget verdict."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def slow_from_second_size(day: int, part: Part, filename: str, timeout: float, s
 
 
 class ScaleStoppedError(Exception):
-    """aoc-scale asked to stop; the exit status is its only argument."""
+    """advent-of-code-measure-scaling asked to stop; the exit status is its only argument."""
 
 
 def stop_scale(status: int) -> None:
@@ -67,15 +67,15 @@ def scaled(
     runner: Callable[[int, Part, str, float, Scaling], RunOutcome],
     *arguments: str,
 ) -> tuple[int, str]:
-    """(exit status, printed line) of `aoc-scale DAY 1 ...arguments`, timing each size with `runner`."""
+    """(exit status, printed line) of `advent-of-code-measure-scaling DAY 1 ...arguments`, timed with `runner`."""
     monkeypatch.setattr(scale, "run_scaled", runner)
     monkeypatch.setattr(scale, "exit_with", stop_scale)
-    monkeypatch.setattr("sys.argv", ["aoc-scale", str(DAY), "1", *arguments])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-measure-scaling", str(DAY), "1", *arguments])
     try:
         scale.main()
     except ScaleStoppedError as stopped:
         return int(stopped.args[0]), capsys.readouterr().out.strip()
-    raise AssertionError("aoc-scale ended without an exit status")
+    raise AssertionError("advent-of-code-measure-scaling ended without an exit status")
 
 
 @pytest.mark.functional

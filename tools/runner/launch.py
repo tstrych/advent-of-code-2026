@@ -1,8 +1,8 @@
 """Run one part of a day's solution in a subprocess (tools/verify/run.py), so the time budget is a hard limit.
 
 run_part(day, part, file, timeout)            the part as written on one input file
-run_scaled(day, part, file, timeout, scaling) the same with one keyword set or the input cut (aoc-scale)
-run_diff(day, part, timeout)                  the part against its brute force on random inputs (aoc-check --diff)
+run_scaled(day, part, file, timeout, scaling) the same with one keyword set or the input cut (measure-scaling)
+run_diff(day, part, timeout)                  the part against its brute force on random inputs (check --diff)
 """
 
 from __future__ import annotations

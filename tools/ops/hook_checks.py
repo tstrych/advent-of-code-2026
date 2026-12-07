@@ -1,4 +1,4 @@
-"""The commands the Claude Code hook (.claude/hooks/aoc_hook.py) runs, and how their failures are reported."""
+"""The commands the Claude Code hook (.claude/hooks/quality_hooks.py) runs, and how their failures are reported."""
 
 from __future__ import annotations
 

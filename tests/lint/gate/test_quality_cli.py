@@ -1,4 +1,4 @@
-"""aoc-lint's driver: which stages run on which paths, and the capped report it prints."""
+"""advent-of-code-lint's driver: which stages run on which paths, and the capped report it prints."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ HIDDEN = ISSUE_COUNT - SHOWN
 
 
 class LintStoppedError(Exception):
-    """aoc-lint asked to stop; its exit status or failure message is the only argument."""
+    """advent-of-code-lint asked to stop; its exit status or failure message is the only argument."""
 
 
 def stop_lint(reason: int | str) -> None:
@@ -36,10 +36,10 @@ def repo_stage() -> list[str]:
 
 
 def linted(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], *arguments: str) -> tuple[str, str]:
-    """(how aoc-lint stopped, what it printed) for `aoc-lint ...arguments`; `clean` when it returned normally."""
+    """(how it stopped, what it printed) for `advent-of-code-lint ...arguments`; `clean` when it returned normally."""
     monkeypatch.setattr(quality, "exit_with", stop_lint)
     monkeypatch.setattr(quality, "fail", stop_lint)
-    monkeypatch.setattr("sys.argv", ["aoc-lint", *arguments])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-lint", *arguments])
     try:
         quality.main()
     except LintStoppedError as stopped:
@@ -95,7 +95,7 @@ def test_issues_are_capped(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     assert printed.splitlines() == [
         f"quality: {ISSUE_COUNT} issue(s)",
         *issues[:SHOWN],
-        f"... {HIDDEN} more (aoc-lint --max {ISSUE_COUNT})",
+        f"... {HIDDEN} more (advent-of-code-lint --max {ISSUE_COUNT})",
     ]
 
 

@@ -1,0 +1,75 @@
+# Cold-read eval (advent-of-code-cold-read): questions a newcomer must be able to answer from README.md and
+# CLAUDE.md alone. Every string in `expect` must appear in the answer (case-insensitive, backticks ignored).
+# The reader in CI may read only the prompt and those two documents, never this file.
+
+[[questions]]
+ask = "Which command shows statistics about a day's puzzle input without printing the input itself?"
+expect = ["advent-of-code-input-stats"]
+
+[[questions]]
+ask = "Which single command verifies a day (examples and real input) in one line?"
+expect = ["advent-of-code-check"]
+
+[[questions]]
+ask = "Which command runs the whole quality gate (lint, types, design rules) on the repository?"
+expect = ["advent-of-code-lint"]
+
+[[questions]]
+ask = "Which command runs the unattended nightly pipeline?"
+expect = ["advent-of-code-nightly"]
+
+[[questions]]
+ask = "Which command measures how a part's runtime grows with input size and fits the exponent?"
+expect = ["advent-of-code-measure-scaling"]
+
+[[questions]]
+ask = "Which command is the only way the unattended agents may delete files of a day's solution or tests?"
+expect = ["advent-of-code-remove"]
+
+[[questions]]
+ask = "Which command regenerates the README's generated sections (repository map, commands, diagrams)?"
+expect = ["advent-of-code-readme"]
+
+[[questions]]
+ask = "Which model plans a day and which model implements it? Name both."
+expect = ["opus", "sonnet"]
+
+[[questions]]
+ask = "Which slash command makes the planner start day 4 (part 1)?"
+expect = ["/day 4"]
+
+[[questions]]
+ask = "In which file does a day's plan, the hand-off from planner to implementer, live?"
+expect = ["PLAN.md"]
+
+[[questions]]
+ask = "Which three functions must a day's solve.py define? Give their names."
+expect = ["parse", "part1", "part2"]
+
+[[questions]]
+ask = "What is the time limit, in seconds, for each part on the real input?"
+expect = ["60"]
+
+[[questions]]
+ask = "At what local time does the nightly run start?"
+expect = ["05:30"]
+
+[[questions]]
+ask = "Which file declares which package may import which other package?"
+expect = ["tach.toml"]
+
+[[questions]]
+ask = "In which top-level folder does logic shared by several days go?"
+expect = ["lib"]
+
+[[questions]]
+ask = "In which folder do the prompts the unattended run gives agents (fix, review, replan) live?"
+expect = ["config/prompts"]
+
+[[questions]]
+ask = "What prefix do environment variables that override a setting start with?"
+expect = ["ADVENT_OF_CODE_"]
+
+[[questions]]
+ask = "What is the maximum number of lines a module may have?"
+expect = ["200"]

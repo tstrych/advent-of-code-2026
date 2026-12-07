@@ -1,4 +1,4 @@
-"""The kind plugin and aoc-test's day verdict: outcome folding, tallies, coverage and the one-line summary."""
+"""The kind plugin and advent-of-code-test's day verdict: outcome folding, tallies, coverage, the summary line."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def test_with_two_kinds() -> None:
 
 
 def coverage_report() -> dict[str, object]:
-    """A coverage.py JSON report: the totals aoc-test reads, plus per-file detail it ignores."""
+    """A coverage.py JSON report: the totals advent-of-code-test reads, plus per-file detail it ignores."""
     files = {"days/day05/solution/solve.py": {"summary": {"covered_lines": 9, "num_statements": 10}}}
     return {"totals": {"percent_covered": SOLVE_COVERAGE, "covered_lines": 9}, "files": files}
 
@@ -128,7 +128,7 @@ class TestOutcomes:
 
 @pytest.mark.unit
 class TestDayVerdict:
-    """aoc-test N: reasons for red and the one-line summary."""
+    """advent-of-code-test N: reasons for red and the one-line summary."""
 
     def test_green_day_has_no_reasons(self) -> None:
         """All kinds, full coverage, no failures: green."""

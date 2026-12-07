@@ -1,4 +1,4 @@
-"""aoc-check across days and with --diff: brute-vs-fast entries, --all, a missing day, a usage error."""
+"""advent-of-code-check across days and with --diff: brute-vs-fast entries, --all, a missing day, a usage error."""
 
 from __future__ import annotations
 
@@ -60,6 +60,6 @@ def test_no_day_is_a_usage_error(scratch_days: Path, monkeypatch: pytest.MonkeyP
     """Neither a day nor --all: argparse stops with a usage error naming what to give."""
     assert not list(scratch_days.iterdir())
     monkeypatch.setattr(argparse.ArgumentParser, "error", refuse_usage)
-    monkeypatch.setattr("sys.argv", ["aoc-check"])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-check"])
     with pytest.raises(CheckStoppedError, match="give a day or --all"):
         check.main()

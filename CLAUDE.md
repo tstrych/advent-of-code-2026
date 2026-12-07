@@ -5,7 +5,7 @@
   no edits to `pyproject.toml`/`uv.lock`. Unattended: reply `NEED PACKAGE: <name>: <why>` (it becomes an email).
 - **Never create or modify files outside this project directory** without consent: no `/tmp`, home-dir files,
   `~/Library/LaunchAgents`, global config or memory. Temporary test files go inside the project, deleted after.
-- **Never put secrets in the chat or in files** (AoC session cookie, SMTP password). The user stores them
+- **Never put secrets in the chat or in files** (Advent of Code session cookie, SMTP password). The user stores them
   (Keychain / an SMTP env file outside the repo); code only reads them.
 - **No git commits or pushes** unless the user asks.
 - **No comments in code.** No `#` comments at all. Names, types, small functions and docstrings explain the code.
@@ -16,8 +16,8 @@
 - **Test first.** The puzzle example goes into `input/example1.txt` + `output/answers.json` before any solution code, and the
   check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file next to it
   (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/lib/test_<module>.py` first.
-- **Evidence before claims.** Never say "done", "works" or "should pass" without running `aoc-check` and
-  `aoc-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
+- **Evidence before claims.** Never say "done", "works" or "should pass" without running `advent-of-code-check` and
+  `advent-of-code-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
 - **Root cause before fixes.** On a FAIL, wrong answer or crash: read the error, reproduce on the smallest input,
   state the cause in one sentence, then fix. No guess-and-retry, no tweaking numbers until it passes.
 - **Tidy first, separately.** Structural changes (rename, extract, move) and behavioural changes never in the
@@ -26,7 +26,7 @@
   owns), exact parse format, data types, function signatures, algorithm as numbered steps, edge cases,
   complexity, and how each step is verified.
 
-## Design rules (enforced by `aoc-lint` where a tool can measure them)
+## Design rules (enforced by `advent-of-code-lint` where a tool can measure them)
 - **Small and single-purpose**: functions ≤ 20 statements, ≤ 8 branches, ≤ 5 arguments, complexity ≤ 10,
   nesting ≤ 2 levels (early returns); modules ≤ 200 lines; packages ≤ 8 modules. `parse` only parses; parts
   only solve; I/O lives in `tools/`. When a limit is hit, split by responsibility, don't compress lines.
@@ -50,12 +50,12 @@
 
 ## Architecture (enforced by tach, see `tach.toml`)
 - `config` (settings, no deps) and `tools.runtime` (the only `sys` user) and `tools.process` (the only `subprocess` user, also `git()`) sit under everything;
-  `tools.commands` builds the aoc-check / aoc-lint / aoc-test command lines, `config.settings.repo_relative` makes paths repo-relative.
-- `tools/` layers: `day_files` (a day's paths) / `answers` (answers.json) / `runner` ← `aoc` (AoC client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
+  `tools.commands` builds the advent-of-code-check / advent-of-code-lint / advent-of-code-test command lines, `config.settings.repo_relative` makes paths repo-relative.
+- `tools/` layers: `day_files` (a day's paths) / `answers` (answers.json) / `runner` ← `website` (Advent of Code client, attempts) ← `ops` (scaffold, email, schedule) ← `publishing`
   (GitHub, guard, agent log) ← `pipeline` (unattended run, solver, report, usage, metrics); `lint` (the quality
   gate) ← `pipeline`; `verify` (check, run, scale, peek, explore, tests) depends only on `day_files` and `lib`; `lib` is the one home of text parsing. `days` may import
   only `lib`. An import against these arrows fails the gate.
-- Whole-repo gate: `uv run aoc-lint` (no paths). Hooks run it on every repo file you edit, plus tach and the tests.
+- Whole-repo gate: `uv run advent-of-code-lint` (no paths). Hooks run it on every repo file you edit, plus tach and the tests.
 
 ## Roles
 - **Planner** (`/day N`, `/part2 N`; claude-opus-5-5): reads the puzzle, writes examples + `output/answers.json` +
@@ -74,7 +74,7 @@
     (`from days.day05.solution.model import Machine`). `solve.py` stays thin: `parse` / `part1` / `part2` wire
     the modules together. `explore.py` holds the planner's input analysis. Past 8 modules, group them in
     subpackages (`solution/buttons/model.py`); the colocated `test_<module>.py` files stay directly in `solution/`
-    (the ruff, mypy and coverage patterns expect them there), while `tests/` may hold subpackages (`tests/unit/`).
+    (the ruff, mypy and coverage patterns expect them there), while the day's `tests/` may hold subpackages (`days/day05/tests/unit/`).
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.
@@ -82,29 +82,29 @@
   `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
 - Solution contract: `parse(text) -> Puzzle`, `part1(puzzle) -> Answer`, `part2(puzzle) -> Answer` (`from lib.answer import Answer`,
   int or str); raise `NotImplementedError` = not done yet.
-  Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `aoc-scale`.
-- `aoc-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
-- `aoc-mutate N` mutation score of the day's tests (floor in config) · `aoc-diagram` regenerates the README's diagrams
-  (commit hook; the gate fails when stale) · `aoc-remove N PATH...` deletes files of the day's solution/tests only.
-- `aoc-check N [--examples|--diff]` one-line verification · `aoc-lint days/dayNN/solution` quality gate (ruff, mypy strict,
-  wemake, no comments) · `aoc-scale` fit O(n^k) · `aoc-peek N` input stats · `aoc submit N P ANSWER` (user only).
+  Optional `bruteN(puzzle)` + `gen(rng)` for `--diff`; keyword params (e.g. `steps=10**9`) for `advent-of-code-measure-scaling`.
+- `advent-of-code-test` pytest (all days' accepted answers, `lib/`, `tools/`, day unit tests) with runtime type checks.
+- `advent-of-code-mutation-test N` mutation score of the day's tests (floor in config) · `advent-of-code-readme` regenerates the README's diagrams
+  (commit hook; the gate fails when stale) · `advent-of-code-remove N PATH...` deletes files of the day's solution/tests only.
+- `advent-of-code-check N [--examples|--diff]` one-line verification · `advent-of-code-lint days/dayNN/solution` quality gate (ruff, mypy strict,
+  wemake, no comments) · `advent-of-code-measure-scaling` fit O(n^k) · `advent-of-code-input-stats N` input stats · `advent-of-code-site submit N P ANSWER` (user only).
 
 ## Token rules
-- NEVER print or Read `input.txt`. Use `aoc-peek N` (stats) or `aoc-explore N` (your own analysis:
+- NEVER print or Read `input.txt`. Use `advent-of-code-input-stats N` (stats) or `advent-of-code-explore-input N` (your own analysis:
   `days/dayNN/solution/explore.py` defines `explore(text) -> summary`; output is capped at 40 lines).
-- Bash is only for single `uv run aoc-*` commands: no `cd`, `&&`, `;`, pipes, `cat`, `ls`, `python -c`
+- Bash is only for single `uv run advent-of-code-*` commands: no `cd`, `&&`, `;`, pipes, `cat`, `ls`, `python -c`
   (unattended runs deny them and waste a turn). Read files with Read, list with Glob, search with Grep.
-- Verify only through `aoc-check` / `aoc-lint` (one line each). Hooks run examples after each edit and the full
+- Verify only through `advent-of-code-check` / `advent-of-code-lint` (one line each). Hooks run examples after each edit and the full
   check + quality gate on stop; don't re-run what a hook just reported.
 - No debug print spam. Final replies: answer + runtime + one line of approach. No code recap.
 
 ## Workflow (same every day)
-1. **Plan** (planner): `aoc-peek` sizes → target complexity and estimated ops in `output/PLAN.md`, before any code.
-2. **Red** (planner): examples + expected answers; `aoc-check N --examples` shows TODO.
+1. **Plan** (planner): `advent-of-code-input-stats` sizes → target complexity and estimated ops in `output/PLAN.md`, before any code.
+2. **Red** (planner): examples + expected answers; `advent-of-code-check N --examples` shows TODO.
 3. **Green** (implementer): `parse` → `partN` exactly as planned; examples pass.
-4. **Real input**: `aoc-check N` → `in.pN=X?`, every part < 60s (aim for a few seconds).
-5. **Refactor**: `aoc-lint days/dayNN/solution` → `quality: clean`, checks still green.
-6. **Part 2 (hard ones)**: brute-force reference + `--diff`, then `aoc-scale` to fit the exponent.
+4. **Real input**: `advent-of-code-check N` → `in.pN=X?`, every part < 60s (aim for a few seconds).
+5. **Refactor**: `advent-of-code-lint days/dayNN/solution` → `quality: clean`, checks still green.
+6. **Part 2 (hard ones)**: brute-force reference + `--diff`, then `advent-of-code-measure-scaling` to fit the exponent.
 7. **Submit** only when the user says so. On "too high/low": root cause against the real input, never guess.
 
 ## Complexity budget (Python ≈ 1e7–1e8 simple ops/s)
@@ -124,5 +124,5 @@ Estimated ops > 1e8 → change the ALGORITHM. Parallelism gives ≤ cores× and 
 - Huge sparse coordinates / area → coordinate compression, shoelace + Pick's theorem.
 - Linear equations / constraints → solve algebraically (fractions), or z3 / ILP.
 - Grid repeats infinitely → periodicity; sample at n, n+P, n+2P and fit a polynomial.
-- Feels impossible in general → `aoc-peek` the real input: special structure is usually the intended trick.
+- Feels impossible in general → `advent-of-code-input-stats` the real input: special structure is usually the intended trick.
 - Constant-factor fixes (last): tuples/ints instead of objects, sets/dicts, bitmasks, numpy, numba.

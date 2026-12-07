@@ -2,14 +2,14 @@
 description: PLAN the day's test suite (Opus) — appends `## Test plan` to output/PLAN.md. No test code.
 argument-hint: <day number>
 model: claude-opus-5-5
-allowed-tools: Bash(uv run aoc-check:*), Bash(uv run aoc-peek:*), Bash(uv run aoc-explore:*)
+allowed-tools: Bash(uv run advent-of-code-check:*), Bash(uv run advent-of-code-input-stats:*), Bash(uv run advent-of-code-explore-input:*)
 ---
 Day $0 — TEST PLANNING phase. Current state of the day:
-!`uv run aoc-check $0`
+!`uv run advent-of-code-check $0`
 
 You are the test planner. Do NOT write test code or touch `solution/`; `/tests $0` (Sonnet) implements your plan.
 1. Read `days/dayNN/output/PLAN.md`, every module in `days/dayNN/solution/` (not `explore.py`), `input/puzzle.md`,
-   `output/answers.json` and `output/attempts.json`. Never read `input.txt` (use `aoc-peek $0` for its shape).
+   `output/answers.json` and `output/attempts.json`. Never read `input.txt` (use `advent-of-code-input-stats $0` for its shape).
 2. Append a `## Test plan` section to `output/PLAN.md` (keep everything above it unchanged). One subsection per
    kind, each listing concrete cases: the function called, the exact input (literal values or a hypothesis
    strategy with its bounds) and the exact expected result or invariant. Name the file: `tests/test_<kind>.py`.
@@ -21,7 +21,7 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
    - `unit`: each helper function in isolation, including the edge cases PLAN.md names; small literal inputs.
    - `functional`: `parse` → `part1` / `part2` on hand-made inputs smaller than the examples, expected by hand.
    - `acceptance`: nothing to plan. `tests/test_days.py` checks every example answer in `output/answers.json`
-     (and `aoc-test N` counts it for this day); make sure every example the plan relies on has its answers there.
+     (and `advent-of-code-test N` counts it for this day); make sure every example the plan relies on has its answers there.
    - `property`: hypothesis invariants (round trips, monotonicity, agreement with a brute force on tiny inputs,
      order independence); give the strategy and `max_examples` (≤ 50).
    - `fuzz`: malformed or random text into `parse`: it raises the documented exception (name it) or returns
@@ -29,7 +29,7 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
    Optional kinds — decide EVERY one of them with its own heading, `### <kind> — <decision>`. The decision is
    either the test file's path in backticks right after the dash (then at least one test of that kind must pass)
    or why the kind does not apply, in a few words (`### contract — not applicable: no invariant is crisp`).
-   `aoc-test N` is red while any of component, regression, performance or contract is undecided.
+   `advent-of-code-test N` is red while any of component, regression, performance or contract is undecided.
    - `component`: one module of `solution/` as a whole (several of its functions together) when the design has
      more than one module with real logic; not applicable when solve.py only wires single-purpose helpers.
    - `regression`: accepted real-input answers are already checked by `tests/test_days.py`; plan one case per
@@ -41,6 +41,6 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
      lambdas); `/tests` adds them to `solution/` and the test shows each holds on the examples and that a
      violating call raises `deal.PreContractError` / `deal.PostContractError`. Skip it when no invariant is
      crisp; `lib/` helpers (`bfs`, `dijkstra`, `find_cycle`, `merge_intervals`) already carry theirs.
-3. Coverage target: every line of the solution package except `explore.py` (aoc-test fails below 90%). Point out
+3. Coverage target: every line of the solution package except `explore.py` (advent-of-code-test fails below 90%). Point out
    which cases cover which branch when a branch is only hit by one case.
 4. Reply with one line: number of cases per kind.

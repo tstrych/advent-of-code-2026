@@ -1,4 +1,4 @@
-"""The arithmetic of aoc-scale: fit t ~ n^k to timings, spot exponential growth, print durations."""
+"""The arithmetic of advent-of-code-measure-scaling: fit t ~ n^k, spot exponential growth, format durations."""
 
 from __future__ import annotations
 

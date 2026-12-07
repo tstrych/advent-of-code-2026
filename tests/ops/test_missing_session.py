@@ -1,12 +1,12 @@
-"""No AoC session cookie: the library raises NoSessionError, only the `aoc` CLI turns it into an exit."""
+"""No session cookie: the library raises NoSessionError, only the `advent-of-code-site` CLI turns it into an exit."""
 
 from __future__ import annotations
 
 import pytest
 
-from tools.aoc import api, cookie
+from tools.website import api, cookie
 
-MESSAGE = "no AoC session: set it up"
+MESSAGE = "no Advent of Code session: set it up"
 
 
 def missing_session() -> str:
@@ -33,10 +33,10 @@ def stop(message: str) -> None:
 
 @pytest.mark.unit
 def test_cli_fails_with_the_setup_message(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`aoc puzzle 1` without a session stops through fail() with how to set one up."""
+    """`advent-of-code-site puzzle 1` without a session stops through fail() with how to set one up."""
     monkeypatch.setattr(api, "find_session", missing_session)
     monkeypatch.setattr(api, "fail", stop)
-    monkeypatch.setattr("sys.argv", ["aoc", "puzzle", "1"])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-site", "puzzle", "1"])
     with pytest.raises(StoppedError, match=MESSAGE):
         api.main()
 
@@ -46,4 +46,4 @@ def test_no_keychain_tool_means_no_session(monkeypatch: pytest.MonkeyPatch) -> N
     """On Linux CI there is no `security` command: the lookup reports no session instead of crashing the guard."""
     monkeypatch.setenv("PATH", "")
     with pytest.raises(cookie.NoSessionError):
-        cookie.keychain_session("aoc-session")
+        cookie.keychain_session("advent-of-code-session")

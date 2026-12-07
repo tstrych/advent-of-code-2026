@@ -1,7 +1,7 @@
-"""The per-day log of answers given to AoC (days/dayNN/output/attempts.json).
+"""The per-day log of answers given to Advent of Code (days/dayNN/output/attempts.json).
 
-It refuses guesses AoC would reject anyway (repeated, or ruled out by an earlier "too high"/"too low"),
-which saves lockout minutes, and it answers re-runs offline from the answer AoC already accepted.
+It refuses guesses Advent of Code would reject anyway (repeated, or ruled out by an earlier "too high"/"too low"),
+which saves lockout minutes, and it answers re-runs offline from the answer Advent of Code already accepted.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from tools.day_files import output_files
 
 
 class Verdict(StrEnum):
-    """What came of an answer: AoC's verdicts plus the ones decided locally (rejected, rate limited)."""
+    """What came of an answer: Advent of Code's verdicts plus the ones decided locally (rejected, rate limited)."""
 
     RIGHT = "right"
     TOO_HIGH = "too high"
@@ -32,7 +32,7 @@ class Verdict(StrEnum):
 
     @property
     def judged(self) -> bool:
-        """True when the answer was judged (by AoC or the accepted answer on record); False for local refusals."""
+        """True when the answer was judged (by the website or the accepted answer on record); False if refused here."""
         return self not in {Verdict.REJECTED, Verdict.RATE_LIMITED}
 
 
@@ -54,12 +54,12 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Allowed:
-    """The answer may be sent to AoC."""
+    """The answer may be sent to Advent of Code."""
 
 
 @dataclass(frozen=True)
 class Refused:
-    """The answer must not be sent: AoC would reject it anyway, for `reason`."""
+    """The answer must not be sent: Advent of Code would reject it anyway, for `reason`."""
 
     reason: str
 
@@ -80,7 +80,7 @@ type StoredInstant = Annotated[Instant, PlainValidator(_moment), PlainSerializer
 
 
 class Attempt(BaseModel):
-    """One answer given to AoC: an attempts.json row {"part", "answer", "verdict", ["detail",] "at"}, `at` ISO UTC."""
+    """One answer given: an attempts.json row {"part", "answer", "verdict", ["detail",] "at"}, `at` ISO UTC."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
@@ -140,13 +140,13 @@ class AttemptLog:
         return Allowed()
 
     def offline_verdict(self, part: Part, answer: str) -> Outcome:
-        """Re-run verdict without AoC: compare with the answer AoC accepted earlier."""
+        """Re-run verdict without Advent of Code: compare with the answer Advent of Code accepted earlier."""
         accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict is Verdict.RIGHT]
         if not accepted:
             return Outcome(Verdict.REJECTED, "no accepted answer on record to compare with")
         if answer == accepted[-1]:
             return Outcome(Verdict.RIGHT)
-        return Outcome(Verdict.WRONG, "differs from the answer AoC accepted")
+        return Outcome(Verdict.WRONG, "differs from the answer Advent of Code accepted")
 
     def record(self, part: Part, answer: str, outcome: Outcome) -> None:
         """Append an outcome (verdict and detail), stamped now to the second (what the file keeps), and save."""

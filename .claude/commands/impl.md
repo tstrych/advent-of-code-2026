@@ -1,8 +1,8 @@
 ---
-description: IMPLEMENT a planned AoC part (Sonnet) strictly from output/PLAN.md
+description: IMPLEMENT a planned Advent of Code part (Sonnet) strictly from output/PLAN.md
 argument-hint: <day number> <part 1|2>
 model: claude-sonnet-5-5
-allowed-tools: Bash(uv run aoc-check:*), Bash(uv run aoc-scale:*), Bash(uv run aoc-lint:*), Bash(uv run aoc-test:*)
+allowed-tools: Bash(uv run advent-of-code-check:*), Bash(uv run advent-of-code-measure-scaling:*), Bash(uv run advent-of-code-lint:*), Bash(uv run advent-of-code-test:*)
 ---
 Implement day/part: $ARGUMENTS — IMPLEMENTATION phase.
 
@@ -16,8 +16,8 @@ Implement day/part: $ARGUMENTS — IMPLEMENTATION phase.
    Don't swap in a different algorithm: if the plan is wrong or too slow, reply `STUCK: <why>`
    and the planner will revise it. Never install packages: if one is required reply
    `NEED PACKAGE: <name>: <why>`.
-3. Verify: hooks run the examples on each edit; then `uv run aoc-check <day>` (plus `--diff`
-   and the `aoc-scale` command if the plan asks). The real input must finish in < 60s.
-   Then `uv run aoc-lint days/dayNN/solution` must print `quality: clean` (typed, readable, PEP 8:
+3. Verify: hooks run the examples on each edit; then `uv run advent-of-code-check <day>` (plus `--diff`
+   and the `advent-of-code-measure-scaling` command if the plan asks). The real input must finish in < 60s.
+   Then `uv run advent-of-code-lint days/dayNN/solution` must print `quality: clean` (typed, readable, PEP 8:
    follow `tools/template/solve.py`).
 4. Reply with ONLY: the answer, runtime, one line. Don't submit unless I say so.

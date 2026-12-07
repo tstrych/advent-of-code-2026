@@ -1,6 +1,6 @@
 """Code-quality gate: format and auto-fix silently, then report only what is left.
 
-usage: aoc-lint [PATH ...] [--no-fix] [--max N]
+usage: advent-of-code-lint [PATH ...] [--no-fix] [--max N]
   no PATH: the whole repository (settings().lint.repo_paths) plus the repo-wide stages
 
 Path stages (every run):
@@ -24,6 +24,7 @@ Repo stages (whole-repository runs only):
   tach + pyscn deps                declared architecture layers, import cycles
   same name                        one public function / class name defined in two modules (NAME002)
   deptry                           imports of undeclared packages
+  retired names                    an abbreviation in settings().lint.retired_names in a tracked file (RET001)
 Prints `quality: clean` or one line per issue (capped, so it stays short enough to act on).
 """
 
@@ -35,7 +36,7 @@ from collections.abc import Callable, Mapping
 from config.settings import project_root, settings
 from tools.lint import size, stages
 from tools.lint.comments import comment_issues
-from tools.lint.rules import constants, exits, falsy, names, optionals
+from tools.lint.rules import constants, exits, falsy, names, optionals, retired
 from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
@@ -67,6 +68,7 @@ def repo_stages() -> Mapping[str, RepoStage]:
     return {
         "arch": stages.architecture_issues,
         "same": names.duplicate_name_issues,
+        "ret ": retired.retired_name_issues,
         "deps": stages.dependency_issues,
     }
 
@@ -104,7 +106,7 @@ def main() -> None:
     print(f"quality: {len(issues)} issue(s)")
     print("\n".join(issues[: args.max]))
     if len(issues) > args.max:
-        print(f"... {len(issues) - args.max} more (aoc-lint --max {len(issues)})")
+        print(f"... {len(issues) - args.max} more (advent-of-code-lint --max {len(issues)})")
     exit_with(1)
 
 

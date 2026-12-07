@@ -103,12 +103,12 @@ class DayReport:
             return f"{self._failure_subject(failed, stuck[failed])} · {cost_tag}"
         rounds = solved_rounds(self.outcomes)
         if self.mode is RunMode.DRY:
-            return f"AoC day {self.day}: dry run OK ({rounds}) · {cost_tag}"
+            return f"Advent of Code day {self.day}: dry run OK ({rounds}) · {cost_tag}"
         rerun = self.mode is RunMode.RERUN
         verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
         phase_tags = (*suite_subject_tags(self.suite), *review_subject_tags(self.review))
         tags = " · ".join((*phase_tags, cost_tag))
-        return f"AoC {settings().aoc.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
+        return f"Advent of Code {settings().website.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
 
     def body(self) -> str:
         """Per part: status + round, reason, history, cost; then resume hint, total cost and models."""
@@ -144,7 +144,7 @@ class DayReport:
 
     def _failure_subject(self, failed: int, stuck: Stuck) -> str:
         reason = stuck.reason
-        prefix = f"AoC {settings().aoc.year} day {self.day} part {failed}"
+        prefix = f"Advent of Code {settings().website.year} day {self.day} part {failed}"
         if reason.startswith(self.pipeline.package_request_prefix):
             package = reason.removeprefix(self.pipeline.package_request_prefix)
             return f"{prefix}: needs a package: {package[: self.pipeline.subject_package_chars]}"

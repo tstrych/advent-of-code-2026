@@ -1,4 +1,4 @@
-"""Stand-ins for the headless Claude runner and aoc-test, shared by the test-phase tests."""
+"""Stand-ins for the headless Claude runner and advent-of-code-test, shared by the test-phase tests."""
 
 from __future__ import annotations
 
@@ -55,13 +55,13 @@ class FakeClaude:
 
 @dataclass
 class FakeSuite:
-    """Returns the queued summaries one aoc-test run at a time and counts the runs."""
+    """Returns the queued summaries one advent-of-code-test run at a time and counts the runs."""
 
     queued: list[SuiteSummary]
     runs: int = 0
 
     def __call__(self, _day: int) -> SuiteSummary:
-        """Mimic tools.pipeline.suite.aoc_test.run_aoc_test."""
+        """Mimic tools.pipeline.suite.advent_of_code_test.run_advent_of_code_test."""
         self.runs += 1
         return self.queued[min(self.runs, len(self.queued)) - 1]
 
@@ -79,7 +79,7 @@ def weak_mutation() -> MutationReport:
 
 @dataclass
 class FakeMutation:
-    """Returns the queued mutation reports one aoc-mutate run at a time and counts the runs; never runs mutmut."""
+    """Returns the queued mutation reports one run at a time and counts the runs; never runs mutmut."""
 
     queued: list[MutationReport] = field(default_factory=lambda: [strong_mutation()])
     runs: int = 0

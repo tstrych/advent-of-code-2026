@@ -61,7 +61,7 @@ def test_crashed_implementer_counts_as_giving_up(script: SolverScript) -> None:
 
 @pytest.mark.parametrize("real_run", ANY_REAL_RUN)
 def test_failing_check_goes_back_to_the_planner(script: SolverScript, real_run: RunOutcome) -> None:
-    """Whatever the real input did, a failing aoc-check is quoted to the planner and nothing is submitted."""
+    """Whatever the real input did, a failing advent-of-code-check is quoted to the planner and nothing is submitted."""
     script.verifications = [failing(real_run), passing()]
     outcome = solve_part_one()
     assert isinstance(outcome, Solved)
@@ -92,7 +92,7 @@ def test_every_round_failing_ends_stuck(script: SolverScript) -> None:
 
 
 def test_budget_exhausted_every_round_ends_stuck(script: SolverScript) -> None:
-    """An implementer that runs out of budget every round never reaches AoC; the part ends Stuck."""
+    """An implementer that runs out of budget every round never reaches Advent of Code; the part ends Stuck."""
     script.implementations = [crashed_run("Exceeded the max budget of $3")]
     outcome = solve_part_one(max_rounds=TWO_ROUNDS)
     assert isinstance(outcome, Stuck)

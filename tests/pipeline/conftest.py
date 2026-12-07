@@ -77,8 +77,8 @@ def github_spy(monkeypatch: pytest.MonkeyPatch) -> GitHubSpy:
 @pytest.fixture
 def scratch_paths(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """days/ and logs/ pointed into `project_scratch` for the test, settings reloaded before and after."""
-    monkeypatch.setenv("AOC_PATHS__DAYS", str(project_scratch / "days"))
-    monkeypatch.setenv("AOC_PATHS__LOGS", str(project_scratch / "logs"))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__DAYS", str(project_scratch / "days"))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__LOGS", str(project_scratch / "logs"))
     settings.cache_clear()
     yield project_scratch
     settings.cache_clear()

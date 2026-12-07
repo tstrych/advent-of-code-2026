@@ -1,4 +1,4 @@
-"""The custom ast rules of aoc-lint: module constants (CONST001) and None as a value (NONE001)."""
+"""The custom ast rules of advent-of-code-lint: module constants (CONST001) and None as a value (NONE001)."""
 
 from __future__ import annotations
 

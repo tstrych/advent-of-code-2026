@@ -7,8 +7,8 @@ from whenever import Instant
 
 from config.settings import settings
 from tools.answers import Answers, AnswersFormatError, Part, PartKeyError, load_answers, save_answers
-from tools.aoc.attempts import Attempt, AttemptLog, Outcome, Verdict
 from tools.day_files import output_dir
+from tools.website.attempts import Attempt, AttemptLog, Outcome, Verdict
 
 pytestmark = [pytest.mark.component, pytest.mark.usefixtures("isolated_project")]
 
@@ -48,7 +48,7 @@ class TestAnswersFile:
 
 
 class TestAttemptsFile:
-    """tools.aoc.attempts.AttemptLog on disk."""
+    """tools.website.attempts.AttemptLog on disk."""
 
     def test_round_trip(self) -> None:
         """Recorded attempts come back in order from a fresh log of the same day."""

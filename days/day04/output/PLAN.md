@@ -31,7 +31,7 @@ positions `r, r+p, r+2p, …` are the same letter. `p = n` is always valid, so t
 - Unit tests (`test_period.py`), from the puzzle text:
   `shortest_period`: `"rgbrgbrgbr"`→3, `"?rv"`→2, `"o??v???y"`→5, `"??bg?v??"`→4, `"??b?????"`→1, `"???"`→1;
   `fits_period("?rv", 1)` is False, `fits_period("?rv", 2)` is True; `shortest_period("")` raises `ValueError`.
-- Verification: `aoc-check 4 --examples` → example1 p1 = 16.
+- Verification: `advent-of-code-check 4 --examples` → example1 p1 = 16.
 - Edge cases / traps:
   - All-`?` line → 1 (not 0). Single known letter amid `?` → 1.
   - The period need **not** divide `n` (`rgbrgbrgbr`, n=10, p=3): just use slicing `barcode[start::period]`.
@@ -40,7 +40,7 @@ positions `r, r+p, r+2p, …` are the same letter. `p = n` is always valid, so t
 ## Part 2
 - What scaled up (×?): all lines are concatenated (newlines removed) into ONE barcode; length 20000
   (vs ≤ 8), 6854 known characters. Same question: shortest period of that one string.
-- Naive cost (ops / extrapolated time): worst case Σ_p O(n) = O(n·P); measured with `aoc-explore 4`
+- Naive cost (ops / extrapolated time): worst case Σ_p O(n) = O(n·P); measured with `advent-of-code-explore-input 4`
   using exactly Part 1's `shortest_period` (slices + set, early return on first conflicting residue):
   answer period found in **0.00 s**. Wrong periods fail on an early residue, so the scan is cheap.
 - Escape route: none needed; reuse Part 1's `shortest_period` unchanged. (Fallback only if it were slow:
@@ -55,7 +55,7 @@ positions `r, r+p, r+2p, …` are the same letter. `p = n` is always valid, so t
   would contribute nothing anyway.
 - Unit test (add to `test_period.py` or a `test_solve.py`): `part2(parse(example2 text)) == 16`; joined example
   `"rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r"` → `shortest_period` = 16.
-- Verification: `aoc-check 4 --examples` → example2 p2 = 16 (example1 has no p2 expectation) · `--diff` vs
+- Verification: `advent-of-code-check 4 --examples` → example2 p2 = 16 (example1 has no p2 expectation) · `--diff` vs
   brute2: no (part 2 is the same function as part 1, already unit-tested) · scale command: none (no
   size/steps parameter).
 

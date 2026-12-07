@@ -1,15 +1,15 @@
-"""Read AoC's answer page: which verdict it gives, and how long to wait when answers come too fast."""
+"""Read Advent of Code's answer page: which verdict it gives, and how long to wait when answers come too fast."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 
 from lib.parsing import strip_tags
-from tools.aoc.attempts import Outcome, Verdict
+from tools.website.attempts import Outcome, Verdict
 
 
 class ReplyMarker(StrEnum):
-    """Phrases of AoC's answer page, checked in this order; each name is the Verdict it means."""
+    """Phrases of Advent of Code's answer page, checked in this order; each name is the Verdict it means."""
 
     RIGHT = "That's the right answer"
     TOO_HIGH = "too high"
@@ -31,7 +31,7 @@ def _wait_time(reply: str) -> str:
 
 
 def verdict(html: str) -> Outcome:
-    """Classify AoC's reply page: rate limited (with the wait), the first ReplyMarker in the <article>, else wrong."""
+    """Classify the website's reply page: rate limited (with the wait), first ReplyMarker in <article>, else wrong."""
     reply = _reply_text(html)
     if "answer too recently" in reply:
         return Outcome(Verdict.RATE_LIMITED, _wait_time(reply))

@@ -58,8 +58,8 @@ def _linted(package: Path, linted: list[Path]) -> bool:
 def package_size_issues(paths: list[str]) -> list[str]:
     """Packages the linted paths are in or contain, holding more modules than the limit: time to split them.
 
-    A path run (`aoc-lint days/day05/solution`) checks the same limit as the whole-repository run, so an agent
-    linting its own folder sees what the gate will reject.
+    A path run (`advent-of-code-lint days/day05/solution`) checks the same limit as the whole-repository run, so an
+    agent linting its own folder sees what the gate will reject.
     """
     root = project_root()
     linted = [(root / path).resolve() for path in paths]

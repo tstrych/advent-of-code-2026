@@ -111,7 +111,7 @@ def _run_diff(solution: ModuleType, part: Part, kwargs: dict[str, KwValue], case
 
 
 def _shown(text: str, shown: WholeInput | FirstLines) -> str:
-    """The whole text, or its first lines (aoc-scale --lines)."""
+    """The whole text, or its first lines (advent-of-code-measure-scaling --lines)."""
     match shown:
         case FirstLines(count=count):
             kept = "\n".join(lines(text)[:count])

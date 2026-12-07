@@ -1,6 +1,6 @@
-"""Scaffold days/dayNN (input/, solution/, output/) and fetch input + puzzle if an AoC session exists.
+"""Scaffold days/dayNN (input/, solution/, output/) and fetch input + puzzle if an Advent of Code session exists.
 
-usage: aoc-new DAY
+usage: advent-of-code-new-day DAY
 
   days/dayNN/input/      puzzle.md, input.txt, example*.txt     private, git-ignored
   days/dayNN/solution/   solve.py (+ helper modules)            the published Python package
@@ -15,7 +15,6 @@ import json
 
 from config.settings import project_root, settings
 from tools.answers import Part
-from tools.aoc import api, cookie
 from tools.day_files import (
     day_dir,
     day_tests_dir,
@@ -26,6 +25,7 @@ from tools.day_files import (
     solution_dir,
     solution_files,
 )
+from tools.website import api, cookie
 
 
 def _from_template(name: str, day: int) -> str:
@@ -65,14 +65,14 @@ def create_files(day: int) -> list[str]:
 
 
 def scaffold(day: int) -> None:
-    """Create the day folders and files (idempotent) and fetch what AoC offers."""
+    """Create the day folders and files (idempotent) and fetch what Advent of Code offers."""
     created = create_files(day)
     print(f"days/day{day:02d}: created {', '.join(created) or 'nothing (exists)'}")
 
     try:
         cookie.find_session()
     except cookie.NoSessionError:
-        print(f"no AoC session configured: save the input to {input_files(day).real_input} yourself")
+        print(f"no Advent of Code session configured: save the input to {input_files(day).real_input} yourself")
         return
     api.fetch_input(day)
     if not input_files(day).puzzle.exists():
@@ -80,7 +80,7 @@ def scaffold(day: int) -> None:
 
 
 def main() -> None:
-    """CLI entry point: aoc-new DAY."""
+    """CLI entry point: advent-of-code-new-day DAY."""
     parser = argparse.ArgumentParser(description="Scaffold a day folder and fetch its input.")
     parser.add_argument("day", type=int)
     scaffold(parser.parse_args().day)

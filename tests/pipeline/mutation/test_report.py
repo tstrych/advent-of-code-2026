@@ -23,7 +23,7 @@ DAY = 2
 CAUGHT = 53
 TOTAL = 54
 SURVIVORS = ("solve.x_part1__mutmut_3", "grid.x_walk__mutmut_7")
-PYPROJECT = '[project]\nname = "aoc"\n\n[tool.mutmut]\nsource_paths = ["lib/"]\n\n[tool.ruff]\nline-length = 120\n'
+PYPROJECT = '[project]\nname = "puzzles"\n\n[tool.mutmut]\nsource_paths = ["lib/"]\n\n[tool.ruff]\nline-length = 120\n'
 
 
 def test_score_and_strength() -> None:
@@ -92,14 +92,14 @@ def test_mutmut_section_aims_at_the_day() -> None:
 def test_repository_mutmut_table_is_cut_out() -> None:
     """Only [tool.mutmut] goes; the tables around it stay."""
     cut = tomllib.loads(without_mutmut_table(PYPROJECT))
-    assert cut == {"project": {"name": "aoc"}, "tool": {"ruff": {"line-length": 120}}}
+    assert cut == {"project": {"name": "puzzles"}, "tool": {"ruff": {"line-length": 120}}}
 
 
 def test_last_table_cut_and_missing_table_kept() -> None:
     """A [tool.mutmut] at the end is cut to the end; a file without one is unchanged."""
-    trailing = '[project]\nname = "aoc"\n\n[tool.mutmut]\nsource_paths = ["lib/"]\n'
-    assert tomllib.loads(without_mutmut_table(trailing)) == {"project": {"name": "aoc"}}
-    assert without_mutmut_table('[project]\nname = "aoc"\n') == '[project]\nname = "aoc"\n'
+    trailing = '[project]\nname = "puzzles"\n\n[tool.mutmut]\nsource_paths = ["lib/"]\n'
+    assert tomllib.loads(without_mutmut_table(trailing)) == {"project": {"name": "puzzles"}}
+    assert without_mutmut_table('[project]\nname = "puzzles"\n') == '[project]\nname = "puzzles"\n'
 
 
 def test_survivors_are_read_from_the_listing() -> None:

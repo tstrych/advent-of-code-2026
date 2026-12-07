@@ -26,7 +26,7 @@ RUN_COST_USD = 1.5
 @pytest.fixture
 def transcript_folder(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Settings pointing transcripts at a scratch folder; the session's transcript goes in the returned folder."""
-    monkeypatch.setenv("AOC_AGENT_LOG__TRANSCRIPTS", str(project_scratch))
+    monkeypatch.setenv("ADVENT_OF_CODE_AGENT_LOG__TRANSCRIPTS", str(project_scratch))
     settings.cache_clear()
     folder = transcripts.transcripts_dir()
     folder.mkdir(parents=True)

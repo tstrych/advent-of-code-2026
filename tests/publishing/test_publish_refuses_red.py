@@ -1,4 +1,4 @@
-"""aoc-publish refuses a day whose `aoc-test DAY` is red and publishes it once green."""
+"""advent-of-code-publish refuses a day whose `advent-of-code-test DAY` is red and publishes it once green."""
 
 from __future__ import annotations
 
@@ -28,12 +28,12 @@ def refuse(message: str) -> None:
 
 @dataclass(frozen=True)
 class SuiteRun:
-    """A run_in_root stand-in whose aoc-test run exits with `status` and prints RED_LINE last."""
+    """A run_in_root stand-in whose advent-of-code-test run exits with `status` and prints RED_LINE last."""
 
     status: int
 
     def __call__(self, command: Sequence[str]) -> Completed:
-        """The finished aoc-test run."""
+        """The finished advent-of-code-test run."""
         return Completed(tuple(command), self.status, f"report\n{RED_LINE}\n", "")
 
 
@@ -51,16 +51,16 @@ class CommitSpy:
 
 @pytest.fixture
 def published(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """aoc-publish DAY with fail() and the commit stubbed; collects the days it tried to publish."""
+    """advent-of-code-publish DAY with fail() and the commit stubbed; collects the days it tried to publish."""
     spy = CommitSpy()
     monkeypatch.setattr(github, "fail", refuse)
-    monkeypatch.setattr("sys.argv", ["aoc-publish", str(DAY)])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-publish", str(DAY)])
     monkeypatch.setattr(github, "commit_and_open_pull_request", spy)
     return spy.days
 
 
 def test_red_suite_is_refused(monkeypatch: pytest.MonkeyPatch, published: list[int]) -> None:
-    """A red suite stops aoc-publish with the suite's verdict line and nothing is committed."""
+    """A red suite stops advent-of-code-publish with the suite's verdict line and nothing is committed."""
     monkeypatch.setattr(github, "run_in_root", SuiteRun(1))
     with pytest.raises(RefusedError, match="tests RED"):
         github.main()
@@ -75,6 +75,6 @@ def test_green_suite_is_published(monkeypatch: pytest.MonkeyPatch, published: li
 
 
 def test_silent_red_suite_names_its_exit(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A red `aoc-test DAY` that printed nothing is summed up by its exit status."""
+    """A red `advent-of-code-test DAY` that printed nothing is summed up by its exit status."""
     monkeypatch.setattr(github, "run_in_root", lambda command: Completed(tuple(command), 2, "", ""))
-    assert github.suite_before_publishing(DAY) == github.RedSuite(f"aoc-test {DAY} exited 2")
+    assert github.suite_before_publishing(DAY) == github.RedSuite(f"advent-of-code-test {DAY} exited 2")

@@ -63,7 +63,7 @@
   ex1–4 p2 stay `null`.
 - Edge cases / traps: the real input has no `y` — `farthest_available` must skip zero-count colours (Counter returns 0
   for missing keys, fine); start is RED even if the program has no `r`; don't confuse "farthest" with min distance.
-- Verification: `uv run aoc-check 2 --examples` (ex5–8), then `uv run aoc-check 2`. `--diff` vs brute2: **no** —
+- Verification: `uv run advent-of-code-check 2 --examples` (ex5–8), then `uv run advent-of-code-check 2`. `--diff` vs brute2: **no** —
   n is tiny and the rule is a direct definition, nothing to cross-check. Scale command: none (no size/steps parameter).
 
 ## Test plan

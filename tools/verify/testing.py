@@ -1,8 +1,8 @@
 """Run the tests with runtime type checking (beartype), one kind per test (kind_report) and coverage.
 
-usage: aoc-test [PYTEST_ARGS ...]
+usage: advent-of-code-test [PYTEST_ARGS ...]
   the whole suite; coverage of config, lib and tools below settings().testing.repo_coverage_floor fails the run.
-usage: aoc-test DAY [PYTEST_ARGS ...]
+usage: advent-of-code-test DAY [PYTEST_ARGS ...]
   days/dayNN/tests/ and days/dayNN/solution/test_*.py, coverage of that day's solution package only (explore.py
   and test modules left out). Writes days/dayNN/output/tests.json and prints one line:
     day02 tests GREEN | unit 4 · functional 3 · smoke 1 | coverage 96%
@@ -35,7 +35,7 @@ from tools.suite_reports import coverage_shortfalls, read_kind_run, total_covera
 
 
 class PytestExit(IntEnum):
-    """pytest's exit statuses (pytest.ExitCode), named here so aoc-test runs pytest without importing it."""
+    """pytest's exit statuses (pytest.ExitCode), named here so advent-of-code-test runs pytest without importing it."""
 
     OK = 0
     TESTS_FAILED = 1
@@ -121,9 +121,9 @@ class DaySuite:
 def day_suite(day: int, extra: list[str]) -> DaySuite:
     """Run the day's suite and judge it: pytest broken, failures, missing kinds, coverage below the floor.
 
-    Reports and coverage data go to a git-ignored scratch folder, so a day run inside the whole aoc-test does not
-    combine (and delete) that run's coverage files. Without the private puzzle files (CI) a required kind whose
-    tests all skipped still counts. The whole verdict of `aoc-test N`; tests/test_day_suites.py calls it too.
+    Reports and coverage data go to a git-ignored scratch folder, so a day run inside the whole advent-of-code-test does
+    not combine (and delete) that run's coverage files. Without the private puzzle files (CI) a required kind whose
+    tests all skipped still counts. The whole verdict of `advent-of-code-test N`; tests/test_day_suites.py calls it too.
     """
     testing = settings().testing
     with tempfile.TemporaryDirectory(prefix=testing.scratch_prefix, dir=scratch_root()) as scratch_dir:
@@ -171,7 +171,7 @@ def run_whole_suite(pytest_args: list[str]) -> int:
 
 def main() -> None:
     """CLI entry point: the whole suite, or one day's tests when the first argument is a day number."""
-    parser = argparse.ArgumentParser(prog="aoc-test", description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="advent-of-code-test", description=__doc__, allow_abbrev=False)
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     _, pytest_args = parser.parse_known_args()
     if pytest_args and pytest_args[0].isdecimal():

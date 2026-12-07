@@ -13,7 +13,7 @@ from tools.publishing import parking
 pytestmark = pytest.mark.unit
 
 DAY = 6
-COMMITTED = "published: https://github.com/example/aoc/pull/9"
+COMMITTED = "published: https://github.com/example/advent-of-code/pull/9"
 STASH = "4b3a9210c0ffee"
 OLDER_STASH = "1111111111"
 UNTRACKED = (

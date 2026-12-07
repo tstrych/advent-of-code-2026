@@ -1,4 +1,4 @@
-"""pytest plugin loaded by aoc-test (`-p tests.beartype_plugin`): runtime type checks of whole packages.
+"""pytest plugin loaded by advent-of-code-test (`-p tests.beartype_plugin`): runtime type checks of whole packages.
 
 The import hook goes in before the conftest files load, so modules they import are checked too.
 """

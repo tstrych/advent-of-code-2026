@@ -93,7 +93,7 @@ Note `append` with `v == 0` equals `int("0" + str(A))` == `A`, so the "else" bra
   `press_capped(9999, [9], 9999)` → 9999 (append would give 99999); `press_capped(4096, [oct], 9999)` → 4096.
   `reachable_capped(0, (Button [/2],), 9999)` → `frozenset({0})`.
   `--diff` vs brute2: no (the fixpoint BFS is the obvious correct algorithm; no cheaper/riskier trick to
-  cross-check). `aoc-scale`: not applicable (no size/steps parameter; the state space is fixed at 10⁴).
+  cross-check). `advent-of-code-measure-scaling`: not applicable (no size/steps parameter; the state space is fixed at 10⁴).
 
 ## Test plan
 All files live in `days/day05/tests/`. Imports: `from days.day05.solution import solve`,

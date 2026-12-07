@@ -1,22 +1,22 @@
 flowchart TD
-    start(["launchd {hour:02d}:{minute:02d} · aoc-auto"]) --> sync["fast-forward master from origin"]
+    start(["launchd {hour:02d}:{minute:02d} · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
     sync --> days{{"each released day not yet run"}}
     days --> plan["plan · {plan_model}<br/>PLAN.md, examples, expected answers"]
     plan --> implement["implement · {impl_model}<br/>up to {max_rounds} rounds per part"]
-    implement --> check["aoc-check --diff: examples, brute force vs fast when planned, then the real input under {part_timeout_s:.0f} s"]
+    implement --> check["advent-of-code-check --diff: examples, brute force vs fast when planned, then the real input under {part_timeout_s:.0f} s"]
     check -->|wrong or slow| implement
-    check --> submit["the runner submits to AoC, never Claude"]
+    check --> submit["the runner submits to Advent of Code, never Claude"]
     submit -->|rejected| implement
     submit --> test_plan["test plan · {plan_model}"]
     test_plan --> tests["tests · {impl_model}"]
-    tests --> suite["aoc-test N: {kinds} kinds, coverage ≥ {day_coverage:.0f}%"]
+    tests --> suite["advent-of-code-test N: {kinds} kinds, coverage ≥ {day_coverage:.0f}%"]
     suite -->|red: up to {fix_rounds} fix rounds| tests
     tests -->|"STUCK: the plan is wrong"| replan["test planner checks the claim · {plan_model}<br/>corrects the test plan, up to {replan_rounds}×"]
     replan -->|corrected or explained| tests
-    replan -->|solution bug| repair["implementer fixes the bug · {impl_model}<br/>aoc-check must keep the accepted answers"]
+    replan -->|solution bug| repair["implementer fixes the bug · {impl_model}<br/>advent-of-code-check must keep the accepted answers"]
     repair -->|answers kept| tests
     repair -->|"answers changed or STUCK: solution restored"| mail
-    suite --> mutate["aoc-mutate N: ≥ {day_mutation:.0f}% of mutants caught"]
+    suite --> mutate["advent-of-code-mutation-test N: ≥ {day_mutation:.0f}% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
     mutate --> review["review · {review_model}<br/>separate fixer, up to {review_rounds} rounds, gate on HEAD + this day only"]
     review --> pull_request["PR day/NN: CI gate + AI review"]

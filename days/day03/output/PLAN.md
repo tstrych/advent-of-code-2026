@@ -84,7 +84,7 @@
   ex5 = 3 (2 unit + (0,1),(1,4),(4,3),(3,0) with side (1,3)), ex6 full 7×7 = 196 (given), ex7 = 6 (given).
 - Edge cases / traps: integer `//4` must be exact (assert-free; the sum is always divisible by 4); do not dedupe
   squares via sets of corners (unnecessary and slower); part1 stays axis-only and unchanged.
-- Verification: `uv run aoc-check 3 --examples` (all 7 examples, p1 + p2) · `uv run aoc-check 3 --diff` vs brute2:
+- Verification: `uv run advent-of-code-check 3 --examples` (all 7 examples, p1 + p2) · `uv run advent-of-code-check 3 --diff` vs brute2:
   yes · scale: none (no size/steps parameter; 1.7e6 ops).
 
 ## Test plan

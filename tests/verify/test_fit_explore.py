@@ -1,4 +1,4 @@
-"""aoc-scale's arithmetic (durations, exponent fit, acceleration, noise) and aoc-explore's capped output."""
+"""The scaling arithmetic (durations, exponent fit, acceleration, noise) and the explore command's capped output."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def test_points_below_the_noise_floor_are_dropped() -> None:
 
 @pytest.mark.unit
 def test_no_point_at_all_may_mean_too_slow() -> None:
-    """aoc-scale with no timing at all admits the part may already be too slow."""
+    """advent-of-code-measure-scaling with no timing at all admits the part may already be too slow."""
     probe = scale.Probe("n", 1, lambda _size: TimedOut())
     summary, passed = scale.summarize(probe, [CUT_TEXT_LINES], [], scale.NoTarget())
     assert summary.endswith("(or it's already too slow)")
@@ -89,7 +89,7 @@ def test_short_output_is_shown_whole() -> None:
 @pytest.mark.usefixtures("reread_verify_settings")
 def test_long_output_is_cut_with_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
     """Past explore_max_lines the output stops and says how big the full summary was."""
-    monkeypatch.setenv("AOC_VERIFY__EXPLORE_MAX_LINES", str(MAX_LINES))
+    monkeypatch.setenv("ADVENT_OF_CODE_VERIFY__EXPLORE_MAX_LINES", str(MAX_LINES))
     text = "\n".join(str(number) for number in range(CUT_TEXT_LINES))
     shown, note = explore.capped_output(text).rsplit("\n", 1)
     assert shown == "0\n1\n2"
@@ -98,7 +98,7 @@ def test_long_output_is_cut_with_a_note(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.fixture
 def explorable_day(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """aoc-explore runs tests/verify/toy_solution.py's explore() on an example in a scratch folder."""
+    """advent-of-code-explore-input runs tests/verify/toy_solution.py's explore() on an example in a scratch folder."""
     module_file = Path(toy_solution.__file__)
     (project_scratch / EXAMPLE).write_text(TOY_TEXT)
     monkeypatch.setattr(explore, "solution_files", lambda _day: SolutionFiles(module_file, module_file))
@@ -111,7 +111,7 @@ def explorable_day(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Pa
 @pytest.mark.usefixtures("explorable_day")
 def test_explore_prints_the_summary(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """A dict summary is pretty-printed."""
-    monkeypatch.setattr("sys.argv", ["aoc-explore", str(DAY), EXAMPLE])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-explore-input", str(DAY), EXAMPLE])
     explore.main()
     assert capsys.readouterr().out.strip() == "{'ints': 3, 'lines': 2}"
 
@@ -121,7 +121,7 @@ def test_explore_prints_the_summary(monkeypatch: pytest.MonkeyPatch, capsys: pyt
 def test_text_summary_is_printed_as_is(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """A str summary is printed without quotes."""
     monkeypatch.setattr(toy_solution, "explore", str.upper)
-    monkeypatch.setattr("sys.argv", ["aoc-explore", str(DAY), EXAMPLE])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-explore-input", str(DAY), EXAMPLE])
     explore.main()
     assert capsys.readouterr().out == TOY_TEXT.upper()
 

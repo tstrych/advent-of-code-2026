@@ -9,13 +9,13 @@ from urllib.request import Request
 import pytest
 
 from config.settings import settings
-from tools.aoc import api
+from tools.website import api
 
 FAKE_COOKIE = "fake-session-cookie"
 
 
 @dataclass
-class FakeAoc:
+class FakeWebsite:
     """Serves `pages` by path below the year's URL and records every request it was sent."""
 
     pages: dict[str, str] = field(default_factory=dict)
@@ -24,7 +24,7 @@ class FakeAoc:
     def __call__(self, request: Request, timeout: float) -> io.BytesIO:
         """The canned page for the request's path, as urlopen's response; KeyError for a path not planted."""
         self.requests.append(request)
-        assert timeout == settings().aoc.http_timeout_s
+        assert timeout == settings().website.http_timeout_s
         return io.BytesIO(self.pages[path_of(request)].encode())
 
     def paths(self) -> list[str]:
@@ -34,7 +34,7 @@ class FakeAoc:
 
 def year_url() -> str:
     """https://adventofcode.com/YEAR/ for the configured year."""
-    year = settings().aoc.year
+    year = settings().website.year
     return f"https://adventofcode.com/{year}/"
 
 
@@ -44,9 +44,9 @@ def path_of(request: Request) -> str:
 
 
 @pytest.fixture
-def fake_aoc(monkeypatch: pytest.MonkeyPatch) -> FakeAoc:
-    """Urlopen and find_session of tools.aoc.api replaced: no network, no real cookie is ever read."""
-    server = FakeAoc()
+def fake_website(monkeypatch: pytest.MonkeyPatch) -> FakeWebsite:
+    """Urlopen and find_session of tools.website.api replaced: no network, no real cookie is ever read."""
+    server = FakeWebsite()
     monkeypatch.setattr(api, "urlopen", server)
     monkeypatch.setattr(api, "find_session", lambda: FAKE_COOKIE)
     return server

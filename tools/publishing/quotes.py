@@ -1,4 +1,4 @@
-"""Verbatim puzzle text in a day's committed files (AoC asks that puzzle text is not redistributed).
+"""Verbatim puzzle text in a day's committed files (Advent of Code asks that puzzle text is not redistributed).
 
 Texts are compared with whitespace collapsed to single spaces, so re-wrapping a paragraph does not hide it. A run
 of settings().guard.quote_chars characters that the day's private input/puzzle.md also contains is a quote. Only

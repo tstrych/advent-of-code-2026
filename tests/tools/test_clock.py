@@ -1,4 +1,4 @@
-"""Unit, property and fuzz tests for tools/clock.py: AoC event time and timestamps read back from files."""
+"""Unit, property and fuzz tests for tools/clock.py: Advent of Code event time and timestamps read back from files."""
 
 from __future__ import annotations
 
@@ -24,20 +24,20 @@ moments = st.integers(min_value=FIRST_SECOND, max_value=LAST_SECOND).map(Instant
 
 @pytest.mark.unit
 class TestEventTime:
-    """Puzzles unlock at midnight on the AoC clock (UTC-5)."""
+    """Puzzles unlock at midnight on the Advent of Code clock (UTC-5)."""
 
-    def test_unlock_is_midnight_aoc_time(self) -> None:
+    def test_unlock_is_midnight_puzzle_time(self) -> None:
         """Day 5 of the default event unlocks at 05:00 UTC on 5 December 2026."""
         assert clock.unlock(DAY) == DAY_FIVE_UNLOCK
 
-    def test_aoc_time_shows_the_unlocked_day(self) -> None:
-        """At the unlock moment the AoC clock reads midnight of that day."""
-        on_aoc_clock = clock.aoc_time(clock.unlock(DAY))
-        assert (on_aoc_clock.day, on_aoc_clock.hour, on_aoc_clock.minute) == (DAY, 0, 0)
+    def test_puzzle_time_shows_the_unlocked_day(self) -> None:
+        """At the unlock moment the Advent of Code clock reads midnight of that day."""
+        on_puzzle_clock = clock.puzzle_time(clock.unlock(DAY))
+        assert (on_puzzle_clock.day, on_puzzle_clock.hour, on_puzzle_clock.minute) == (DAY, 0, 0)
 
     def test_one_second_earlier_is_the_previous_day(self) -> None:
-        """Just before the unlock the AoC clock is still on the day before."""
-        assert clock.aoc_time(clock.unlock(DAY) - ONE_SECOND).day == DAY - 1
+        """Just before the unlock the Advent of Code clock is still on the day before."""
+        assert clock.puzzle_time(clock.unlock(DAY) - ONE_SECOND).day == DAY - 1
 
 
 @pytest.mark.unit

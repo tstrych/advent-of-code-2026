@@ -1,9 +1,9 @@
 """Wall-clock time for the tools, built on `whenever` so a moment cannot lose its time zone.
 
-Absolute moments are `Instant`s (UTC); the AoC event clock is a fixed UTC offset (`settings().aoc`), in which
-every puzzle unlocks at midnight. Text read back from files goes through `parse_instant`, which fails with a
-TimestampError naming the value instead of guessing a zone. Elapsed-time measurement stays on
-`time.monotonic` / `time.perf_counter`, which is not wall-clock time.
+Absolute moments are `Instant`s (UTC); the Advent of Code event clock is a fixed UTC offset (`settings().website`), in
+which every puzzle unlocks at midnight. Text read back from files goes through `parse_instant`, which fails with a
+TimestampError naming the value instead of guessing a zone. Elapsed-time measurement stays on `time.monotonic` /
+`time.perf_counter`, which is not wall-clock time.
 """
 
 from __future__ import annotations
@@ -17,20 +17,20 @@ class TimestampError(ValueError):
     """A stored timestamp is garbled or has no UTC offset, so it names no single moment."""
 
 
-def aoc_offset() -> TimeDelta:
-    """AoC's clock: a fixed offset from UTC (UTC-5 by default)."""
-    return hours(settings().aoc.utc_offset_hours)
+def puzzle_offset() -> TimeDelta:
+    """Advent of Code's clock: a fixed offset from UTC (UTC-5 by default)."""
+    return hours(settings().website.utc_offset_hours)
 
 
-def aoc_time(moment: Instant) -> OffsetDateTime:
-    """`moment` on the AoC clock, where each puzzle unlocks at midnight."""
-    return moment.to_fixed_offset(aoc_offset())
+def puzzle_time(moment: Instant) -> OffsetDateTime:
+    """`moment` on the Advent of Code clock, where each puzzle unlocks at midnight."""
+    return moment.to_fixed_offset(puzzle_offset())
 
 
 def unlock(day: int) -> Instant:
-    """When `day`'s puzzle of the configured event unlocks: midnight AoC time."""
-    event = settings().aoc
-    return OffsetDateTime(event.year, event.month, day, offset=aoc_offset()).to_instant()
+    """When `day`'s puzzle of the configured event unlocks: midnight Advent of Code time."""
+    event = settings().website
+    return OffsetDateTime(event.year, event.month, day, offset=puzzle_offset()).to_instant()
 
 
 def parse_instant(text: str) -> Instant:

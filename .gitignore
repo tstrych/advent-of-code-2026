@@ -1,4 +1,4 @@
-# AoC asks that puzzle text and inputs are not redistributed
+# Advent of Code asks that puzzle text and inputs are not redistributed
 days/*/input/
 
 # local config, secrets and runtime state
@@ -11,6 +11,8 @@ days/*/input/
 .claude/hook-state.json
 .claude/settings.local.json
 logs/
+cold-read-prompt.md
+cold-read-answers.json
 
 # environment and tool caches
 .venv/

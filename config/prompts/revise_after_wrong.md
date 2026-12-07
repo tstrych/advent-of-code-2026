@@ -1,1 +1,1 @@
-AoC rejected {answer} for part {part}: {verdict}. Examples pass, so the plan has a wrong assumption about the REAL input. Use `uv run aoc-peek`, re-read the puzzle, find the edge case and revise the Part {part} section of output/PLAN.md. Planning only: no solution code.
+Advent of Code rejected {answer} for part {part}: {verdict}. Examples pass, so the plan has a wrong assumption about the REAL input. Use `uv run advent-of-code-input-stats`, re-read the puzzle, find the edge case and revise the Part {part} section of output/PLAN.md. Planning only: no solution code.

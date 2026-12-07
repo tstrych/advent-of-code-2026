@@ -1,4 +1,4 @@
-"""The per-day test phase: test plan → tests → aoc-test → fix rounds, with a fake Claude and a fake aoc-test."""
+"""The per-day test phase: test plan → tests → advent-of-code-test → fix rounds, all faked."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def run_phase(fake_claude: FakeClaude, fake_suite: FakeSuite, mode: RunMode = Ru
 
 
 def test_green_first_try_needs_no_fix_round() -> None:
-    """Opus plans, Sonnet writes, aoc-test is green: two Claude runs, one aoc-test run."""
+    """Opus plans, Sonnet writes, advent-of-code-test is green: two Claude runs, one advent-of-code-test run."""
     fake_claude, fake_suite = FakeClaude(), FakeSuite([green_summary()])
     suite = run_phase(fake_claude, fake_suite)
     pipeline = settings().pipeline
