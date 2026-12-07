@@ -12,14 +12,14 @@ from config.sections.automation import PipelineSettings
 from tools.answers import Part
 from tools.pipeline import ledger
 from tools.pipeline.review.phase import ReviewAgents
-from tools.pipeline.solver import PartSolver
+from tools.pipeline.solving.solver import PartSolver
 from tools.pipeline.suite.turns import SuiteAgents
 
 type SolvePart = Callable[[int, Part, PipelineSettings, ledger.RunMode], ledger.Solved | ledger.Stuck]
 
 
 def solve_part(day: int, part: Part, pipeline: PipelineSettings, mode: ledger.RunMode) -> ledger.Solved | ledger.Stuck:
-    """Plan → implement → verify → submit rounds for one part (tools.pipeline.solver.PartSolver)."""
+    """Plan → implement → verify → submit rounds for one part (tools.pipeline.solving.solver.PartSolver)."""
     return PartSolver(day, part, pipeline, mode).solve()
 
 

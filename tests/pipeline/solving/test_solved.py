@@ -17,7 +17,7 @@ from tools.answers import Part
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import NewSession
 from tools.pipeline.ledger import RunMode, Seconds, Solved
-from tools.pipeline.solver import PartSolver
+from tools.pipeline.solving.solver import PartSolver
 from tools.website.attempts import Verdict
 
 pytestmark = pytest.mark.functional

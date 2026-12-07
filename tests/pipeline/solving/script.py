@@ -13,7 +13,7 @@ from tools.answers import Part
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.ledger import RunMode, Solved, Stuck
-from tools.pipeline.solver import PartSolver
+from tools.pipeline.solving.solver import PartSolver
 from tools.process import Completed
 from tools.runner.wire import Answered, RunOutcome
 from tools.website.attempts import Outcome, Verdict

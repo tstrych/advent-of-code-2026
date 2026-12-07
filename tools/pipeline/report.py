@@ -22,7 +22,7 @@ from tools.pipeline.review.outcome import (
     review_section_lines,
     review_subject_tags,
 )
-from tools.pipeline.solver import plan_command
+from tools.pipeline.solving.solver import plan_command
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, red_digest, suite_section_lines, suite_subject_tags
 from tools.publishing import github, pull_request
 

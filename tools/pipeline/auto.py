@@ -10,15 +10,15 @@
   advent-of-code-nightly 3 --rerun      re-solve a solved day: nothing submitted, no e-mail; answers are checked
                                         against the ones Advent of Code accepted, then the day is published
 
-Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus plans the
-tests, Sonnet writes them until `advent-of-code-test N` is green; not on --no-submit or with a stuck part), reviewed
-(tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to pipeline.review_rounds fix
-rounds; not on --no-submit), reported, recorded in usage, published (only with a green suite and a clean review) and
-e-mailed. Submissions are made by the runner, not by Claude, so the LLM can never spam Advent of Code. The email reports
-the round each part was solved in, or the reason plus history. Exit 1 when any processed day has a stuck part; no Advent
-of Code session cookie stops with how to set one up. Config: `settings().pipeline` (models, budget, timeouts, grace) and
-`settings().website` (event days and timezone), overridable with ADVENT_OF_CODE_PIPELINE__* / ADVENT_OF_CODE_WEBSITE__*
-in the environment or .env.
+Each day is scaffolded, solved part by part (tools.pipeline.solving.solver), tested (tools.pipeline.suite.phase:
+Opus plans the tests, Sonnet writes them until `advent-of-code-test N` is green; not on --no-submit or with a stuck
+part), reviewed (tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to
+pipeline.review_rounds fix rounds; not on --no-submit), reported, recorded in usage, published (only with a green
+suite and a clean review) and e-mailed. Submissions are made by the runner, not by Claude, so the LLM can never spam
+Advent of Code. The email reports the round each part was solved in, or the reason plus history. Exit 1 when any
+processed day has a stuck part; no Advent of Code session cookie stops with how to set one up.
+Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().website` (event days and timezone),
+overridable with ADVENT_OF_CODE_PIPELINE__* / ADVENT_OF_CODE_WEBSITE__* in the environment or .env.
 """
 
 from __future__ import annotations
