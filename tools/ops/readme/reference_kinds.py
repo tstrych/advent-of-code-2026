@@ -42,12 +42,20 @@ def looks_like_path(span: str, top_level: frozenset[str]) -> bool:
     return " " not in span and first in top_level and bool(rest or span.endswith(suffixes))
 
 
+def ignore_query(span: str) -> str:
+    """The concrete path to ask git about: placeholders filled in, a folder's trailing slash kept.
+
+    A folder-only pattern (`days/*/input/`) matches a path that does not exist only when it ends in a slash.
+    """
+    concrete = as_glob(span).replace("*", "x")
+    return f"{concrete}/" if span.endswith("/") else concrete
+
+
 def path_exists(span: str) -> bool:
     """The path (placeholders as globs) matches a file or folder, or git ignores it."""
-    globbed = as_glob(span)
-    if any(project_root().glob(globbed)):
+    if any(project_root().glob(as_glob(span))):
         return True
-    return git("check-ignore", "-q", "--no-index", globbed.replace("*", "x")).succeeded
+    return git("check-ignore", "-q", "--no-index", ignore_query(span)).succeeded
 
 
 def is_module_span(span: str) -> bool:
