@@ -21,12 +21,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: can the reader run? (claude-code-action only runs a workflow identical to the one on master)
+        id: runnable
+        run: |
+          if git diff --quiet origin/master -- .github/workflows/cold-read.yml; then
+            echo "reader=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::cold read skipped: this change edits the cold-read workflow itself, which runs once it is on master"
+            echo "reader=no" >> "$GITHUB_OUTPUT"
+          fi
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.runnable.outputs.reader == 'yes'
       - run: uv sync --locked
+        if: steps.runnable.outputs.reader == 'yes'
       - name: write the reader prompt (questions only, never the expected answers)
+        if: steps.runnable.outputs.reader == 'yes'
         run: uv run advent-of-code-cold-read prompt
       - name: a small model reads only README.md and CLAUDE.md and answers
+        if: steps.runnable.outputs.reader == 'yes'
         uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -38,4 +52,5 @@ jobs:
             --allowedTools "Read(./cold-read-prompt.md),Read(./README.md),Read(./CLAUDE.md),Edit(./cold-read-answers.json)"
             --disallowedTools "Read(./config/**),Grep,Glob,Bash"
       - name: score the answers
+        if: steps.runnable.outputs.reader == 'yes'
         run: uv run advent-of-code-cold-read score cold-read-answers.json
