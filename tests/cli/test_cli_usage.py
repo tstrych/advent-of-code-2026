@@ -1,4 +1,4 @@
-"""Every aoc-* command, given bad arguments, prints its usage and names the problem, and exits non-zero.
+"""Every advent-of-code-* command, given bad arguments, prints its usage and names the problem, and exits non-zero.
 
 Each case is refused by argument parsing alone, so nothing is fetched, published, scheduled or sent.
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli.test_scripts_smoke import console_scripts
+from tools.ops.readme.commands import console_scripts
 from tools.process import Completed, run_in_root_within
 from tools.runtime import python_executable
 
@@ -29,22 +29,22 @@ type Refused = tuple[tuple[str, ...], str]
 def bad_arguments() -> dict[str, Refused]:
     """Script -> (arguments its parser refuses, the text of the error naming the problem)."""
     return {
-        "aoc": (("fetch", "1"), "invalid choice: 'fetch'"),
-        "aoc-new": REFUSED_DAY,
-        "aoc-check": REFUSED_OPTION,
-        "aoc-scale": (("1",), "required: part"),
-        "aoc-peek": REFUSED_DAY,
-        "aoc-explore": REFUSED_DAY,
-        "aoc-schedule": (("restart",), "invalid choice: 'restart'"),
-        "aoc-publish": REFUSED_DAY,
-        "aoc-guard": REFUSED_OPTION,
-        "aoc-lint": (("--max", "many"), "invalid int value: 'many'"),
-        "aoc-auto": (("--no-submit", "--rerun"), "not allowed with argument --no-submit"),
-        "aoc-notify": (("subject only",), "required: body"),
-        "aoc-test": REFUSED_OPTION,
-        "aoc-mutate": REFUSED_DAY,
-        "aoc-diagram": REFUSED_OPTION,
-        "aoc-remove": (("3",), "required: paths"),
+        "advent-of-code-site": (("fetch", "1"), "invalid choice: 'fetch'"),
+        "advent-of-code-new-day": REFUSED_DAY,
+        "advent-of-code-check": REFUSED_OPTION,
+        "advent-of-code-measure-scaling": (("1",), "required: part"),
+        "advent-of-code-input-stats": REFUSED_DAY,
+        "advent-of-code-explore-input": REFUSED_DAY,
+        "advent-of-code-schedule": (("restart",), "invalid choice: 'restart'"),
+        "advent-of-code-publish": REFUSED_DAY,
+        "advent-of-code-secret-guard": REFUSED_OPTION,
+        "advent-of-code-lint": (("--max", "many"), "invalid int value: 'many'"),
+        "advent-of-code-nightly": (("--no-submit", "--rerun"), "not allowed with argument --no-submit"),
+        "advent-of-code-notify": (("subject only",), "required: body"),
+        "advent-of-code-test": REFUSED_OPTION,
+        "advent-of-code-mutation-test": REFUSED_DAY,
+        "advent-of-code-readme": REFUSED_OPTION,
+        "advent-of-code-remove": (("3",), "required: paths"),
     }
 
 
@@ -68,4 +68,4 @@ def test_bad_arguments_are_explained(script: str) -> None:
 
 def test_every_script_is_covered() -> None:
     """A new console script needs a bad-arguments case here."""
-    assert sorted(bad_arguments()) == console_scripts()
+    assert sorted(bad_arguments()) == sorted(console_scripts())

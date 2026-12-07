@@ -12,7 +12,7 @@ from config.sections.solving import Section
 
 
 class PipelineSettings(Section):
-    """aoc-auto: models, budgets, rounds and what the headless agents may run."""
+    """advent-of-code-nightly: models, budgets, rounds and what the headless agents may run."""
 
     plan_model: str = "claude-opus-5-5"
     impl_model: str = "claude-sonnet-5-5"
@@ -51,14 +51,14 @@ class PipelineSettings(Section):
         "Write",
         "Glob",
         "Grep",
-        "Bash(uv run aoc-check:*)",
-        "Bash(uv run aoc-scale:*)",
-        "Bash(uv run aoc-peek:*)",
-        "Bash(uv run aoc-explore:*)",
-        "Bash(uv run aoc-lint:*)",
-        "Bash(uv run aoc-test:*)",
-        "Bash(uv run aoc-mutate:*)",
-        "Bash(uv run aoc-remove:*)",
+        "Bash(uv run advent-of-code-check:*)",
+        "Bash(uv run advent-of-code-measure-scaling:*)",
+        "Bash(uv run advent-of-code-input-stats:*)",
+        "Bash(uv run advent-of-code-explore-input:*)",
+        "Bash(uv run advent-of-code-lint:*)",
+        "Bash(uv run advent-of-code-test:*)",
+        "Bash(uv run advent-of-code-mutation-test:*)",
+        "Bash(uv run advent-of-code-remove:*)",
     )
     denied_tools: tuple[str, ...] = (
         "Bash(uv add:*)",
@@ -84,7 +84,7 @@ class SmtpSecurity(StrEnum):
 class MailSettings(Section):
     """SMTP delivery. Values here (from .env) win over the ones in the optional external `env_file`."""
 
-    env_file: Path = Path("~/.config/aoc/smtp.env")
+    env_file: Path = Path("~/.config/advent-of-code/smtp.env")
     smtp_host: str = "smtp.gmail.com"
     smtp_port: PositiveInt = 465
     security: SmtpSecurity = SmtpSecurity.SSL
@@ -96,9 +96,9 @@ class MailSettings(Section):
 
 
 class ScheduleSettings(Section):
-    """The launchd job: 05:30 local time is 23:30 AoC time, after the human head start."""
+    """The launchd job: 05:30 local time is 23:30 Advent of Code time, after the human head start."""
 
-    label: str = "com.aoc.auto"
+    label: str = "com.advent-of-code.nightly"
     hour: int = 5
     minute: int = 30
     launch_agents: Path = Path("~/Library/LaunchAgents")

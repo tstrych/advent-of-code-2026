@@ -1,6 +1,6 @@
-"""The test phase's `aoc-test N` run: the tests.json it writes, a crash that writes none, and a timeout.
+"""The test phase's `advent-of-code-test N` run: the tests.json it writes, a crash that writes none, and a timeout.
 
-aoc-test never runs: a stand-in for run_in_root_within plays it, writing tests.json into a scratch day.
+advent-of-code-test never runs: a stand-in for run_in_root_within plays it, writing tests.json into a scratch day.
 """
 
 from __future__ import annotations
@@ -16,19 +16,19 @@ from config.settings import settings
 from tests.pipeline.fakes import green_summary
 from tools.day_files import output_files
 from tools.kinds import SuiteSummary
-from tools.pipeline.suite.aoc_test import run_aoc_test
+from tools.pipeline.suite.advent_of_code_test import run_advent_of_code_test
 from tools.process import Completed, Expired
 
 pytestmark = pytest.mark.component
 
 DAY = 3
-RUNNER = "tools.pipeline.suite.aoc_test.run_in_root_within"
+RUNNER = "tools.pipeline.suite.advent_of_code_test.run_in_root_within"
 CRASH = "ImportError: cannot import name 'part1'"
 
 
 @dataclass(frozen=True)
-class FakeAocTest:
-    """Plays `aoc-test DAY`: exits with `status`, printing CRASH, and writes `summary` to tests.json if it `writes`."""
+class FakeAdventOfCodeTest:
+    """Plays `advent-of-code-test DAY`: exits `status`, prints CRASH, writes `summary` to tests.json on `writes`."""
 
     status: int
     summary: SuiteSummary
@@ -43,27 +43,27 @@ class FakeAocTest:
         return Completed(tuple(command), self.status, "", CRASH)
 
 
-def aoc_test_expired(command: Sequence[str], timeout_s: float) -> Expired:
-    """aoc-test hit its limit."""
+def advent_of_code_test_expired(command: Sequence[str], timeout_s: float) -> Expired:
+    """advent-of-code-test hit its limit."""
     return Expired(tuple(command), timeout_s)
 
 
-def run_with(monkeypatch: pytest.MonkeyPatch, fake: FakeAocTest) -> SuiteSummary:
-    """run_aoc_test with `fake` in place of the subprocess."""
+def run_with(monkeypatch: pytest.MonkeyPatch, fake: FakeAdventOfCodeTest) -> SuiteSummary:
+    """run_advent_of_code_test with `fake` in place of the subprocess."""
     monkeypatch.setattr(RUNNER, fake)
-    return run_aoc_test(DAY)
+    return run_advent_of_code_test(DAY)
 
 
 def test_green_run_reads_tests_json(monkeypatch: pytest.MonkeyPatch, scratch_paths: Path) -> None:
     """A passing run returns the summary it wrote."""
-    assert run_with(monkeypatch, FakeAocTest(0, green_summary())) == green_summary()
+    assert run_with(monkeypatch, FakeAdventOfCodeTest(0, green_summary())) == green_summary()
     assert output_files(DAY).tests_summary.is_relative_to(scratch_paths)
 
 
 @pytest.mark.usefixtures("scratch_paths")
 def test_failing_exit_turns_the_summary_red(monkeypatch: pytest.MonkeyPatch) -> None:
     """A green tests.json from a run that exited non-zero is red."""
-    summary = run_with(monkeypatch, FakeAocTest(1, green_summary()))
+    summary = run_with(monkeypatch, FakeAdventOfCodeTest(1, green_summary()))
     assert not summary["green"]
     assert summary["coverage"] == green_summary()["coverage"]
 
@@ -71,21 +71,21 @@ def test_failing_exit_turns_the_summary_red(monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.usefixtures("scratch_paths")
 def test_stale_tests_json_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tests.json left by an earlier run is deleted first, so a crash shows as "wrote no tests.json"."""
-    run_with(monkeypatch, FakeAocTest(0, green_summary()))
-    summary = run_with(monkeypatch, FakeAocTest(1, green_summary(), writes=False))
+    run_with(monkeypatch, FakeAdventOfCodeTest(0, green_summary()))
+    summary = run_with(monkeypatch, FakeAdventOfCodeTest(1, green_summary(), writes=False))
     assert not summary["green"]
-    assert summary["failures"] == [f"aoc-test {DAY} wrote no tests.json: {CRASH}"]
+    assert summary["failures"] == [f"advent-of-code-test {DAY} wrote no tests.json: {CRASH}"]
 
 
 @pytest.mark.usefixtures("scratch_paths")
 def test_timeout_is_red(monkeypatch: pytest.MonkeyPatch) -> None:
-    """aoc-test killed at the suite timeout gives an empty red summary saying so."""
-    monkeypatch.setattr(RUNNER, aoc_test_expired)
+    """advent-of-code-test killed at the suite timeout gives an empty red summary saying so."""
+    monkeypatch.setattr(RUNNER, advent_of_code_test_expired)
     timeout = settings().pipeline.suite_timeout_s
-    summary = run_aoc_test(DAY)
+    summary = run_advent_of_code_test(DAY)
     assert summary == {
         "green": False,
         "kinds": {},
         "coverage": 0,
-        "failures": [f"aoc-test {DAY} timed out after {timeout:.0f}s"],
+        "failures": [f"advent-of-code-test {DAY} timed out after {timeout:.0f}s"],
     }

@@ -1,4 +1,4 @@
-"""The scratch toy day every aoc-check test here runs against."""
+"""The scratch toy day every advent-of-code-check test here runs against."""
 
 from __future__ import annotations
 

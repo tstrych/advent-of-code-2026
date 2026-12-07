@@ -1,13 +1,13 @@
-"""The per-day test phase, run once both parts are solved: test plan → tests → aoc-test → fix rounds.
+"""The per-day test phase, run once both parts are solved: test plan → tests → advent-of-code-test → fix rounds.
 
-Opus writes the `## Test plan` (`test_plan_command`), Sonnet writes the tests (`test_command`), then the runner
-itself runs `aoc-test N`. While the suite is red, Sonnet gets up to `settings().testing.fix_rounds` more turns in
-the same session with the failure summary (config/prompts/test_fix.md). A writer that replies STUCK goes to Opus,
-up to `settings().testing.replan_rounds` times (config/prompts/test_replan.md): Opus corrects the test plan or
-explains it, and the writer continues from that reply. When Opus confirms a solution bug instead, the implementer
-gets one fix turn (config/prompts/test_solution_bug.md, tools.pipeline.suite.repair): `aoc-check` must still give
-the accepted answers, otherwise the solution is restored and the phase ends red. Every run goes to the ledger, so
-its cost, tokens and agent-log record land under the TEST_PLAN / TEST_IMPLEMENT / IMPLEMENT roles.
+Opus writes the `## Test plan` (`test_plan_command`), Sonnet writes the tests (`test_command`), then the runner itself
+runs `advent-of-code-test N`. While the suite is red, Sonnet gets up to `settings().testing.fix_rounds` more turns in
+the same session with the failure summary (config/prompts/test_fix.md). A writer that replies STUCK goes to Opus, up to
+`settings().testing.replan_rounds` times (config/prompts/test_replan.md): Opus corrects the test plan or explains it,
+and the writer continues from that reply. When Opus confirms a solution bug instead, the implementer gets one fix turn
+(config/prompts/test_solution_bug.md, tools.pipeline.suite.repair): `advent-of-code-check` must still give the accepted
+answers, otherwise the solution is restored and the phase ends red. Every run goes to the ledger, so its cost, tokens
+and agent-log record land under the TEST_PLAN / TEST_IMPLEMENT / IMPLEMENT roles.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def excerpt(reply: ClaudeRun, pipeline: PipelineSettings) -> str:
 
 
 class SuitePhase:
-    """Test plan → tests → aoc-test → fix rounds for one solved day."""
+    """Test plan → tests → advent-of-code-test → fix rounds for one solved day."""
 
     def __init__(self, day: int, pipeline: PipelineSettings, agents: SuiteAgents) -> None:
         """Set up a fresh ledger for the day's test phase, run by `agents`."""
@@ -91,7 +91,7 @@ class SuitePhase:
         return self._ask(replanned_instruction, turns.round_number, Role.TEST_IMPLEMENT)
 
     def _repair(self, planner_reply: ClaudeRun, turns: WriterTurns) -> ClaudeRun | Because:
-        """The implementer fixes the confirmed bug; unless aoc-check still passes, the solution is put back."""
+        """The implementer fixes the confirmed bug; unless the check still passes, the solution is put back."""
         bug = excerpt(planner_reply, self._pipeline)
         snapshot = SolutionSnapshot.of_day(self.day)
         repair = self._ask(repair_prompt(self.day, bug), turns.round_number, Role.IMPLEMENT)
@@ -99,7 +99,7 @@ class SuitePhase:
             snapshot.restore()
             log(f"day{self.day:02d} tests round {turns.round_number}: repair failed, solution restored")
             return Because(f"solution bug not repaired, solution restored: {bug} | {excerpt(repair, self._pipeline)}")
-        log(f"day{self.day:02d} tests round {turns.round_number}: solution repaired, aoc-check passes")
+        log(f"day{self.day:02d} tests round {turns.round_number}: solution repaired, advent-of-code-check passes")
         return self._ask(
             repaired_prompt(self.day, excerpt(repair, self._pipeline)), turns.round_number, Role.TEST_IMPLEMENT
         )

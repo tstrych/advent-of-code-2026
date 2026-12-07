@@ -1,4 +1,4 @@
-"""`aoc-mutate DAY`: prints the day's mutation line and exits 1 below the floor."""
+"""`advent-of-code-mutation-test DAY`: prints the day's mutation line and exits 1 below the floor."""
 
 from __future__ import annotations
 
@@ -37,10 +37,10 @@ class PlannedMutation:
 
 
 def run_cli(monkeypatch: pytest.MonkeyPatch, planned: PlannedMutation) -> None:
-    """aoc-mutate DAY with mutate_day and exit_with replaced."""
+    """advent-of-code-mutation-test DAY with mutate_day and exit_with replaced."""
     monkeypatch.setattr("tools.pipeline.suite.mutation.mutate_day", planned)
     monkeypatch.setattr("tools.pipeline.suite.mutation.exit_with", mutate_exit)
-    monkeypatch.setattr("sys.argv", ["aoc-mutate", str(DAY)])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-mutation-test", str(DAY)])
     main()
 
 

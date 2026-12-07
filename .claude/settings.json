@@ -1,14 +1,14 @@
 {
   "permissions": {
     "allow": [
-      "Bash(uv run aoc-check:*)",
-      "Bash(uv run aoc-scale:*)",
-      "Bash(uv run aoc-peek:*)",
-      "Bash(uv run aoc-explore:*)",
-      "Bash(uv run aoc-lint:*)",
-      "Bash(uv run aoc-new:*)",
-      "Bash(uv run aoc input:*)",
-      "Bash(uv run aoc puzzle:*)",
+      "Bash(uv run advent-of-code-check:*)",
+      "Bash(uv run advent-of-code-measure-scaling:*)",
+      "Bash(uv run advent-of-code-input-stats:*)",
+      "Bash(uv run advent-of-code-explore-input:*)",
+      "Bash(uv run advent-of-code-lint:*)",
+      "Bash(uv run advent-of-code-new-day:*)",
+      "Bash(uv run advent-of-code-site input:*)",
+      "Bash(uv run advent-of-code-site puzzle:*)",
       "Bash(head:*)",
       "Bash(wc:*)"
     ],
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/aoc_hook.py post",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quality_hooks.py post",
             "timeout": 90
           }
         ]
@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/aoc_hook.py stop",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quality_hooks.py stop",
             "timeout": 600
           }
         ]

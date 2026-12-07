@@ -1,14 +1,15 @@
 """Publish a day to GitHub as a pull request: solution, plan and agent log on success, the status e-mail always.
 
-usage: aoc-publish DAY   (manual re-publish of days/dayNN after hand edits; refused while `aoc-test DAY` is red)
+usage: advent-of-code-publish DAY
+  manual re-publish of days/dayNN after hand edits; refused while `advent-of-code-test DAY` is red
 
-Each publish commits locally, pushes a fresh day/NN-<timestamp> branch and opens a PR whose body is the e-mail;
-CI runs the gate on it and merges it when green (see tools/publishing/pull_request.py).
+Each publish commits locally, pushes a fresh day/NN-<timestamp> branch and opens a PR whose body is the e-mail; CI runs
+the gate on it and merges it when green (see tools/publishing/pull_request.py).
 
-Everything lives in the day folder: solution/ (code), output/ (PLAN.md, AGENT_LOG.md, answers,
-attempts, emails/). input/ is git-ignored, so puzzle text, examples and the input never leave the
-machine. On failure only the e-mail is committed. Every commit passes aoc-guard first: anything
-blocked is unstaged and reported, and nothing is pushed.
+Everything lives in the day folder: solution/ (code), output/ (PLAN.md, AGENT_LOG.md, answers, attempts, emails/).
+input/ is git-ignored, so puzzle text, examples and the input never leave the machine. On failure only the e-mail is
+committed. Every commit passes advent-of-code-secret-guard first: anything blocked is unstaged and reported, and nothing
+is pushed.
 """
 
 from __future__ import annotations
@@ -36,11 +37,11 @@ def _first_line(completed: Completed) -> str:
 
 
 def verification(day: int) -> str:
-    """Fresh `aoc-check` and `aoc-lint` lines for the day."""
+    """Fresh `advent-of-code-check` and `advent-of-code-lint` lines for the day."""
     check = _first_line(run_in_root(check_command([day])))
     solution_folder = repo_relative(solution_dir(day))
     lint = _first_line(run_in_root(quality_command([solution_folder], "--no-fix")))
-    return f"Verification at publish time:\n  aoc-check: {check}\n  aoc-lint: {lint}"
+    return f"Verification at publish time:\n  advent-of-code-check: {check}\n  advent-of-code-lint: {lint}"
 
 
 def archive_email(day: int, subject: str, body: str) -> Path:
@@ -72,7 +73,7 @@ def _commit_and_open(day: int, paths: list[str], message: str, body_file: Path) 
     if findings:
         git("reset", "-q", "--", *paths)
         shown = "; ".join(map(str, findings[: publishing.shown_findings]))
-        return f"NOT published, aoc-guard blocked {len(findings)} finding(s): {shown}"
+        return f"NOT published, advent-of-code-secret-guard blocked {len(findings)} finding(s): {shown}"
     committed = git("commit", "-q", "-m", message, "-m", publishing.trailer)
     if not committed.succeeded:
         return f"NOT published, git commit failed: {committed.stderr.strip() or committed.stdout.strip()}"
@@ -95,28 +96,30 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
 
 @dataclass(frozen=True)
 class GreenSuite:
-    """`aoc-test DAY` passed."""
+    """`advent-of-code-test DAY` passed."""
 
 
 @dataclass(frozen=True)
 class RedSuite:
-    """`aoc-test DAY` failed; `verdict` is its one-line summary."""
+    """`advent-of-code-test DAY` failed; `verdict` is its one-line summary."""
 
     verdict: str
 
 
 def suite_before_publishing(day: int) -> GreenSuite | RedSuite:
-    """`aoc-test DAY` run afresh: the same check the pipeline gates publishing on."""
+    """`advent-of-code-test DAY` run afresh: the same check the pipeline gates publishing on."""
     suite = run_in_root(day_tests_command(day))
     if suite.succeeded:
         return GreenSuite()
-    verdict_lines = suite.stdout.strip().splitlines() or [f"aoc-test {day} exited {suite.status}"]
+    verdict_lines = suite.stdout.strip().splitlines() or [f"advent-of-code-test {day} exited {suite.status}"]
     return RedSuite(verdict_lines[-1])
 
 
 def main() -> None:
     """CLI entry point: commit and push days/dayNN as it is now, unless the day's test suite is red."""
-    parser = argparse.ArgumentParser(prog="aoc-publish", description="Commit and push days/dayNN as it is now.")
+    parser = argparse.ArgumentParser(
+        prog="advent-of-code-publish", description="Commit and push days/dayNN as it is now."
+    )
     parser.add_argument("day", type=int)
     day: int = parser.parse_args().day
     match suite_before_publishing(day):

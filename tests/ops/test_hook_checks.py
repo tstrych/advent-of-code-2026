@@ -1,4 +1,4 @@
-"""The checks the Claude Code hook (.claude/hooks/aoc_hook.py) runs: only failures are reported, a hang is one.
+"""The checks the Claude Code hook (.claude/hooks/quality_hooks.py) runs: only failures are reported, a hang is one.
 
 The hook imports these functions; here they run in-process with the command runner replaced, so nothing is spawned.
 """
@@ -17,9 +17,9 @@ type Call = tuple[tuple[str, ...], float]
 Check = hook_checks.Check
 
 TIMEOUT_S = 5.0
-PASSING = Check(["uv", "run", "aoc-check", "1"], TIMEOUT_S, "fix the examples")
-FAILING = Check(["uv", "run", "aoc-lint", "days"], TIMEOUT_S, "make the gate clean")
-HANGING = Check(["uv", "run", "aoc-test", "2"], TIMEOUT_S, "the suite is too slow")
+PASSING = Check(["uv", "run", "advent-of-code-check", "1"], TIMEOUT_S, "fix the examples")
+FAILING = Check(["uv", "run", "advent-of-code-lint", "days"], TIMEOUT_S, "make the gate clean")
+HANGING = Check(["uv", "run", "advent-of-code-test", "2"], TIMEOUT_S, "the suite is too slow")
 LONG_REPORT = "head of a long report\nthe middle of the report\nquality: 3 issues\n"
 TAIL_CHARS = 18
 
@@ -58,7 +58,7 @@ def test_run_check_passes_status_and_output(runner: FakeRunner) -> None:
 @pytest.mark.unit
 def test_timeout_counts_as_a_failure(runner: FakeRunner) -> None:
     """A killed command fails with the tool and its first argument named, plus "hook timeout"."""
-    assert hook_checks.run_check(HANGING.command, TIMEOUT_S) == (1, "run aoc-test hook timeout")
+    assert hook_checks.run_check(HANGING.command, TIMEOUT_S) == (1, "run advent-of-code-test hook timeout")
     assert runner.calls == [(tuple(HANGING.command), TIMEOUT_S)]
 
 
@@ -67,7 +67,7 @@ def test_timeout_counts_as_a_failure(runner: FakeRunner) -> None:
 def test_only_failed_checks_are_reported() -> None:
     """Passing checks vanish; each failure gives its whole output followed by its hint, in check order."""
     reported = hook_checks.failures((PASSING, FAILING, HANGING))
-    assert reported == [LONG_REPORT.strip(), FAILING.hint, "run aoc-test hook timeout", HANGING.hint]
+    assert reported == [LONG_REPORT.strip(), FAILING.hint, "run advent-of-code-test hook timeout", HANGING.hint]
 
 
 @pytest.mark.unit

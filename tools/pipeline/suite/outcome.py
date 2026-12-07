@@ -1,8 +1,8 @@
 """The test phase's outcome and how the report shows it: per-kind tallies, coverage and the verdict.
 
-A suite is GREEN only when `aoc-test N` passed, every required kind has a passing test and coverage reaches the
-floor; anything else is RED, and a red day is not published. A phase that never ran (dry run, stuck part) is
-SKIPPED and does not block publishing.
+A suite is GREEN only when `advent-of-code-test N` passed, every required kind has a passing test and coverage reaches
+the floor; anything else is RED, and a red day is not published. A phase that never ran (dry run, stuck part) is SKIPPED
+and does not block publishing.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ class SuiteStatus(StrEnum):
 
 @dataclass(frozen=True)
 class SuiteOutcome:
-    """Outcome of one day's test phase: the last aoc-test summary plus what the phase spent."""
+    """Outcome of one day's test phase: the last advent-of-code-test summary plus what the phase spent."""
 
     status: SuiteStatus
     reason: PhaseReason

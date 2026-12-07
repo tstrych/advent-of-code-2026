@@ -1,11 +1,11 @@
 """Send a status email over SMTP (e.g. a Gmail bot account with an app password).
 
-The SMTP settings are `settings().mail` (AOC_MAIL__* in the environment or .env) merged with the optional
+The SMTP settings are `settings().mail` (ADVENT_OF_CODE_MAIL__* in the environment or .env) merged with the optional
 dotenv file at `settings().mail.env_file`, kept outside the repo, whose keys are unprefixed:
-SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_TO / MAIL_FROM. Non-empty AOC_MAIL__* values win
+SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_TO / MAIL_FROM. Non-empty ADVENT_OF_CODE_MAIL__* values win
 over the file. Nothing secret is copied into this repo.
 
-  aoc-notify "subject" "body"      (test it)
+  advent-of-code-notify "subject" "body"      (test it)
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def _blank(setting: object) -> bool:
 
 
 def mail_settings() -> MailSettings:
-    """The SMTP settings: explicit non-empty AOC_MAIL__* values, else the external env file, else the defaults."""
+    """The SMTP settings: non-empty ADVENT_OF_CODE_MAIL__* values, else the external env file, else defaults."""
     configured = settings().mail
     smtp_file = SmtpFile(configured.env_file.expanduser())
     explicit = {name for name in configured.model_fields_set if not _blank(getattr(configured, name))}
@@ -69,7 +69,7 @@ def send(subject: str, body: str) -> bool:
         warn(f"[email not configured] {subject}\n{body}")
         return False
     message = EmailMessage()
-    message["From"] = mail.mail_from or f"AoC bot <{mail.smtp_user}>"
+    message["From"] = mail.mail_from or f"Advent of Code bot <{mail.smtp_user}>"
     message["To"] = mail.mail_to
     message["Subject"] = subject
     message.set_content(body)
@@ -82,7 +82,7 @@ def send(subject: str, body: str) -> bool:
 
 
 def main() -> None:
-    """CLI entry point: aoc-notify SUBJECT BODY."""
+    """CLI entry point: advent-of-code-notify SUBJECT BODY."""
     parser = argparse.ArgumentParser(description="Send a test status e-mail.")
     parser.add_argument("subject")
     parser.add_argument("body")

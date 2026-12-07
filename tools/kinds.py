@@ -1,4 +1,4 @@
-"""Test kinds and the per-day test summary that `aoc-test N` writes and the pipeline reads.
+"""Test kinds and the per-day test summary that `advent-of-code-test N` writes and the pipeline reads.
 
 Every test carries exactly one kind marker (`pytestmark = pytest.mark.unit`, or a decorator). The summary lives
 in days/dayNN/output/tests.json: whether the run was green, outcome counts per kind, line coverage of the day's
@@ -47,7 +47,7 @@ class KindTally(TypedDict):
 
 
 class SuiteSummary(TypedDict):
-    """One `aoc-test N` run of a day's tests."""
+    """One `advent-of-code-test N` run of a day's tests."""
 
     green: bool
     kinds: dict[str, KindTally]

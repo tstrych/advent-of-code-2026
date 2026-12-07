@@ -10,15 +10,15 @@ from tests.pipeline.solving.script import (
     REAL_SECONDS,
     RUN_COST_USD,
     SolverScript,
-    aoc_outcome,
     quick_pipeline,
+    website_outcome,
 )
 from tools.answers import Part
-from tools.aoc.attempts import Verdict
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import NewSession
 from tools.pipeline.ledger import RunMode, Seconds, Solved
 from tools.pipeline.solver import PartSolver
+from tools.website.attempts import Verdict
 
 pytestmark = pytest.mark.functional
 
@@ -76,13 +76,13 @@ def test_dry_run_never_submits(script: SolverScript) -> None:
 
 
 def test_rerun_checks_offline(script: SolverScript) -> None:
-    """A re-run compares with the accepted answer instead of contacting AoC."""
+    """A re-run compares with the accepted answer instead of contacting Advent of Code."""
     outcome = solve(Part.ONE, RunMode.RERUN)
     assert script.submissions == [(ANSWER, True)]
     assert "checked against the accepted answer" in outcome.spend.history[-1]
 
 
 def test_already_solved_counts_as_solved(script: SolverScript) -> None:
-    """AoC's "already solved" ends the part like a right answer."""
-    script.verdicts = [aoc_outcome(Verdict.ALREADY_SOLVED)]
+    """Advent of Code's "already solved" ends the part like a right answer."""
+    script.verdicts = [website_outcome(Verdict.ALREADY_SOLVED)]
     assert solve(Part.ONE, RunMode.SUBMIT).round_number == 1

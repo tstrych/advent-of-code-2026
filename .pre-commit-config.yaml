@@ -10,16 +10,16 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-      - id: aoc-guard
-        name: no secrets, inputs or home paths staged (aoc-guard)
-        entry: uv run aoc-guard
+      - id: advent-of-code-secret-guard
+        name: no secrets, inputs or home paths staged (advent-of-code-secret-guard)
+        entry: uv run advent-of-code-secret-guard
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-      - id: aoc-guard-all
-        name: no secrets, inputs or home paths in any tracked file (aoc-guard --all)
-        entry: uv run aoc-guard --all
+      - id: advent-of-code-secret-guard-all
+        name: no secrets, inputs or home paths in any tracked file (advent-of-code-secret-guard --all)
+        entry: uv run advent-of-code-secret-guard --all
         language: system
         pass_filenames: false
         always_run: true
@@ -54,29 +54,29 @@ repos:
         entry: shellcheck
         language: system
         types: [shell]
-      - id: aoc-diagram
-        name: README diagrams regenerated from the code (aoc-diagram)
-        entry: uv run aoc-diagram
+      - id: advent-of-code-readme
+        name: README diagrams regenerated from the code (advent-of-code-readme)
+        entry: uv run advent-of-code-readme
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-      - id: aoc-diagram-check
-        name: README diagrams match the code (aoc-diagram --check)
-        entry: uv run aoc-diagram --check
+      - id: advent-of-code-readme-check
+        name: README diagrams match the code (advent-of-code-readme --check)
+        entry: uv run advent-of-code-readme --check
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-push]
-      - id: aoc-lint
-        name: quality gate (aoc-lint, whole repo)
-        entry: uv run aoc-lint
+      - id: advent-of-code-lint
+        name: quality gate (advent-of-code-lint, whole repo)
+        entry: uv run advent-of-code-lint
         language: system
         pass_filenames: false
         always_run: true
-      - id: aoc-test
-        name: test suite with kinds, runtime types and coverage floor (aoc-test)
-        entry: uv run aoc-test
+      - id: advent-of-code-test
+        name: test suite with kinds, runtime types and coverage floor (advent-of-code-test)
+        entry: uv run advent-of-code-test
         language: system
         pass_filenames: false
         always_run: true

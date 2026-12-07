@@ -1,4 +1,4 @@
-"""One minimal violation per aoc-lint stage: the modules planted in a toy day and the code the stage reports.
+"""One minimal violation per advent-of-code-lint stage: the modules planted in a toy day and the code the stage reports.
 
 The toy day lives in an isolated project copy (tests/isolation.py).
 
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+
+from config.settings import settings
 
 LONG_MODULE_LINES = 210
 WIDE_PACKAGE_MODULES = 9
@@ -49,6 +51,11 @@ def _long_module() -> str:
 
 def _wide_package() -> dict[str, str]:
     return {f"part_{index}": f'"""Module {index} of a package too wide."""\n' for index in range(WIDE_PACKAGE_MODULES)}
+
+
+def retired_word() -> str:
+    """The first retired abbreviation, spelled as the settings spell it."""
+    return next(iter(settings().lint.retired_names))
 
 
 def path_canaries() -> Mapping[str, Canary]:
@@ -106,5 +113,6 @@ def repo_canaries() -> Mapping[str, Canary]:
             },
             "NAME002",
         ),
+        "ret ": Canary({"retired": f'"""The {retired_word()} client."""\n'}, "RET001"),
         "deps": Canary({"undeclared": '"""Undeclared package."""\n\nimport canary_missing_package\n'}, "DEP001"),
     }

@@ -26,7 +26,7 @@ hypothesis_settings.register_profile(
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """--answers-day N (repeatable): tests/test_days.py checks only these days; `aoc-test N` passes its day."""
+    """--answers-day N (repeatable): tests/test_days.py checks only these; `advent-of-code-test N` passes its day."""
     parser.addoption(
         settings().testing.answers_day_option,
         action="append",
@@ -45,10 +45,10 @@ def project_scratch() -> Iterator[Path]:
 
 @pytest.fixture
 def scratch_days(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """The days folder moved into a scratch folder (AOC_PATHS__DAYS) for one test; returns that folder."""
+    """The days folder moved into a scratch folder (ADVENT_OF_CODE_PATHS__DAYS) for one test; returns that folder."""
     days = project_scratch / settings().paths.days
     days.mkdir()
-    monkeypatch.setenv("AOC_PATHS__DAYS", str(days))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__DAYS", str(days))
     settings.cache_clear()
     yield days
     settings.cache_clear()
@@ -64,7 +64,7 @@ def isolated_project(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> 
     forget_git_location(monkeypatch)
     project = IsolatedProject.copied_to(project_scratch)
     monkeypatch.setenv("PYTHONPATH", str(project.root))
-    monkeypatch.setenv("AOC_PATHS__DAYS", str(project.root / settings().paths.days))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__DAYS", str(project.root / settings().paths.days))
     settings.cache_clear()
     yield project
     settings.cache_clear()

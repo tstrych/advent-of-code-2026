@@ -1,4 +1,4 @@
-"""The aoc-auto entry point: flags pick the run mode, the base branch is synced, and a stuck part exits 1."""
+"""advent-of-code-nightly: flags pick the run mode, the base branch is synced, and a stuck part exits 1."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def run_main(monkeypatch: pytest.MonkeyPatch, recorder: RequestRecorder, *argume
     """auto.main with `arguments` on the command line, run_requested and exit_with replaced."""
     monkeypatch.setattr(auto, "run_requested", recorder)
     monkeypatch.setattr(auto, "exit_with", auto_exit)
-    monkeypatch.setattr("sys.argv", ["aoc-auto", *arguments])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-nightly", *arguments])
     auto.main()
 
 
@@ -94,7 +94,7 @@ def test_flags_pick_day_and_mode(
 
 
 def test_stuck_part_exits_one(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Any processed day with a stuck part makes aoc-auto exit 1."""
+    """Any processed day with a stuck part makes advent-of-code-nightly exit 1."""
     stuck = Stuck("no plan", 1, NotMeasured(), Spend())
     stuck_day = stub_day_report({Part.ONE: SolvedEarlier("1"), Part.TWO: stuck})
     recorder = RequestRecorder([solved_report(), stuck_day])

@@ -54,22 +54,22 @@ dev = [
 ]
 
 [project.scripts]
-aoc = "tools.aoc.api:main"
-aoc-new = "tools.ops.new_day:main"
-aoc-check = "tools.verify.check:main"
-aoc-scale = "tools.verify.scale:main"
-aoc-peek = "tools.verify.peek:main"
-aoc-explore = "tools.verify.explore:main"
-aoc-schedule = "tools.ops.schedule:main"
-aoc-publish = "tools.publishing.github:main"
-aoc-guard = "tools.publishing.guard:main"
-aoc-lint = "tools.lint.quality:main"
-aoc-auto = "tools.pipeline.auto:main"
-aoc-notify = "tools.ops.notify:main"
-aoc-test = "tools.verify.testing:main"
-aoc-mutate = "tools.pipeline.suite.mutation:main"
-aoc-diagram = "tools.ops.diagram:main"
-aoc-remove = "tools.ops.remove:main"
+advent-of-code-site = "tools.website.api:main"
+advent-of-code-new-day = "tools.ops.new_day:main"
+advent-of-code-check = "tools.verify.check:main"
+advent-of-code-measure-scaling = "tools.verify.scale:main"
+advent-of-code-input-stats = "tools.verify.peek:main"
+advent-of-code-explore-input = "tools.verify.explore:main"
+advent-of-code-schedule = "tools.ops.schedule:main"
+advent-of-code-publish = "tools.publishing.github:main"
+advent-of-code-secret-guard = "tools.publishing.guard:main"
+advent-of-code-lint = "tools.lint.quality:main"
+advent-of-code-nightly = "tools.pipeline.auto:main"
+advent-of-code-notify = "tools.ops.notify:main"
+advent-of-code-test = "tools.verify.testing:main"
+advent-of-code-mutation-test = "tools.pipeline.suite.mutation:main"
+advent-of-code-readme = "tools.ops.readme.blocks:main"
+advent-of-code-remove = "tools.ops.remove:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -78,7 +78,7 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["config", "lib", "tools", "days"]
 
-# ---------------------------------------------------------------- quality gate (aoc-lint)
+# ---------------------------------------------------------------- quality gate (advent-of-code-lint)
 [tool.ruff]
 line-length = 120
 target-version = "py315"
@@ -145,7 +145,7 @@ convention = "pep257"
 "tools/process.py" = ["TID251"]
 "lib/parsing.py" = ["TID251"]
 "tools/publishing/guard.py" = ["TID251"]
-# INP001: a hook script run by path and a text template copied by aoc-new; neither is ever imported.
+# INP001: a hook script run by path and a text template copied by advent-of-code-new-day; neither is ever imported.
 ".claude/hooks/*" = ["INP001"]
 "tools/template/*" = ["ANN401", "INP001"]
 # S311: random is used for reproducible test-input generation, never for secrets.
@@ -156,7 +156,7 @@ convention = "pep257"
 "days/*/solution/test_*.py" = ["S101", "S311"]
 "days/conftest.py" = ["S101"]
 # S310: urlopen only ever receives https://adventofcode.com/... built from constants.
-"tools/aoc/api.py" = ["S310"]
+"tools/website/api.py" = ["S310"]
 
 [tool.vulture]
 paths = ["lib", "tools", "days", ".claude/hooks"]
@@ -196,7 +196,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-# A day's coverage (aoc-test N) counts its solution modules only: not the planner's explore.py, not its tests.
+# A day's coverage (advent-of-code-test N) counts its solution modules only: not the planner's explore.py, not its tests.
 omit = ["*/solution/explore.py", "*/solution/test_*.py"]
 patch = ["subprocess"]
 

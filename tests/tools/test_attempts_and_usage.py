@@ -1,4 +1,4 @@
-"""Unit, component and property tests for tools/ bookkeeping: the AoC attempts log and token usage accounting."""
+"""Unit, component and property tests for tools/ bookkeeping: the attempts log and token usage accounting."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from hypothesis import strategies as st
 from whenever import Instant
 
 from tools.answers import Part
-from tools.aoc import attempts
 from tools.day_files import OutputFiles
 from tools.pipeline.accounting import usage
+from tools.website import attempts
 
 LOG_DAY = 3
 OPUS = "claude-opus"
@@ -137,7 +137,9 @@ class TestAttemptLog:
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
         assert attempt_log.offline_verdict(Part.TWO, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
-        assert str(attempt_log.offline_verdict(Part.TWO, "8")) == "wrong (differs from the answer AoC accepted)"
+        assert (
+            str(attempt_log.offline_verdict(Part.TWO, "8")) == "wrong (differs from the answer Advent of Code accepted)"
+        )
         assert str(attempt_log.offline_verdict(Part.ONE, "70")).startswith("rejected: no accepted answer")
 
 

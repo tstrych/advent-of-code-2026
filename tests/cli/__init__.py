@@ -1,1 +1,1 @@
-"""Tests of the aoc-* command-line entry points."""
+"""Tests of the advent-of-code-* command-line entry points."""

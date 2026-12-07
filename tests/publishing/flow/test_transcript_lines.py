@@ -94,5 +94,5 @@ def test_unknown_blocks_are_skipped() -> None:
 
 def test_project_key_is_the_root_with_dashes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Claude Code's folder name replaces every non-ASCII-alphanumeric character of the root path with a dash."""
-    monkeypatch.setattr(transcripts, "project_root", lambda: Path("/srv/build/aoc_2026.é"))
-    assert transcripts.project_key() == "-srv-build-aoc-2026--"
+    monkeypatch.setattr(transcripts, "project_root", lambda: Path("/srv/build/advent_of_code_2026.é"))
+    assert transcripts.project_key() == "-srv-build-advent-of-code-2026--"

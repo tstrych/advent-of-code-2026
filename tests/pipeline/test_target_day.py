@@ -1,4 +1,4 @@
-"""Which AoC day the unattended run targets at a given moment."""
+"""Which Advent of Code day the unattended run targets at a given moment."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ class TestTargetDay:
     @pytest.mark.usefixtures("fresh_settings")
     def test_nothing_after_the_last_day(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """last_day is the final target; the day after it is outside the event."""
-        monkeypatch.setenv("AOC_AOC__LAST_DAY", str(LAST_DAY))
+        monkeypatch.setenv("ADVENT_OF_CODE_WEBSITE__LAST_DAY", str(LAST_DAY))
         settings.cache_clear()
         pipeline = settings().pipeline
         assert event_days.target_day(pipeline, ready(LAST_DAY)) == LAST_DAY

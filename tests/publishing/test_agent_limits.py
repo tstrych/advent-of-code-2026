@@ -14,9 +14,20 @@ from tools.pipeline.review.phase import reviewer_settings
 
 pytestmark = pytest.mark.penetration
 
-SAFE_BASH = ("Bash(uv run aoc-check:", "Bash(uv run aoc-scale:", "Bash(uv run aoc-peek:", "Bash(uv run aoc-explore:")
-GATE_BASH = ("Bash(uv run aoc-lint:", "Bash(uv run aoc-test:", "Bash(uv run aoc-mutate:", "Bash(head:", "Bash(wc:")
-DAY_FILES_BASH = ("Bash(uv run aoc-remove:",)
+SAFE_BASH = (
+    "Bash(uv run advent-of-code-check:",
+    "Bash(uv run advent-of-code-measure-scaling:",
+    "Bash(uv run advent-of-code-input-stats:",
+    "Bash(uv run advent-of-code-explore-input:",
+)
+GATE_BASH = (
+    "Bash(uv run advent-of-code-lint:",
+    "Bash(uv run advent-of-code-test:",
+    "Bash(uv run advent-of-code-mutation-test:",
+    "Bash(head:",
+    "Bash(wc:",
+)
+DAY_FILES_BASH = ("Bash(uv run advent-of-code-remove:",)
 SAME_REPO_ONLY = "github.event.pull_request.head.repo.full_name == github.repository"
 CLAUDE_ACTION = "anthropics/claude-code-action@"
 
@@ -47,7 +58,7 @@ def test_every_run_is_capped_in_dollars() -> None:
 
 
 def test_agents_can_run_only_the_day_tools() -> None:
-    """No shell beyond aoc-* checks, head, wc and aoc-remove: no git, no rm, no submit, no publish, no network."""
+    """No shell beyond the advent-of-code-* checks, head and wc: no git, no rm, no submit, no publish, no network."""
     bash = [tool for tool in settings().pipeline.allowed_tools if tool.startswith("Bash(")]
     assert all(tool.startswith(SAFE_BASH + GATE_BASH + DAY_FILES_BASH) for tool in bash)
 

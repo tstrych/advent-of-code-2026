@@ -1,4 +1,4 @@
-"""aoc-check part outcomes: ok, unverified, FAIL, SLOW, ERR and TODO entries on the day line."""
+"""advent-of-code-check part outcomes: ok, unverified, FAIL, SLOW, ERR and TODO entries on the day line."""
 
 from __future__ import annotations
 

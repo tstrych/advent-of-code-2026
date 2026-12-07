@@ -1,4 +1,4 @@
-"""Solving a day: where things live, the AoC event, its clock, and the limits every solution run is held to."""
+"""Solving a day: where things live, the event and its clock, and the limits every solution run is held to."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ class PathSettings(Section):
     day_tests: str = "tests"
 
 
-class AocSettings(Section):
+class WebsiteSettings(Section):
     """The Advent of Code event and its HTTP API."""
 
     year: PositiveInt = 2026
@@ -47,10 +47,10 @@ class AocSettings(Section):
     last_day: PositiveInt = 12
     month: PositiveInt = 12
     utc_offset_hours: int = -5
-    user_agent: str = "personal-aoc-helper (python urllib)"
+    user_agent: str = "personal-advent-of-code-helper (python urllib)"
     session: SecretStr = SecretStr("")
-    session_file: Path = Path("~/.config/aoc/session")
-    keychain_service: str = "aoc-session"
+    session_file: Path = Path("~/.config/advent-of-code/session")
+    keychain_service: str = "advent-of-code-session"
     keychain_tool: str = "security"
     http_timeout_s: PositiveFloat = 30
     chars_per_token: PositiveInt = 4
@@ -71,7 +71,7 @@ class LimitSettings(Section):
 
 
 class VerifySettings(Section):
-    """Output caps of aoc-explore / aoc-peek and the thresholds of aoc-scale."""
+    """Output caps of the input explore/stats commands and the thresholds of advent-of-code-measure-scaling."""
 
     explore_max_lines: PositiveInt = 40
     explore_max_chars: PositiveInt = 4000

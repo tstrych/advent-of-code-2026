@@ -1,6 +1,6 @@
 """Mutation testing of one day: how many deliberately broken versions of its solution its tests catch.
 
-usage: aoc-mutate DAY
+usage: advent-of-code-mutation-test DAY
   Copies the project's code, the test plugins and days/dayNN (inputs included, all git-ignored) into a scratch folder,
   points mutmut at that day's solution package with its own suite plus tests/test_days.py, and writes
   days/dayNN/output/mutation.json. Prints one line, e.g. `day02 mutation 53/54 caught (98%) | survived: colors...`,
@@ -181,7 +181,7 @@ def mutate_day(day: int) -> MutationReport:
 
 def main() -> None:
     """CLI entry point: mutation-test one day, print its line, exit 1 below the floor."""
-    parser = argparse.ArgumentParser(prog="aoc-mutate", description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="advent-of-code-mutation-test", description=__doc__, allow_abbrev=False)
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     parser.add_argument("day", type=int)
     day = parser.parse_args().day

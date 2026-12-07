@@ -23,9 +23,9 @@ TOTAL = 87.5
 @pytest.fixture
 def floors(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A floor of 80%, a 5-point ratchet margin and one exception of 50% for tools/excepted.py."""
-    monkeypatch.setenv("AOC_TESTING__MODULE_COVERAGE_FLOOR", str(FLOOR))
-    monkeypatch.setenv("AOC_TESTING__COVERAGE_RATCHET_MARGIN", str(MARGIN))
-    monkeypatch.setenv("AOC_TESTING__MODULE_COVERAGE_EXCEPTIONS", json.dumps({EXCEPTED: EXCEPTION_FLOOR}))
+    monkeypatch.setenv("ADVENT_OF_CODE_TESTING__MODULE_COVERAGE_FLOOR", str(FLOOR))
+    monkeypatch.setenv("ADVENT_OF_CODE_TESTING__COVERAGE_RATCHET_MARGIN", str(MARGIN))
+    monkeypatch.setenv("ADVENT_OF_CODE_TESTING__MODULE_COVERAGE_EXCEPTIONS", json.dumps({EXCEPTED: EXCEPTION_FLOOR}))
     settings.cache_clear()
     yield
     settings.cache_clear()
@@ -84,7 +84,7 @@ def test_outgrown_exception_must_be_raised(project_scratch: Path) -> None:
 @pytest.mark.usefixtures("floors")
 def test_exception_of_unmeasured_module_is_stale(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An exception naming a module the report does not measure must go."""
-    monkeypatch.setenv("AOC_TESTING__MODULE_COVERAGE_EXCEPTIONS", json.dumps({UNMEASURED: EXCEPTION_FLOOR}))
+    monkeypatch.setenv("ADVENT_OF_CODE_TESTING__MODULE_COVERAGE_EXCEPTIONS", json.dumps({UNMEASURED: EXCEPTION_FLOOR}))
     settings.cache_clear()
     path = report(project_scratch, {WELL_COVERED: FLOOR})
     assert coverage_shortfalls(path) == [f"{UNMEASURED} has a coverage exception but is not measured: remove it"]

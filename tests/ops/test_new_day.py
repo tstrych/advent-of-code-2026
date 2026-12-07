@@ -1,4 +1,4 @@
-"""aoc-new DAY: the scaffold is created once, and AoC is asked for the input and puzzle only with a session."""
+"""advent-of-code-new-day DAY: the scaffold is created once; input and puzzle are fetched only with a session."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from tools.aoc import api, cookie
 from tools.day_files import input_files, output_files, solution_files
 from tools.ops import new_day
+from tools.website import api, cookie
 
 DAY = 7
 FAKE_COOKIE = "fake-session-cookie"
@@ -18,7 +18,7 @@ DAY_FOLDER = "days/day07"
 
 @dataclass
 class FetchSpy:
-    """Stands in for api.fetch_input / api.fetch_puzzle: records what was fetched, writing the puzzle as AoC would."""
+    """Stands in for api.fetch_input / api.fetch_puzzle: records what was fetched, writes the puzzle like the site."""
 
     fetched: list[str] = field(default_factory=list)
 
@@ -34,12 +34,12 @@ class FetchSpy:
 
 def scaffold_without_session() -> str:
     """Stands in for find_session when nothing is configured."""
-    raise cookie.NoSessionError("no AoC session")
+    raise cookie.NoSessionError("no Advent of Code session")
 
 
 @pytest.fixture
 def fetches(monkeypatch: pytest.MonkeyPatch) -> FetchSpy:
-    """The AoC fetches replaced by a spy; the session lookup finds a fake cookie."""
+    """The Advent of Code fetches replaced by a spy; the session lookup finds a fake cookie."""
     spy = FetchSpy()
     monkeypatch.setattr(api, "fetch_input", spy.input)
     monkeypatch.setattr(api, "fetch_puzzle", spy.puzzle)
@@ -75,8 +75,8 @@ def test_without_session_nothing_is_fetched(
 @pytest.mark.functional
 @pytest.mark.usefixtures("scratch_days")
 def test_cli_scaffolds_from_the_templates(fetches: FetchSpy, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`aoc-new DAY` fills the templates with the two-digit day and writes an answers.json of nulls."""
-    monkeypatch.setattr("sys.argv", ["aoc-new", str(DAY)])
+    """`advent-of-code-new-day DAY` fills the templates with the two-digit day and writes an answers.json of nulls."""
+    monkeypatch.setattr("sys.argv", ["advent-of-code-new-day", str(DAY)])
     new_day.main()
     assert solution_files(DAY).solve.read_text().startswith('"""Day 07 ')
     answers = json.loads(output_files(DAY).answers.read_text())

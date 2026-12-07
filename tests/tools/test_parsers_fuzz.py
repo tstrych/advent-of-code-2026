@@ -1,4 +1,4 @@
-"""Random and malformed text into the parsers of outside input: AoC pages, AoC replies and hook events."""
+"""Random and malformed text into the parsers of outside input: website pages and replies, and hook events."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from hypothesis import settings as hypothesis_settings
 from hypothesis import strategies as st
 
 from config.settings import project_root
-from tools.aoc import reply
-from tools.aoc.article import ArticleToMarkdown
-from tools.aoc.attempts import Verdict
 from tools.day_files import day_dir
 from tools.ops.hook_state import DayEdit, EditedFile, OtherEdit, RepoEdit, edited_paths
+from tools.website import reply
+from tools.website.article import ArticleToMarkdown
+from tools.website.attempts import Verdict
 
 pytestmark = pytest.mark.fuzz
 

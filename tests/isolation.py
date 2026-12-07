@@ -2,7 +2,7 @@
 
 Each copy lives in its own folder under settings().testing.scratch_root, which git ignores, so the whole-repo tools
 of this checkout (deptry, tach, typos) never see what a test plants there; it is its own git repository and is
-removed after the test. In-process code reaches its days through AOC_PATHS__DAYS. Commands run inside it with
+removed after the test. In-process code reaches its days through ADVENT_OF_CODE_PATHS__DAYS. Commands run inside it with
 `python -P` (the working directory is not put on sys.path) and PYTHONPATH set to the copy, so there
 config.settings.project_root() is the copy: its days, its pyproject.toml, its working directory. Two concurrent or
 randomly ordered runs therefore never share a day folder, and neither sees the other's canaries.

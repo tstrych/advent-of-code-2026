@@ -57,7 +57,7 @@ def scan_staged(monkeypatch: pytest.MonkeyPatch, staged: dict[str, str], secrets
 @pytest.fixture
 def forbidden_input_as_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Settings that (wrongly) list a puzzle input among the guard's fixtures."""
-    monkeypatch.setenv("AOC_GUARD__FIXTURE_PATHS", f'["{FORBIDDEN_INPUT}"]')
+    monkeypatch.setenv("ADVENT_OF_CODE_GUARD__FIXTURE_PATHS", f'["{FORBIDDEN_INPUT}"]')
     settings.cache_clear()
     yield
     settings.cache_clear()
@@ -107,10 +107,10 @@ class TestGuard:
 
     def test_env_example_is_committable_but_scanned(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """.env.example passes the path check yet a real secret value inside it is still caught."""
-        example = "# AOC_AOC__YEAR=2026\n"
+        example = "# ADVENT_OF_CODE_WEBSITE__YEAR=2026\n"
         staged = {ENV_EXAMPLE: example, ENV_FILE: example}
         assert scan_staged(monkeypatch, staged, []) == [f"{ENV_FILE} forbidden file"]
-        with_secret = {ENV_EXAMPLE: f"{example}AOC_AOC__SESSION={PLANTED_VALUE}\n"}
+        with_secret = {ENV_EXAMPLE: f"{example}ADVENT_OF_CODE_WEBSITE__SESSION={PLANTED_VALUE}\n"}
         assert scan_staged(monkeypatch, with_secret, [PLANTED_VALUE]) == [f"{ENV_EXAMPLE}:2 known secret value"]
 
     def test_forbidden_file(self, monkeypatch: pytest.MonkeyPatch) -> None:

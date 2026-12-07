@@ -1,21 +1,16 @@
-"""The README's diagrams, generated from what the repository really is, so they cannot drift from it.
+"""The README's diagrams block, drawn from the settings, tach.toml, the hook config and the workflows.
 
-usage: aoc-diagram [--check]
-  Rewrites the block between settings().diagram's markers in README.md: the nightly run and the floors and limits
-  table (config/diagrams/nightly.mmd and floors.md filled from the settings), the architecture (tach.toml's modules
-  and allowed imports, transitive arrows left out) and where the gate runs (prek hooks per git stage, workflows).
-  Exit 1 when the README changed (the commit hook then stops so the new README is staged) or, with --check, when
-  it is out of date.
+The nightly run and the floors and limits table are config/diagrams templates filled from the settings; the
+architecture is tach.toml's modules and allowed imports (transitive arrows left out); the gate map lists the prek
+hooks per git stage and the workflows.
 """
 
 from __future__ import annotations
 
-import argparse
 import tomllib
 from collections.abc import Iterator, Mapping
 
 from config.settings import project_root, settings
-from tools.runtime import exit_with
 
 
 def filled(template: str) -> str:
@@ -53,7 +48,7 @@ def filled(template: str) -> str:
 
 def module_graph() -> dict[str, set[str]]:
     """tach.toml's modules, each with the modules it may import."""
-    source = project_root() / settings().diagram.architecture_source
+    source = project_root() / settings().readme.architecture_source
     declared = tomllib.loads(source.read_text())["modules"]
     return {module["path"]: set(module["depends_on"]) for module in declared}
 
@@ -92,14 +87,14 @@ def architecture() -> str:
 
 
 def declared_stages(config_text: str) -> dict[str, list[str]]:
-    """Each hook id with its git stages: its `stages:` line, else every stage in settings().diagram.git_stages."""
+    """Each hook id with its git stages: its `stages:` line, else every stage in settings().readme.git_stages."""
     hook_stages: dict[str, list[str]] = {}
     hook_ids: list[str] = []
     for line in config_text.splitlines():
         key, _, rest = line.strip().removeprefix("- ").partition(": ")
         if key == "id":
             hook_ids.append(rest.strip())
-            hook_stages[hook_ids[-1]] = list(settings().diagram.git_stages)
+            hook_stages[hook_ids[-1]] = list(settings().readme.git_stages)
         elif key == "stages" and hook_ids:
             listed = rest.strip("[] ").split(",")
             hook_stages[hook_ids[-1]] = [stage.strip() for stage in listed]
@@ -108,8 +103,8 @@ def declared_stages(config_text: str) -> dict[str, list[str]]:
 
 def hooks_by_stage() -> dict[str, list[str]]:
     """Prek hook ids per git stage, in the order the hook config lists them."""
-    source = project_root() / settings().diagram.hooks_source
-    stages: dict[str, list[str]] = {stage: [] for stage in settings().diagram.git_stages}
+    source = project_root() / settings().readme.hooks_source
+    stages: dict[str, list[str]] = {stage: [] for stage in settings().readme.git_stages}
     for hook, named in declared_stages(source.read_text()).items():
         for stage in named:
             stages.setdefault(stage, []).append(hook)
@@ -124,51 +119,19 @@ def gate_map() -> str:
         lines.extend(
             (f'    subgraph {subgraph}["git {stage}"]', f'        {subgraph}_hooks["{" · ".join(hooks)}"]', "    end")
         )
-    workflows = sorted((project_root() / settings().diagram.workflows_folder).glob("*.yml"))
+    workflows = sorted((project_root() / settings().readme.workflows_folder).glob("*.yml"))
     names = " · ".join(workflow.stem for workflow in workflows)
     lines.extend(('    subgraph ci["GitHub Actions"]', f'        ci_workflows["{names}"]', "    end"))
     return "\n".join(lines)
 
 
 def diagrams_block() -> str:
-    """The whole generated block, markers included."""
-    marks = settings().diagram
+    """The diagrams block's body: four titled sections."""
+    marks = settings().readme
     sections = (
         ("How a night works", f"```mermaid\n{filled(marks.nightly_template)}\n```"),
         ("Architecture: who may import whom (tach)", f"```mermaid\n{architecture()}\n```"),
         ("Where the gate runs", f"```mermaid\n{gate_map()}\n```"),
         ("Floors and limits (from config/)", filled(marks.floors_template)),
     )
-    body = "\n\n".join(f"#### {title}\n\n{section}" for title, section in sections)
-    return f"{marks.start_marker}\n{body}\n{marks.end_marker}"
-
-
-def updated_readme(readme: str) -> str:
-    """The README with its generated block replaced (ValueError when the markers are missing)."""
-    marks = settings().diagram
-    head, start, rest = readme.partition(marks.start_marker)
-    _, end, tail = rest.partition(marks.end_marker)
-    if not (start and end):
-        raise ValueError(f"README needs the lines {marks.start_marker!r} and {marks.end_marker!r}")
-    return f"{head}{diagrams_block()}{tail}"
-
-
-def main() -> None:
-    """CLI entry point: regenerate (or with --check only compare) the README's diagrams; exit 1 when they differ."""
-    parser = argparse.ArgumentParser(prog="aoc-diagram", description=__doc__, allow_abbrev=False)
-    parser.formatter_class = argparse.RawDescriptionHelpFormatter
-    parser.add_argument("--check", action="store_true", help="only report whether the README is up to date")
-    check_only = parser.parse_args().check
-    readme_path = project_root() / settings().diagram.readme
-    readme = readme_path.read_text()
-    fresh = updated_readme(readme)
-    if fresh == readme:
-        exit_with(0)
-    if not check_only:
-        readme_path.write_text(fresh)
-    print(f"{settings().diagram.readme}: diagrams {'out of date, run aoc-diagram' if check_only else 'regenerated'}")
-    exit_with(1)
-
-
-if __name__ == "__main__":
-    main()
+    return "\n\n".join(f"#### {title}\n\n{section}" for title, section in sections)

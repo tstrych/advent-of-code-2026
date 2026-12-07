@@ -61,9 +61,9 @@ def test_failing_gate_is_red_with_its_tail(monkeypatch: pytest.MonkeyPatch) -> N
     """A non-zero exit is red and keeps only the last gate_output_chars of the output."""
     keep = settings().pipeline.gate_output_chars
     padding = "y" * keep
-    run = gate_with(monkeypatch, gate_exiting(1, f"{padding}aoc-lint....Failed"))
+    run = gate_with(monkeypatch, gate_exiting(1, f"{padding}advent-of-code-lint....Failed"))
     assert not run.green
-    assert run.output.endswith("aoc-lint....Failed")
+    assert run.output.endswith("advent-of-code-lint....Failed")
     assert len(run.output) == keep
 
 

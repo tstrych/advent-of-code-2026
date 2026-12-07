@@ -46,7 +46,7 @@ def test_modes_are_the_cli_choices() -> None:
 
 @pytest.mark.unit
 def test_todo_part_is_reported_not_timed() -> None:
-    """A part that raises NotImplementedError stops aoc-scale with TODO instead of a 0s timing."""
+    """A part that raises NotImplementedError stops advent-of-code-measure-scaling with TODO instead of a 0s timing."""
     probe = Probe("n", BUDGET_S, lambda _size: wire.Todo())
     with pytest.raises(NoFitError, match="TODO"):
         measure(probe, list(SIZES))

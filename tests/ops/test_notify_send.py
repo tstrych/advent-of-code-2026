@@ -1,7 +1,7 @@
 """Which SMTP settings win, and what send() does when mail is unconfigured, delivered or failing.
 
-Every AOC_MAIL__* value is set by the test and the external file is a scratch file, so no real SMTP setting is
-read; delivery is replaced, so nothing is ever sent.
+Every ADVENT_OF_CODE_MAIL__* value is set by the test and the external file is a scratch file, so no real SMTP setting
+is read; delivery is replaced, so nothing is ever sent.
 """
 
 from __future__ import annotations
@@ -32,15 +32,15 @@ UNUSED_KEYS = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_TO"
 
 @pytest.fixture
 def mail_environment(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """Every AOC_MAIL__* field set (host and port non-empty, the rest blank); returns the external file's path."""
+    """Every ADVENT_OF_CODE_MAIL__* field set (host and port non-empty, the rest blank); returns the external file."""
     env_file = project_scratch / "smtp.env"
     for key in UNUSED_KEYS:
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("AOC_MAIL__ENV_FILE", str(env_file))
-    monkeypatch.setenv("AOC_MAIL__SMTP_HOST", EXPLICIT_HOST)
-    monkeypatch.setenv("AOC_MAIL__SMTP_PORT", str(EXPLICIT_PORT))
+    monkeypatch.setenv("ADVENT_OF_CODE_MAIL__ENV_FILE", str(env_file))
+    monkeypatch.setenv("ADVENT_OF_CODE_MAIL__SMTP_HOST", EXPLICIT_HOST)
+    monkeypatch.setenv("ADVENT_OF_CODE_MAIL__SMTP_PORT", str(EXPLICIT_PORT))
     for blank in ("SMTP_USER", "SMTP_PASSWORD", "MAIL_TO", "MAIL_FROM"):
-        monkeypatch.setenv(f"AOC_MAIL__{blank}", "")
+        monkeypatch.setenv(f"ADVENT_OF_CODE_MAIL__{blank}", "")
     settings.cache_clear()
     yield env_file
     settings.cache_clear()
@@ -126,7 +126,7 @@ def test_configured_mail_is_addressed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert notify.send(SUBJECT, BODY)
     message = spy.sent[0]
     headers = (message["From"], message["To"], message["Subject"])
-    assert headers == (f"AoC bot <{FILE_USER}>", RECIPIENT, SUBJECT)
+    assert headers == (f"Advent of Code bot <{FILE_USER}>", RECIPIENT, SUBJECT)
     assert message.get_content().strip() == BODY
 
 
@@ -147,10 +147,10 @@ def test_delivery_failure_is_reported_not_raised(
 
 @pytest.mark.functional
 def test_cli_says_whether_it_sent(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """`aoc-notify SUBJECT BODY` passes both on and prints "sent" or "not sent"."""
+    """`advent-of-code-notify SUBJECT BODY` passes both on and prints "sent" or "not sent"."""
     spy = SendSpy()
     monkeypatch.setattr(notify, "send", spy)
-    monkeypatch.setattr("sys.argv", ["aoc-notify", SUBJECT, BODY])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-notify", SUBJECT, BODY])
     notify.main()
     assert spy.sent == [(SUBJECT, BODY)]
     assert capsys.readouterr().out.strip() == "sent"

@@ -1,7 +1,7 @@
 """Repairing a solution bug the test planner confirmed after the answers were accepted.
 
-The accepted answers are ground truth: after the implementer's fix `aoc-check N` must still pass, or the solution
-folder is put back exactly as the snapshot taken before the fix holds it.
+The accepted answers are ground truth: after the implementer's fix `advent-of-code-check N` must still pass, or the
+solution folder is put back exactly as the snapshot taken before the fix holds it.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from tools.process import run_in_root
 
 
 def check_passes(day: int) -> bool:
-    """`aoc-check N` passes: the examples and the real input still give the recorded answers."""
+    """`advent-of-code-check N` passes: the examples and the real input still give the recorded answers."""
     return run_in_root(check_command([day])).succeeded
 
 

@@ -1,4 +1,4 @@
-"""aoc-remove deletes a day's solution or test files and refuses everything else, deleting nothing then."""
+"""advent-of-code-remove deletes a day's solution or test files and refuses everything else, deleting nothing then."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def removal_exit(_status: int) -> None:
 
 
 class RemovalRefusedError(Exception):
-    """aoc-remove stopped with an error."""
+    """advent-of-code-remove stopped with an error."""
 
 
 @pytest.mark.unit
@@ -52,9 +52,9 @@ def test_only_solution_and_tests_are_removable() -> None:
 @pytest.mark.functional
 @pytest.mark.usefixtures("scratch_days")
 def test_cli_removes_and_reports(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """`aoc-remove 5 <stub>` deletes the stub and prints what it removed."""
+    """`advent-of-code-remove 5 <stub>` deletes the stub and prints what it removed."""
     stub = planted(solution_dir(DAY), STUB)
-    monkeypatch.setattr("sys.argv", ["aoc-remove", str(DAY), repo_relative(stub)])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-remove", str(DAY), repo_relative(stub)])
     remove.main()
     assert not stub.exists()
     assert capsys.readouterr().out == f"removed {repo_relative(stub.resolve())}\n"
@@ -66,7 +66,7 @@ def test_one_refused_path_deletes_nothing(monkeypatch: pytest.MonkeyPatch) -> No
     """A refused path among good ones stops the run before any file is deleted."""
     stub = planted(solution_dir(DAY), STUB)
     other = planted(solution_dir(OTHER_DAY), STUB)
-    monkeypatch.setattr("sys.argv", ["aoc-remove", str(DAY), repo_relative(stub), repo_relative(other)])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-remove", str(DAY), repo_relative(stub), repo_relative(other)])
     monkeypatch.setattr("sys.exit", removal_exit)
     with pytest.raises(RemovalRefusedError):
         remove.main()

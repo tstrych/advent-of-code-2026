@@ -1,6 +1,6 @@
 """Delete files of one day's solution or tests: the only deletion the unattended agents may run.
 
-usage: aoc-remove DAY PATH [PATH ...]
+usage: advent-of-code-remove DAY PATH [PATH ...]
   every PATH must be a file inside days/dayNN/solution or days/dayNN/tests once resolved (no `..` escapes, no
   folders, no other day); if any PATH is refused, nothing is deleted. Prints one `removed <path>` line per file.
 """
@@ -29,7 +29,7 @@ def refusals(day: int, paths: list[Path]) -> list[str]:
 
 def main() -> None:
     """CLI entry point."""
-    parser = argparse.ArgumentParser(prog="aoc-remove", description=__doc__)
+    parser = argparse.ArgumentParser(prog="advent-of-code-remove", description=__doc__)
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     parser.add_argument("day", type=int)
     parser.add_argument("paths", nargs="+")
@@ -39,7 +39,7 @@ def main() -> None:
     refused = refusals(day, resolved)
     if refused:
         listed = "; ".join(refused)
-        fail(f"aoc-remove refused, nothing deleted: {listed}")
+        fail(f"advent-of-code-remove refused, nothing deleted: {listed}")
     for path in resolved:
         path.unlink()
         print(f"removed {repo_relative(path)}")

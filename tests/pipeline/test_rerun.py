@@ -20,7 +20,7 @@ DAY = 2
 
 
 def accepted_answers(_day: int) -> Answers:
-    """Both parts already accepted by AoC."""
+    """Both parts already accepted by Advent of Code."""
     return {"input.txt": {"p1": "11", "p2": "22"}}
 
 

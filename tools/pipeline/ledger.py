@@ -29,7 +29,7 @@ from tools.publishing import agent_log
 
 
 class RunMode(Enum):
-    """How aoc-auto runs a day: submit to AoC, dry (part 1 only, nothing sent), or re-run (checked offline)."""
+    """How advent-of-code-nightly runs a day: submit, dry (part 1 only, nothing sent), or re-run (checked offline)."""
 
     SUBMIT = "submit"
     DRY = "dry"
@@ -78,7 +78,7 @@ class Stuck:
 
 @dataclass(frozen=True)
 class SolvedEarlier:
-    """AoC accepted `answer` in an earlier run, so this run spent nothing on the part."""
+    """Advent of Code accepted `answer` in an earlier run, so this run spent nothing on the part."""
 
     answer: str
 

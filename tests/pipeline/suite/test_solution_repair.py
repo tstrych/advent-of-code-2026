@@ -1,4 +1,4 @@
-"""A solution bug the test planner confirms goes to the implementer; aoc-check must still pass or it is undone."""
+"""A bug the test planner confirms goes to the implementer; advent-of-code-check must still pass or it is undone."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def run_repair(fake_claude: FakeClaude, run_check: Callable[[int], bool]) -> Sui
 
 @dataclass(frozen=True)
 class BrokenByTheFix:
-    """An aoc-check that finds the implementer's edits (a changed module, a new one) and fails."""
+    """An advent-of-code-check that finds the implementer's edits (a changed module, a new one) and fails."""
 
     folder: Path
 
@@ -66,13 +66,13 @@ class BrokenByTheFix:
 
 
 def passing_check(_day: int) -> bool:
-    """An aoc-check that still gives the accepted answers."""
+    """An advent-of-code-check that still gives the accepted answers."""
     return True
 
 
 @pytest.mark.usefixtures("scratch_days")
 def test_confirmed_bug_is_repaired() -> None:
-    """Implementer (fresh session) gets the bug, aoc-check passes, the writer resumes with the repair: green."""
+    """Implementer (fresh session) gets the bug, the check passes, the writer resumes with the repair: green."""
     fake_claude = FakeClaude(replies=["planned", WRITER_STUCK, confirmed_bug(), REPAIR, "tests pass"])
     suite = run_repair(fake_claude, passing_check)
     model = settings().pipeline.impl_model
@@ -86,7 +86,7 @@ def test_confirmed_bug_is_repaired() -> None:
 
 
 def test_failed_repair_restores_the_solution(scratch_days: Path) -> None:
-    """aoc-check failing after the fix: the folder is put back exactly, the day is red and says why."""
+    """advent-of-code-check failing after the fix: the folder is put back exactly, the day is red and says why."""
     folder = solved_day(scratch_days)
     fake_claude = FakeClaude(replies=["planned", WRITER_STUCK, confirmed_bug(), REPAIR])
     suite = run_repair(fake_claude, BrokenByTheFix(folder))
@@ -96,7 +96,7 @@ def test_failed_repair_restores_the_solution(scratch_days: Path) -> None:
 
 
 def test_implementer_stuck_restores_the_solution(scratch_days: Path) -> None:
-    """An implementer that gives up changes nothing that stays, and aoc-check is not trusted with a half fix."""
+    """An implementer that gives up changes nothing that stays, and the check is not trusted with a half fix."""
     folder = solved_day(scratch_days)
     fake_claude = FakeClaude(replies=["planned", WRITER_STUCK, confirmed_bug(), "STUCK: the fix changes the p1 answer"])
     suite = run_repair(fake_claude, passing_check)

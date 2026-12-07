@@ -1,4 +1,4 @@
-"""HTML -> markdown for AoC puzzle pages: only the <article> elements, keeping examples and emphasis."""
+"""HTML -> markdown for Advent of Code puzzle pages: only the <article> elements, keeping examples and emphasis."""
 
 from __future__ import annotations
 

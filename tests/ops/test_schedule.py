@@ -18,7 +18,7 @@ from config.settings import project_root, settings
 from tools.ops import schedule
 from tools.process import Completed
 
-LABEL = "com.example.aoc-test"
+LABEL = "com.example.advent-of-code-test"
 HOUR = 6
 MINUTE = 5
 FAKE_UV = "/fake/tools/uv"
@@ -59,11 +59,11 @@ def agents(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[P
     """LaunchAgents, logs, label and time redirected for one test, fail() stubbed; returns the LaunchAgents folder."""
     launch_agents = project_scratch / "LaunchAgents"
     overrides = {
-        "AOC_SCHEDULE__LAUNCH_AGENTS": str(launch_agents),
-        "AOC_SCHEDULE__LABEL": LABEL,
-        "AOC_SCHEDULE__HOUR": str(HOUR),
-        "AOC_SCHEDULE__MINUTE": str(MINUTE),
-        "AOC_PATHS__LOGS": str(project_scratch / "logs"),
+        "ADVENT_OF_CODE_SCHEDULE__LAUNCH_AGENTS": str(launch_agents),
+        "ADVENT_OF_CODE_SCHEDULE__LABEL": LABEL,
+        "ADVENT_OF_CODE_SCHEDULE__HOUR": str(HOUR),
+        "ADVENT_OF_CODE_SCHEDULE__MINUTE": str(MINUTE),
+        "ADVENT_OF_CODE_PATHS__LOGS": str(project_scratch / "logs"),
     }
     for name, setting in overrides.items():
         monkeypatch.setenv(name, setting)
@@ -81,13 +81,13 @@ def use_launchctl(monkeypatch: pytest.MonkeyPatch, launchctl: FakeLaunchctl) -> 
 
 @pytest.mark.unit
 @pytest.mark.usefixtures("agents")
-def test_job_runs_aoc_auto_daily_in_the_project(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The job runs `uv run aoc-auto` in the project at the configured time, uv's folder first on PATH."""
+def test_job_runs_nightly_in_the_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The job runs `uv run advent-of-code-nightly` in the project at the configured time, uv's folder first on PATH."""
     monkeypatch.setattr("shutil.which", lambda _name: FAKE_UV)
     job = schedule.job_definition()
     extra_folders = settings().schedule.extra_search_path
     search_path = os.pathsep.join([str(Path(FAKE_UV).parent), *extra_folders])
-    assert job["ProgramArguments"] == [FAKE_UV, "run", "aoc-auto"]
+    assert job["ProgramArguments"] == [FAKE_UV, "run", "advent-of-code-nightly"]
     assert job["Label"] == LABEL
     assert job["WorkingDirectory"] == str(project_root())
     assert job["StartCalendarInterval"] == {"Hour": HOUR, "Minute": MINUTE}
@@ -148,9 +148,9 @@ def test_uninstall_unloads_and_deletes(
 def test_status_asks_launchd(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], failing: frozenset[str], expected: str
 ) -> None:
-    """`aoc-schedule status` prints whether launchd knows the job's label."""
+    """`advent-of-code-schedule status` prints whether launchd knows the job's label."""
     launchctl = use_launchctl(monkeypatch, FakeLaunchctl(failing))
-    monkeypatch.setattr("sys.argv", ["aoc-schedule", "status"])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-schedule", "status"])
     schedule.main()
     assert capsys.readouterr().out.strip() == expected
     job_target = f"gui/{os.getuid()}/{LABEL}"

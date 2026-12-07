@@ -1,10 +1,10 @@
 """Policy: every day whose solution was written has a green test suite, recomputed here rather than trusted.
 
-A day counts as written once its solution/solve.py differs from the scaffold `aoc-new` puts there
-(tools/template/solve.py with the day number filled in), whether or not AoC has accepted an answer yet. Its suite
-is run and judged exactly as `aoc-test N` does it (tools.verify.testing.day_suite): pytest runs, no test fails,
-every required kind passes and coverage reaches the floor. Without the private puzzle files (CI) the tests that need
-them skip, and a kind whose tests all skipped still counts (tools.kinds.PuzzleFiles). The committed
+A day counts as written once its solution/solve.py differs from the scaffold `advent-of-code-new-day` puts there
+(tools/template/solve.py with the day number filled in), whether or not Advent of Code has accepted an answer yet. Its
+suite is run and judged exactly as `advent-of-code-test N` does it (tools.verify.testing.day_suite): pytest runs, no
+test fails, every required kind passes and coverage reaches the floor. Without the private puzzle files (CI) the tests
+that need them skip, and a kind whose tests all skipped still counts (tools.kinds.PuzzleFiles). The committed
 output/tests.json is never consulted, so a stale or hand-edited file proves nothing.
 """
 
@@ -25,7 +25,7 @@ SCAFFOLD_DAY = 95
 
 
 def scaffold_solve(day: int) -> str:
-    """solution/solve.py as `aoc-new` writes it for this day (the template with DD replaced by the day)."""
+    """solution/solve.py as `advent-of-code-new-day` writes it for this day (the template, DD replaced by the day)."""
     paths = settings().paths
     template = project_root() / paths.templates / paths.solve_file
     day_text = str(day).zfill(len(DAY_PLACEHOLDER))

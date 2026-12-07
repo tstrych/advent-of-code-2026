@@ -23,7 +23,7 @@ path = "tools.answers"
 depends_on = ["lib", "tools.day_files"]
 
 [[modules]]
-path = "tools.aoc"
+path = "tools.website"
 depends_on = ["config", "lib", "tools.clock", "tools.runtime", "tools.day_files", "tools.process", "tools.answers"]
 
 [[modules]]
@@ -36,15 +36,15 @@ depends_on = ["config", "tools.runtime", "tools.process"]
 
 [[modules]]
 path = "tools.ops"
-depends_on = ["config", "tools.runtime", "tools.day_files", "tools.aoc", "tools.process", "tools.answers"]
+depends_on = ["config", "tools.runtime", "tools.day_files", "tools.website", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.publishing"
-depends_on = ["config", "lib", "tools.clock", "tools.commands", "tools.runtime", "tools.day_files", "tools.aoc", "tools.ops", "tools.process"]
+depends_on = ["config", "lib", "tools.clock", "tools.commands", "tools.runtime", "tools.day_files", "tools.website", "tools.ops", "tools.process"]
 
 [[modules]]
 path = "tools.pipeline"
-depends_on = ["config", "tools.clock", "tools.commands", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.aoc", "tools.ops", "tools.publishing", "tools.lint", "tools.process", "tools.answers"]
+depends_on = ["config", "tools.clock", "tools.commands", "tools.kinds", "tools.runtime", "tools.day_files", "tools.runner", "tools.website", "tools.ops", "tools.publishing", "tools.lint", "tools.process", "tools.answers"]
 
 [[modules]]
 path = "tools.clock"
@@ -78,7 +78,7 @@ depends_on = ["config", "tools.day_files"]
 # Widening one is a deliberate edit here, reviewed with the PR; config/ and lib/ stay fully public.
 [[interfaces]]
 expose = ["api\\..*", "api", "attempts\\..*", "attempts", "cookie\\..*", "cookie"]
-from = ["tools.aoc"]
+from = ["tools.website"]
 
 [[interfaces]]
 expose = ["new_day\\..*", "new_day", "notify\\..*", "notify"]

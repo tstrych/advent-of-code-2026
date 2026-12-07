@@ -1,7 +1,7 @@
 """Timings of the lib/ helpers (pytest-benchmark), so a slowdown shows up as a number.
 
 Off in the normal suite (`--benchmark-disable` in pyproject.toml runs each body once, as a plain test). Timed:
-    uv run aoc-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov
+    uv run advent-of-code-test tests/lib/test_benchmarks.py --benchmark-enable --benchmark-only --no-cov
 add `--benchmark-autosave` to keep the run under .benchmarks/ and `--benchmark-compare` to compare with the last.
 """
 

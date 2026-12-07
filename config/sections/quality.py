@@ -21,7 +21,7 @@ def manual_tool_purposes() -> dict[str, str]:
 
 
 class LintSettings(Section):
-    """aoc-lint thresholds and the homes the custom rules allow."""
+    """advent-of-code-lint thresholds and the homes the custom rules allow."""
 
     repo_paths: tuple[str, ...] = ("config", "lib", "tools", ".claude/hooks", "tests", "days")
     package_roots: tuple[str, ...] = ("config", "lib", "tools", "tests", "days")
@@ -39,12 +39,12 @@ class LintSettings(Section):
         "days/*/tests/**",
     )
     none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
-    none_allowed: tuple[str, ...] = ("tools/aoc/article.py::ArticleToMarkdown.handle_starttag",)
+    none_allowed: tuple[str, ...] = ("tools/website/article.py::ArticleToMarkdown.handle_starttag",)
     exit_homes: tuple[str, ...] = ("tools/runtime.py",)
     falsy_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
     falsy_allowed: tuple[str, ...] = (
-        ".claude/hooks/aoc_hook.py::after_edit",
-        ".claude/hooks/aoc_hook.py::before_stop",
+        ".claude/hooks/quality_hooks.py::after_edit",
+        ".claude/hooks/quality_hooks.py::before_stop",
     )
     forbidden_module_names: tuple[str, ...] = ("utils", "helpers", "misc", "common", "stuff", "base", "core", "shared")
     module_name_allowed: tuple[str, ...] = ()
@@ -60,6 +60,14 @@ class LintSettings(Section):
         "pytest_*",
     )
     name_namespaces: tuple[str, ...] = ("days/*",)
+    retired_names: dict[str, str] = Field(default_factory=lambda: {"aoc": "advent-of-code"})
+    retired_names_exempt: tuple[str, ...] = (
+        "config/sections/quality.py",
+        "uv.lock",
+        "docs/PROMPTS.md",
+        "days/*/output/AGENT_LOG.md",
+        "days/*/output/emails/*",
+    )
     manual_tools: dict[str, str] = Field(default_factory=manual_tool_purposes)
     check_command: str = "check"
     mypy_no_files: str = "There are no .py[i] files"
@@ -69,7 +77,7 @@ class LintSettings(Section):
 
 
 class HookSettings(Section):
-    """.claude/hooks/aoc_hook.py: timeouts, report sizes and the hints fed back to Claude."""
+    """.claude/hooks/quality_hooks.py: timeouts, report sizes and the hints fed back to Claude."""
 
     max_blocks: PositiveInt = 3
     block_exit_code: PositiveInt = 2
@@ -91,21 +99,19 @@ class HookSettings(Section):
         ".pre-commit-config.yaml",
     )
     edited_path_keys: tuple[str, ...] = ("file_path", "notebook_path")
-    examples_hint: str = "Examples: the day's examples must reproduce output/answers.json (aoc-check N --examples)."
-    tests_hint: str = (
-        "Tests (aoc-test, as prek runs it): fix the code (or the test, if the behaviour change was intended)."
+    examples_hint: str = (
+        "Examples: the day's examples must reproduce output/answers.json (advent-of-code-check N --examples)."
     )
+    tests_hint: str = "Tests (advent-of-code-test, as prek runs it): fix the code, or the test if the change was meant."
     day_tests_hint: str = (
         "Day tests: fix a real bug in the solution; add the missing kinds or cases for coverage; never weaken a test."
     )
     slow_hint: str = "If SLOW: change the algorithm (see CLAUDE.md escape routes), don't micro-optimise."
-    quality_hint: str = (
-        "Quality (aoc-lint, incl. tach architecture): fix the reported lines properly (types, names, config, sizes)."
-    )
+    quality_hint: str = "Quality (advent-of-code-lint, with tach): fix the reported lines (types, names, config, size)."
 
 
 class TestingSettings(Section):
-    """aoc-test: runtime type checking, coverage floors and the per-day test phase."""
+    """advent-of-code-test: runtime type checking, coverage floors and the per-day test phase."""
 
     required_day_kinds: tuple[str, ...] = ("smoke", "unit", "functional", "acceptance", "property", "fuzz")
     optional_day_kinds: tuple[str, ...] = ("component", "regression", "performance", "contract")
@@ -127,7 +133,7 @@ class TestingSettings(Section):
     answers_tests: str = "tests/test_days.py"
     answers_day_option: str = "--answers-day"
     max_listed_failures: PositiveInt = 5
-    scratch_prefix: str = ".aoc-test-"
+    scratch_prefix: str = ".advent-of-code-test-"
     scratch_root: str = ".pytest-tmp"
     kind_summary_file: str = "kinds.json"
     coverage_file: str = "coverage.json"

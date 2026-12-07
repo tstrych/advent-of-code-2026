@@ -36,7 +36,7 @@ def day_report(suite: SuiteOutcome) -> DayReport:
 
 
 def suite_with(*summaries: SuiteSummary) -> SuiteOutcome:
-    """Run the phase against queued aoc-test summaries."""
+    """Run the phase against queued advent-of-code-test summaries."""
     fake_suite = FakeSuite(list(summaries))
     agents = SuiteAgents(ask=FakeClaude(), run_suite=fake_suite, run_mutation=FakeMutation())
     outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}

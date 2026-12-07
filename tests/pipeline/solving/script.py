@@ -1,4 +1,4 @@
-"""A scripted world for PartSolver: planner and implementer replies, check results and AoC verdicts, in order.
+"""A scripted world for PartSolver: planner and implementer replies, check results and website verdicts, in order.
 
 Each queue hands out one entry per call and repeats its last entry once exhausted; every call is recorded.
 """
@@ -10,13 +10,13 @@ from dataclasses import dataclass, field
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.answers import Part
-from tools.aoc.attempts import Outcome, Verdict
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
 from tools.pipeline.ledger import RunMode, Solved, Stuck
 from tools.pipeline.solver import PartSolver
 from tools.process import Completed
 from tools.runner.wire import Answered, RunOutcome
+from tools.website.attempts import Outcome, Verdict
 
 DAY = 3
 ANSWER = "42"
@@ -39,7 +39,7 @@ def crashed_run(text: str) -> ClaudeRun:
 
 @dataclass(frozen=True)
 class Verification:
-    """What `aoc-check` printed (and whether it passed) plus the real-input run's outcome."""
+    """What `advent-of-code-check` printed (and whether it passed) plus the real-input run's outcome."""
 
     passed: bool
     real_run: RunOutcome
@@ -56,8 +56,8 @@ def failing(real_run: RunOutcome, check_output: str = CHECK_FAILED) -> Verificat
     return Verification(passed=False, real_run=real_run, check_output=check_output)
 
 
-def aoc_outcome(kind: Verdict, detail: str = "") -> Outcome:
-    """An AoC outcome."""
+def website_outcome(kind: Verdict, detail: str = "") -> Outcome:
+    """An Advent of Code outcome."""
     return Outcome(kind, detail)
 
 
@@ -72,7 +72,7 @@ class SolverScript:
     plans: list[ClaudeRun] = field(default_factory=lambda: [reply("plan written")])
     implementations: list[ClaudeRun] = field(default_factory=lambda: [reply("implemented", "impl-session")])
     verifications: list[Verification] = field(default_factory=lambda: [passing()])
-    verdicts: list[Outcome] = field(default_factory=lambda: [aoc_outcome(Verdict.RIGHT)])
+    verdicts: list[Outcome] = field(default_factory=lambda: [website_outcome(Verdict.RIGHT)])
     plan_calls: list[tuple[str, Session]] = field(default_factory=list)
     implement_calls: list[tuple[str, Session]] = field(default_factory=list)
     checks: int = 0
@@ -89,7 +89,7 @@ class SolverScript:
         return _next(self.implementations, len(self.implement_calls))
 
     def run_check(self, command: list[str]) -> Completed:
-        """Mimic run_in_root for `aoc-check DAY`."""
+        """Mimic run_in_root for `advent-of-code-check DAY`."""
         self.checks += 1
         self.check_commands.append(tuple(command))
         planned = _next(self.verifications, self.checks)

@@ -1,16 +1,16 @@
 """Claude Code hooks. Silent on success; on failure one compact stderr message + exit 2 (fed back to Claude).
 
 post  (PostToolUse Edit|Write|MultiEdit|NotebookEdit): ruff format + fix the edited .py file silently and report
-      what ruff still finds; for a days/dayNN/* file also run that day's examples. Marks the day (or the repo
-      file) dirty.
+      what ruff still finds; for a days/dayNN/* file also run that day's examples. Marks the day (or the repo file)
+      dirty.
 stop  (Stop): dirty days get the full check, the quality gate and, once days/dayNN/tests/ has test modules,
-      `aoc-test N` (kinds, coverage, failures); dirty repo files (code under settings().hook.repo_code_dirs and
-      the gate's configuration, settings().hook.repo_files) get exactly what prek runs: the whole-repo `aoc-lint`
-      (tach included) and the whole `aoc-test` with its plugins. Blocks "done" up to settings().hook.max_blocks
-      times, then lets go so Claude can report the failure honestly.
-Edits made through Bash (sed, redirections, scripts) raise no PostToolUse edit event and cannot be seen here;
-prek runs the same gate on every commit, which catches them.
-Run as: uv run --project "$CLAUDE_PROJECT_DIR" "$CLAUDE_PROJECT_DIR"/.claude/hooks/aoc_hook.py post|stop
+      `advent-of-code-test N` (kinds, coverage, failures); dirty repo files (code under settings().hook.repo_code_dirs
+      and the gate's configuration, settings().hook.repo_files) get exactly what prek runs: the whole-repo
+      `advent-of-code-lint` (tach included) and the whole `advent-of-code-test` with its plugins. Blocks "done" up to
+      settings().hook.max_blocks times, then lets go so Claude can report the failure honestly.
+Edits made through Bash (sed, redirections, scripts) raise no PostToolUse edit event and cannot be seen here; prek runs
+the same gate on every commit, which catches them. Run as: uv run --project "$CLAUDE_PROJECT_DIR"
+"$CLAUDE_PROJECT_DIR"/.claude/hooks/quality_hooks.py post|stop
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def ruff_problems(path: str) -> list[str]:
 
 
 def examples_check(day: int) -> Check:
-    """The day's examples (aoc-check DAY --examples)."""
+    """The day's examples (advent-of-code-check DAY --examples)."""
     hook = settings().hook
     return Check(check_command([day], "--examples"), hook.examples_timeout_s, hook.examples_hint)
 

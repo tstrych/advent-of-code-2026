@@ -9,7 +9,7 @@ from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.kinds import SuiteSummary
 from tools.pipeline.headless import ClaudeRun, Session, claude
-from tools.pipeline.suite.aoc_test import run_aoc_test
+from tools.pipeline.suite.advent_of_code_test import run_advent_of_code_test
 from tools.pipeline.suite.mutation import MutationReport, mutate_day
 from tools.pipeline.suite.outcome import passes
 from tools.pipeline.suite.repair import check_passes
@@ -22,10 +22,10 @@ type RunCheck = Callable[[int], bool]
 
 @dataclass(frozen=True)
 class SuiteAgents:
-    """What the phase calls out to: the headless Claude runner, aoc-test, aoc-mutate, aoc-check (fakes in tests)."""
+    """What the phase calls out to: headless Claude and the test, mutation-test and check commands (fakes in tests)."""
 
     ask: Ask = claude
-    run_suite: RunSuite = run_aoc_test
+    run_suite: RunSuite = run_advent_of_code_test
     run_mutation: RunMutation = mutate_day
     run_check: RunCheck = check_passes
 

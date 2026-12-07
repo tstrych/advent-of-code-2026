@@ -1,4 +1,4 @@
-"""aoc-check on a toy day scaffolded from the template in an isolated project copy: TODO first, PASS after."""
+"""advent-of-code-check on a toy day scaffolded from the template in a project copy: TODO first, PASS after."""
 
 from __future__ import annotations
 
@@ -40,10 +40,10 @@ def part2(puzzle: Puzzle) -> int:
 
 
 def check_examples(project: IsolatedProject, day: int) -> str:
-    """The one-line verdict of `aoc-check DAY --examples -v`, run inside the isolated copy."""
+    """The one-line verdict of `advent-of-code-check DAY --examples -v`, run inside the isolated copy."""
     timeout = settings().limits.example_hang_timeout_s * 2
     completed = project.run_within(timeout, "tools.verify.check", str(day), "--examples", "-v")
-    assert isinstance(completed, Completed), f"aoc-check {day} --examples still running after {timeout}s"
+    assert isinstance(completed, Completed), f"advent-of-code-check {day} --examples still running after {timeout}s"
     return completed.stdout.strip()
 
 

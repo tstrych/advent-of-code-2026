@@ -1,7 +1,7 @@
 """Plan → implement → verify → submit rounds for one part of one day.
 
 Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions) → Sonnet implements
-(fresh session, PLAN.md is the hand-off) → `aoc-check --diff` + the real input → this module submits.
+(fresh session, PLAN.md is the hand-off) → `advent-of-code-check --diff` + the real input → this module submits.
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
 wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
@@ -15,8 +15,6 @@ from typing import ClassVar
 from config.sections.automation import PipelineSettings
 from config.settings import prompt, settings
 from tools.answers import Part
-from tools.aoc import api
-from tools.aoc.attempts import Verdict
 from tools.commands import check_command
 from tools.pipeline import journal, ledger
 from tools.pipeline.accounting.spend import Role
@@ -24,6 +22,8 @@ from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, cont
 from tools.process import Completed, run_in_root
 from tools.runner.launch import run_part
 from tools.runner.wire import Answered, RunOutcome
+from tools.website import api
+from tools.website.attempts import Verdict
 
 
 def package_request(text: str, pipeline: PipelineSettings) -> str:
@@ -91,7 +91,7 @@ class PartSolver:
     accepted_verdicts: ClassVar[frozenset[Verdict]] = frozenset((Verdict.RIGHT, Verdict.ALREADY_SOLVED))
 
     def __init__(self, day: int, part: Part, pipeline: PipelineSettings, mode: ledger.RunMode) -> None:
-        """Set up a fresh ledger for the part; `mode` decides whether answers go to AoC, are checked offline, or not."""
+        """A fresh ledger for the part; `mode` decides whether answers are submitted, checked offline or neither."""
         self.day = day
         self.part = part
         self.mode = mode
@@ -148,7 +148,7 @@ class PartSolver:
         return ledger.NextRound()
 
     def _verify(self) -> tuple[Completed, RunOutcome]:
-        """`aoc-check --diff` (examples, bruteN vs fast when present) and the real run, timed in the ledger."""
+        """`advent-of-code-check --diff` (examples, bruteN vs fast) and the real run, timed in the ledger."""
         check = run_in_root(check_command([self.day], *self._pipeline.pre_submit_check_flags))
         real_run = run_part(self.day, self.part, settings().paths.input_file, settings().limits.part_timeout_s)
         if isinstance(real_run, Answered):

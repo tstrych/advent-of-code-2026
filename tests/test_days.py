@@ -1,8 +1,8 @@
 """Every expected answer in days/dayNN/output/answers.json, checked by running the day's solution in-process.
 
 This module is the one implementation of a day's acceptance tests (each example answer) and regression tests (each
-accepted real-input answer); days do not repeat them. The whole suite checks every day; `aoc-test N` runs this module
-with `--answers-day N`, so those tests count towards day N's required kinds and coverage.
+accepted real-input answer); days do not repeat them. The whole suite checks every day; `advent-of-code-test N` runs
+this module with `--answers-day N`, so those tests count towards day N's required kinds and coverage.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from tools.runner.launch import solution_module
 
 
 class AnswerCase(NamedTuple):
-    """One expected answer: which day, input file and part, and the value AoC wants."""
+    """One expected answer: which day, input file and part, and the value Advent of Code wants."""
 
     day: int
     filename: str
@@ -36,7 +36,7 @@ class AnswerCase(NamedTuple):
 
     @property
     def is_real_input(self) -> bool:
-        """The answer for input.txt (accepted by AoC), not for an example."""
+        """The answer for input.txt (accepted by Advent of Code), not for an example."""
         return self.filename == settings().paths.input_file
 
 
@@ -82,5 +82,5 @@ def test_example_answer(example_case: AnswerCase) -> None:
 
 @pytest.mark.regression
 def test_accepted_answer(accepted_case: AnswerCase) -> None:
-    """The real input still gives the answer AoC accepted."""
+    """The real input still gives the answer Advent of Code accepted."""
     assert solved(accepted_case) == str(accepted_case.expected)

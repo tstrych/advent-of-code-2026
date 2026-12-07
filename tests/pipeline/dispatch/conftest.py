@@ -64,6 +64,6 @@ def green_day_agents(suite: FakeSuite, solve_part: SolvePart) -> DayAgents:
     )
 
 
-def passing_aoc_test() -> FakeSuite:
-    """aoc-test passing at once."""
+def passing_advent_of_code_test() -> FakeSuite:
+    """advent-of-code-test passing at once."""
     return FakeSuite([green_summary()])

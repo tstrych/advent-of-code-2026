@@ -1,4 +1,4 @@
-"""aoc-peek: an input described by its sizes, numbers and characters, never dumped."""
+"""advent-of-code-input-stats: an input described by its sizes, numbers and characters, never dumped."""
 
 from __future__ import annotations
 
@@ -66,10 +66,10 @@ def test_cli_prints_the_named_file(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`aoc-peek DAY FILE` reads that file of the day's input folder and prints its description."""
+    """`advent-of-code-input-stats DAY FILE` reads that file of the day's input folder and prints its description."""
     (project_scratch / FILE_NAME).write_text(GRID)
     monkeypatch.setattr(peek, "input_dir", lambda _day: project_scratch)
-    monkeypatch.setattr("sys.argv", ["aoc-peek", str(DAY), FILE_NAME])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-input-stats", str(DAY), FILE_NAME])
     peek.main()
     printed = capsys.readouterr().out.splitlines()
     assert printed == peek.describe_input(FILE_NAME, GRID)

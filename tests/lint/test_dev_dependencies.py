@@ -1,7 +1,7 @@
 """Every dev dependency earns its place: something runs it, or it is a documented manual tool.
 
 A package counts as wired when its name (or the name it is used by) appears in a gate stage (tools/lint), in
-what aoc-test runs (tools/verify/testing.py, the kind plugin, tests/, days/conftest.py, the pytest options in
+what advent-of-code-test runs (tools/verify/testing.py, the kind plugin, tests/, days/conftest.py, the pytest options in
 pyproject.toml), in .pre-commit-config.yaml or a GitHub workflow, or as a key of settings().lint.manual_tools
 with a one-line purpose.
 """

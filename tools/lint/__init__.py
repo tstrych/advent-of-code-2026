@@ -1,1 +1,1 @@
-"""The quality gate behind aoc-lint."""
+"""The quality gate behind advent-of-code-lint."""

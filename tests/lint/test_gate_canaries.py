@@ -1,4 +1,4 @@
-"""Gate canaries: every aoc-lint stage reports a minimal violation planted in a toy day.
+"""Gate canaries: every advent-of-code-lint stage reports a minimal violation planted in a toy day.
 
 The canary day (days/day97) is planted in an isolated project copy (tests/isolation.py) and every stage runs inside
 that copy, so this checkout's own gate and other test runs never see it. Path stages are called on the planted

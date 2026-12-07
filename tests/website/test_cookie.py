@@ -1,6 +1,6 @@
 """Where the session cookie comes from: the settings first, then the session file, then the Keychain.
 
-Settings are replaced by an AocSettings with fake values and the Keychain tool by a recorder, so no real
+Settings are replaced by an WebsiteSettings with fake values and the Keychain tool by a recorder, so no real
 secret, file or Keychain item is ever read.
 """
 
@@ -13,14 +13,14 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
-from config.sections.solving import AocSettings
-from tools.aoc import cookie
+from config.sections.solving import WebsiteSettings
 from tools.process import Completed
+from tools.website import cookie
 
 FROM_SETTINGS = "cookie-from-settings"
 FROM_FILE = "cookie-from-file"
 FROM_KEYCHAIN = "cookie-from-keychain"
-SERVICE = "fake-aoc-service"
+SERVICE = "fake-advent-of-code-service"
 TOOL = "fake-keychain-tool"
 
 
@@ -28,7 +28,7 @@ TOOL = "fake-keychain-tool"
 class SettingsView:
     """The one section of the settings the cookie lookup reads."""
 
-    aoc: AocSettings
+    website: WebsiteSettings
 
 
 @dataclass
@@ -47,10 +47,10 @@ class FakeKeychain:
 
 def use_settings(monkeypatch: pytest.MonkeyPatch, session: str, session_file: Path) -> None:
     """The cookie lookup sees these settings, the fake Keychain tool and the fake service."""
-    aoc = AocSettings(
+    website = WebsiteSettings(
         session=SecretStr(session), session_file=session_file, keychain_service=SERVICE, keychain_tool=TOOL
     )
-    monkeypatch.setattr(cookie, "settings", lambda: SettingsView(aoc))
+    monkeypatch.setattr(cookie, "settings", lambda: SettingsView(website))
 
 
 def use_keychain(monkeypatch: pytest.MonkeyPatch, keychain: FakeKeychain) -> None:
@@ -100,4 +100,4 @@ def test_missing_or_empty_item_is_no_session(
     use_keychain(monkeypatch, FakeKeychain(status, stdout))
     with pytest.raises(cookie.NoSessionError, match=SERVICE) as raised:
         cookie.find_session()
-    assert "AOC_AOC__SESSION" in str(raised.value)
+    assert "ADVENT_OF_CODE_WEBSITE__SESSION" in str(raised.value)

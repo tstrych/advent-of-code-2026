@@ -21,7 +21,7 @@ from tools.publishing.pull_request import PublishError
 DAY = 5
 SUBJECT = "solved"
 BODY = "both parts right"
-PR_URL = "https://github.com/example/aoc/pull/9"
+PR_URL = "https://github.com/example/advent-of-code/pull/9"
 CHECK_LINE = "day05 p1=1 p2=2 ok"
 DAY_NUMBER = "05"
 PARKING_READS = ("ls-files", "diff")
@@ -49,7 +49,7 @@ class PublishGit:
 
 
 def verification_run(command: Sequence[str]) -> Completed:
-    """Stands in for run_in_root: aoc-check prints CHECK_LINE first, aoc-lint prints nothing."""
+    """Stands in for run_in_root: advent-of-code-check prints CHECK_LINE first, advent-of-code-lint prints nothing."""
     printed = f"{CHECK_LINE}\ndetails\n" if "tools.verify.check" in command else ""
     return Completed(tuple(command), 0, printed, "")
 
@@ -103,7 +103,7 @@ def test_guard_findings_unstage_and_stop(fake_git: PublishGit, monkeypatch: pyte
     """A guard finding unstages the paths, commits nothing and names the finding."""
     monkeypatch.setattr(guard, "scan", FakeGuard((BLOCKED,)))
     status = github.commit_and_open_pull_request(DAY, ["days/day05"], "msg", Path("body.md"))
-    assert status == f"NOT published, aoc-guard blocked 1 finding(s): {BLOCKED}"
+    assert status == f"NOT published, advent-of-code-secret-guard blocked 1 finding(s): {BLOCKED}"
     assert fake_git.subcommands() == [*PARKING_READS, "add", "reset"]
 
 
@@ -132,8 +132,8 @@ def test_failed_run_publishes_only_its_email() -> None:
     archived = next(output_files(DAY).emails.glob("*.md"))
     text = archived.read_text()
     assert text.startswith(f"# {SUBJECT}\n")
-    assert f"aoc-check: {CHECK_LINE}\n" in text
-    assert "aoc-lint: (no output)" in text
+    assert f"advent-of-code-check: {CHECK_LINE}\n" in text
+    assert "advent-of-code-lint: (no output)" in text
     assert not output_files(DAY).agent_log.exists()
 
 

@@ -1,24 +1,24 @@
 """Autonomous daily run: fetch → Opus plans → Sonnet implements → verify → submit → email.
 
-  aoc-auto                 catch-up: every day from the first one up to the latest one whose human head start
-                           (pipeline.grace_hours, default 23.5) is over that was never run (no archived e-mail in
-                           output/emails), oldest first; failed days are not retried; quiet outside the event
-  aoc-auto --no-submit     only the latest released day, solve + verify, no submission
-  aoc-auto 3               a specific day (resumes: parts already solved are skipped)
-  aoc-auto 3 --no-submit   solve + verify only, email/print the answers it would submit
-  aoc-auto 3 --rerun       re-solve a solved day: no AoC submission, no e-mail; answers are checked
-                           against the ones AoC accepted, then the day is published
+  advent-of-code-nightly                catch-up: every day from the first one up to the latest one whose human
+                                        head start (pipeline.grace_hours, default 23.5) is over that was never run
+                                        (no archived e-mail in output/emails), oldest first; failed days are not
+                                        retried; quiet outside the event
+  advent-of-code-nightly --no-submit    only the latest released day, solve + verify, no submission
+  advent-of-code-nightly 3              a specific day (resumes: parts already solved are skipped)
+  advent-of-code-nightly 3 --no-submit  solve + verify only, email/print the answers it would submit
+  advent-of-code-nightly 3 --rerun      re-solve a solved day: nothing submitted, no e-mail; answers are checked
+                                        against the ones Advent of Code accepted, then the day is published
 
-Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus
-plans the tests, Sonnet writes them until `aoc-test N` is green; not on --no-submit or with a stuck part),
-reviewed (tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to
-pipeline.review_rounds fix rounds; not on --no-submit), reported, recorded in usage, published (only with a green
-suite and a clean review) and e-mailed. Submissions are made by the
-runner, not by Claude, so the LLM can never spam AoC. The email reports the round each part was solved in, or
-the reason plus history. Exit 1 when any processed day has a stuck part; no AoC session cookie stops with how to
-set one up.
-Config: `settings().pipeline` (models, budget, timeouts, grace) and `settings().aoc` (event days and timezone),
-overridable with AOC_PIPELINE__* / AOC_AOC__* in the environment or .env.
+Each day is scaffolded, solved part by part (tools.pipeline.solver), tested (tools.pipeline.suite.phase: Opus plans the
+tests, Sonnet writes them until `advent-of-code-test N` is green; not on --no-submit or with a stuck part), reviewed
+(tools.pipeline.review.phase: the whole gate + a Sonnet reviewer, a separate fixer, up to pipeline.review_rounds fix
+rounds; not on --no-submit), reported, recorded in usage, published (only with a green suite and a clean review) and
+e-mailed. Submissions are made by the runner, not by Claude, so the LLM can never spam Advent of Code. The email reports
+the round each part was solved in, or the reason plus history. Exit 1 when any processed day has a stuck part; no Advent
+of Code session cookie stops with how to set one up. Config: `settings().pipeline` (models, budget, timeouts, grace) and
+`settings().website` (event days and timezone), overridable with ADVENT_OF_CODE_PIPELINE__* / ADVENT_OF_CODE_WEBSITE__*
+in the environment or .env.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ import argparse
 from config.sections.automation import PipelineSettings
 from config.settings import settings
 from tools.answers import Part, load_answers
-from tools.aoc.cookie import NoSessionError
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger
 from tools.pipeline.dispatch.agents import DayAgents
@@ -38,6 +37,7 @@ from tools.pipeline.review.phase import review_for
 from tools.pipeline.suite.phase import suite_for
 from tools.publishing import pull_request
 from tools.runtime import exit_with, fail
+from tools.website.cookie import NoSessionError
 
 
 def accepted_parts(day: int, mode: ledger.RunMode) -> dict[Part, ledger.SolvedEarlier]:
@@ -54,7 +54,7 @@ def solve_day(
 ) -> dict[Part, ledger.PartOutcome]:
     """Solve the mode's parts in order with `agents.solve_part`; stop at the first unsolved part.
 
-    On a submit run, parts AoC already accepted are skipped; a re-run's whole point is to solve them again.
+    On a submit run, parts Advent of Code already accepted are skipped; a re-run's whole point is to solve them again.
     """
     accepted = accepted_parts(day, mode).items()
     outcomes: dict[Part, ledger.PartOutcome] = {part: earlier for part, earlier in accepted if part in mode.parts}
@@ -104,7 +104,7 @@ def run_requested(requested: int | Scheduled, mode: ledger.RunMode) -> list[DayR
 
 
 def main() -> None:
-    """CLI entry point: aoc-auto [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
+    """CLI entry point: advent-of-code-nightly [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
     parser.add_argument("day", nargs="?", type=int, default=Scheduled(), help="one day only; default: catch up")
     modes = parser.add_mutually_exclusive_group()
@@ -115,7 +115,7 @@ def main() -> None:
     try:
         reports = run_requested(args.day, mode)
     except NoSessionError as missing:
-        fail(f"aoc-auto needs an AoC session to fetch and submit: {missing}")
+        fail(f"advent-of-code-nightly needs an Advent of Code session to fetch and submit: {missing}")
     if any(report.stuck_parts for report in reports):
         exit_with(1)
 

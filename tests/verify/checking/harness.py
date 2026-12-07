@@ -1,4 +1,4 @@
-"""The scratch toy day and the stand-ins aoc-check runs against: no solution runs, no real puzzle input is read."""
+"""The scratch toy day and the stand-ins advent-of-code-check runs against: no solution runs, no real input is read."""
 
 from __future__ import annotations
 
@@ -29,14 +29,14 @@ type OutcomeTable = Mapping[OutcomeKey, RunOutcome]
 
 
 class CheckRun(NamedTuple):
-    """What one aoc-check invocation ended with: its exit status and its printed lines."""
+    """What one advent-of-code-check invocation ended with: its exit status and its printed lines."""
 
     status: int
     printed: str
 
 
 class CheckStoppedError(Exception):
-    """aoc-check asked to stop; the exit status is its only argument."""
+    """advent-of-code-check asked to stop; the exit status is its only argument."""
 
 
 def stop_check(status: int) -> None:
@@ -100,15 +100,15 @@ class TabledDiff:
 
 
 def checked(monkeypatch: pytest.MonkeyPatch, table: OutcomeTable, *arguments: str) -> int:
-    """Exit status of `aoc-check ...arguments` with parts answering from `table`."""
+    """Exit status of `advent-of-code-check ...arguments` with parts answering from `table`."""
     monkeypatch.setattr(check, "run_part", TabledRunner(table))
     monkeypatch.setattr(check, "exit_with", stop_check)
-    monkeypatch.setattr("sys.argv", ["aoc-check", *arguments])
+    monkeypatch.setattr("sys.argv", ["advent-of-code-check", *arguments])
     try:
         check.main()
     except CheckStoppedError as stopped:
         return int(stopped.args[0])
-    raise AssertionError("aoc-check ended without an exit status")
+    raise AssertionError("advent-of-code-check ended without an exit status")
 
 
 def checked_day(
@@ -117,6 +117,6 @@ def checked_day(
     table: OutcomeTable,
     *flags: str,
 ) -> CheckRun:
-    """(exit status, printed lines) of `aoc-check CHECK_DAY ...flags`."""
+    """(exit status, printed lines) of `advent-of-code-check CHECK_DAY ...flags`."""
     status = checked(monkeypatch, table, str(CHECK_DAY), *flags)
     return CheckRun(status, capsys.readouterr().out.strip())

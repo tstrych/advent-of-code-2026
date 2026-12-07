@@ -57,8 +57,10 @@ def green_gate() -> GateRun:
 
 
 def red_gate() -> GateRun:
-    """aoc-lint failed."""
-    return GateRun(green=False, output="quality gate (aoc-lint, whole repo)....Failed\nsolve.py:3 too complex")
+    """advent-of-code-lint failed."""
+    return GateRun(
+        green=False, output="quality gate (advent-of-code-lint, whole repo)....Failed\nsolve.py:3 too complex"
+    )
 
 
 def fixed_day_changes(_day: int) -> str:

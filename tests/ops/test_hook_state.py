@@ -20,7 +20,7 @@ NOTEBOOK = "days/day04/solution/scratch.ipynb"
 def scratch_state(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """The hook state file moved into a scratch folder for one test."""
     state_file = project_scratch / "hook-state.json"
-    monkeypatch.setenv("AOC_PATHS__HOOK_STATE", str(state_file))
+    monkeypatch.setenv("ADVENT_OF_CODE_PATHS__HOOK_STATE", str(state_file))
     settings.cache_clear()
     yield state_file
     settings.cache_clear()

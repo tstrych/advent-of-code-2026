@@ -1,6 +1,6 @@
 """Run a day's ad-hoc input analysis with capped output.
 
-usage: aoc-explore DAY [FILE]
+usage: advent-of-code-explore-input DAY [FILE]
   imports days.dayNN.solution.explore, calls `explore(text) -> object` on FILE (default input.txt)
   and prints the returned summary, capped so the input never floods the context.
 """
