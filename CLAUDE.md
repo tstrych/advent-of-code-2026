@@ -128,6 +128,8 @@ Estimated ops > 1e8 → change the ALGORITHM. Parallelism gives ≤ cores× and 
 - Shortest path / min cost → BFS / Dijkstra; shrink the state (drop what doesn't matter, canonicalise).
 - Huge sparse coordinates / area → coordinate compression, shoelace + Pick's theorem.
 - Linear equations / constraints → solve algebraically (fractions), or z3 / ILP.
+- Relations between unknowns that step-by-step propagation can't finish (each fact links two unknowns) → solve them
+  all at once as one system (exact fractions / sympy / z3); never conclude a value is undetermined from propagation alone.
 - Grid repeats infinitely → periodicity; sample at n, n+P, n+2P and fit a polynomial.
 - Feels impossible in general → `advent-of-code-input-stats` the real input: special structure is usually the intended trick.
 - Constant-factor fixes (last): tuples/ints instead of objects, sets/dicts, bitmasks, numpy, numba.

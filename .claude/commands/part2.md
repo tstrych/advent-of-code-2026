@@ -15,4 +15,9 @@ Read ONLY the part 2 section of `input/puzzle.md` (or what I paste). Then, per C
    If naive > 1e8 ops, the plan must NOT be the naive version.
 3. Spell the algorithm out as numbered steps, plus `brute2` + `gen` for the `--diff` check that runs before
    every submit (skip them only when part 2 is a direct formula), and the exact `uv run advent-of-code-measure-scaling ...` command to run if part 2 has a size/steps parameter.
+   Before you reply STUCK: list the question's readings, the most literal first (a name in the question is usually a
+   name in the input); when your method cannot compute a reading, change the method (CLAUDE.md escape routes, e.g. solve
+   all constraints at once as one system) before dropping the reading; test each reading with
+   `advent-of-code-explore-input`. A part without an example answer is no reason to stop: `bruteN` + `gen` and
+   consistency checks on the real input verify it. A STUCK names every reading and method ruled out, with evidence.
 4. Reply with one line: key insight + complexity. (Interactive: then run `/impl <day> 2`.)

@@ -23,6 +23,7 @@ class PipelineSettings(Section):
     grace_hours: NonNegativeFloat = 23.5
     max_rounds: PositiveInt = 4
     max_submits: PositiveInt = 3
+    planner_opinions: PositiveInt = 2
     rate_limit_sleep_s: PositiveFloat = 65
     excerpt_chars: PositiveInt = 400
     package_detail_chars: PositiveInt = 300

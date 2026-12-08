@@ -23,4 +23,9 @@ Day layout: `input/` (puzzle.md, input.txt, example*.txt) · `solution/` (solve.
    frozen dataclass per kind joined in a `type` union (never an Enum plus fields some kinds leave meaningless).
    Unless part 1 is a direct formula, plan `brute1` + `gen(rng)` (tiny random inputs): `advent-of-code-check --diff`
    compares them before every submit.
+   Before you reply STUCK: list the question's readings, the most literal first (a name in the question is usually a
+   name in the input); when your method cannot compute a reading, change the method (CLAUDE.md escape routes, e.g. solve
+   all constraints at once as one system) before dropping the reading; test each reading with
+   `advent-of-code-explore-input`. A part without an example answer is no reason to stop: `bruteN` + `gen` and
+   consistency checks on the real input verify it. A STUCK names every reading and method ruled out, with evidence.
 4. Reply with one line: approach + complexity. (Interactive: then run `/impl $ARGUMENTS 1`.)
