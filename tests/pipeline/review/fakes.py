@@ -5,10 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from config.sections.automation import PipelineSettings
-from tests.pipeline.fakes import RUN_COST_USD, RUN_TOKENS
+from config.settings import settings
+from tests.pipeline.fakes import RUN_COST_USD, RUN_TOKENS, green_summary
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
+from tools.pipeline.ledger import RunMode
+from tools.pipeline.review import phase
 from tools.pipeline.review.gate import GateRun
+from tools.pipeline.review.outcome import ReviewOutcome
+from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus
+from tools.pipeline.suite.reason import Unexplained
 
 CLEAN_REVIEW = '{"findings": []}'
 NAMING_FINDING = (
@@ -16,6 +22,7 @@ NAMING_FINDING = (
     '"fix": "call it beams"}]}'
 )
 UNREADABLE_REVIEW = "Looks fine to me!"
+DAY = 3
 
 
 @dataclass
@@ -76,3 +83,37 @@ def always_green() -> FakeGate:
 def red_then_green() -> FakeGate:
     """A gate that fails once, then passes."""
     return FakeGate([red_gate(), green_gate()])
+
+
+@dataclass
+class FakeSnapshots:
+    """Returns the queued day snapshots one call at a time: before and after each fix."""
+
+    queued: list[dict[str, str]]
+    taken: int = 0
+
+    def __call__(self, _day: int) -> dict[str, str]:
+        """Mimic tools.pipeline.review.snapshot.day_snapshot."""
+        self.taken += 1
+        return self.queued[min(self.taken, len(self.queued)) - 1]
+
+
+def renaming_fixer() -> FakeSnapshots:
+    """A fixer whose one edit renames `data` to `beams` in solve.py."""
+    return FakeSnapshots([{"solution/solve.py": "data = 1\n"}, {"solution/solve.py": "beams = 1\n"}])
+
+
+def green_suite() -> SuiteOutcome:
+    """A suite that lets the loop run."""
+    return SuiteOutcome(SuiteStatus.GREEN, Unexplained(), green_summary())
+
+
+def run_after(claude: ScriptedReview, gate: FakeGate, suite: SuiteOutcome, mode: RunMode) -> ReviewOutcome:
+    """The loop after `suite`, whose fixer renames `data` to `beams`."""
+    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=fixed_day_changes, snapshot=renaming_fixer())
+    return phase.review_for(DAY, settings().pipeline, suite, mode, agents)
+
+
+def run_loop(claude: ScriptedReview, gate: FakeGate, mode: RunMode = RunMode.SUBMIT) -> ReviewOutcome:
+    """The loop for a day with a green suite."""
+    return run_after(claude, gate, green_suite(), mode)

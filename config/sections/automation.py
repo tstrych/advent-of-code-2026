@@ -38,6 +38,9 @@ class PipelineSettings(Section):
     suite_timeout_s: PositiveFloat = 900
     suite_failures_shown: PositiveInt = 5
     review_rounds: PositiveInt = 2
+    review_snapshot_suffixes: tuple[str, ...] = (".py", ".md", ".json", ".txt")
+    review_snapshot_skipped: tuple[str, ...] = ("input", "__pycache__", "emails")
+    review_unchanged: str = "(the fixer changed nothing)"
     gate_command: tuple[str, ...] = ("prek", "run", "--all-files")
     gate_timeout_s: PositiveFloat = 1800
     gate_output_chars: PositiveInt = 4000

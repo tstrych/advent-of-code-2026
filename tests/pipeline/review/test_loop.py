@@ -5,38 +5,23 @@ from __future__ import annotations
 import pytest
 
 from config.settings import prompt, settings
-from tests.pipeline.fakes import green_summary
 from tests.pipeline.review.fakes import (
     CLEAN_REVIEW,
     NAMING_FINDING,
     UNREADABLE_REVIEW,
-    FakeGate,
     ScriptedReview,
     always_green,
-    fixed_day_changes,
     red_then_green,
+    run_after,
+    run_loop,
 )
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.ledger import RunMode
-from tools.pipeline.review import phase
-from tools.pipeline.review.outcome import ReviewOutcome, ReviewStatus
+from tools.pipeline.review.outcome import ReviewStatus
 from tools.pipeline.suite.outcome import SuiteOutcome, SuiteStatus, empty_summary
 from tools.pipeline.suite.reason import Unexplained
 
 pytestmark = pytest.mark.functional
-
-DAY = 3
-
-
-def green_suite() -> SuiteOutcome:
-    """A suite that lets the loop run."""
-    return SuiteOutcome(SuiteStatus.GREEN, Unexplained(), green_summary())
-
-
-def run_loop(claude: ScriptedReview, gate: FakeGate, mode: RunMode = RunMode.SUBMIT) -> ReviewOutcome:
-    """The loop for a day with a green suite."""
-    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=fixed_day_changes)
-    return phase.review_for(DAY, settings().pipeline, green_suite(), mode, agents)
 
 
 def test_clean_first_try_needs_no_fixer() -> None:
@@ -121,8 +106,7 @@ def test_dry_run_skips_the_loop() -> None:
 def test_red_suite_skips_the_loop() -> None:
     """A day whose tests are red is not reviewed."""
     claude, gate = ScriptedReview([CLEAN_REVIEW]), always_green()
-    agents = phase.ReviewAgents(ask=claude, run_gate=gate, read_changes=fixed_day_changes)
     red = SuiteOutcome(SuiteStatus.RED, Unexplained(), empty_summary("failing"))
-    review = phase.review_for(DAY, settings().pipeline, red, RunMode.RERUN, agents)
+    review = run_after(claude, gate, red, RunMode.RERUN)
     assert review.status is ReviewStatus.SKIPPED
     assert not gate.runs

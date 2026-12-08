@@ -433,7 +433,10 @@ After a green test phase (submit and `--rerun`, not `--no-submit`) the day is re
 2. **Review**: a fresh, read-only Sonnet session (`ADVENT_OF_CODE_PIPELINE__REVIEW_MODEL`) reviews the day's diff against
    HEAD plus its new files with `config/prompts/review.md` (CLAUDE.md as the standard, a naming checklist) and
    answers `{"findings": [{"path", "line", "problem", "fix"}]}`; unreadable JSON gets one retry, then counts as a
-   finding.
+   finding. That is round 1 only: from round 2 the reviewer gets the previous findings and the fixer's diff
+   (`config/prompts/review_followup.md`, snapshots of the day folder before and after the fix) and reports only a
+   finding left unfixed or a problem the fix introduced, never new nits in code the fix didn't touch, so the loop
+   converges instead of finding a fresh set of names every round.
 3. **Fix**: a separate Sonnet fixer session gets the gate output and the findings (`config/prompts/review_fix.md`),
    fixes each one or rejects it with a reason (the next review sees the reason); then back to 1. It deletes a
    file only through `advent-of-code-remove N PATH`, which refuses anything outside the day's `solution/` and `tests/`.
