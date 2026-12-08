@@ -1,0 +1,13 @@
+"""Fixed puzzle words and numbers of day 07."""
+
+TARGET = "SHOVEL"
+BARREL_TARGET = "X"
+AT_WORD = "at"
+BETWEEN_WORD = "between"
+AND_WORD = "and"
+FROM_WORD = "from"
+MIDPOINT_DIVISOR = 2
+GENERATED_SPAN = 50
+GENERATED_STEP = 9
+GENERATED_DEPTH = 4
+GENERATED_NOISE = 4
