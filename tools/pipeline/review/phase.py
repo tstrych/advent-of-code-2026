@@ -13,8 +13,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from pydantic import ValidationError
-
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
 from tools.pipeline.accounting.spend import Phase, Role
@@ -23,10 +21,10 @@ from tools.pipeline.journal import log
 from tools.pipeline.ledger import RunLedger, RunMode, RunStart
 from tools.pipeline.review.findings import (
     Finding,
-    Rejection,
+    accepted_rejections,
     is_readable_review,
     numbered,
-    read_fix_reply,
+    rejected_notes,
     review_findings,
 )
 from tools.pipeline.review.gate import GateRun, day_changes, run_gate
@@ -52,24 +50,6 @@ def reviewer_settings(pipeline: PipelineSettings) -> PipelineSettings:
     """The pipeline settings narrowed for the reviewer: it may read and search, never edit or run commands."""
     denied = (*pipeline.denied_tools, *pipeline.review_denied_tools)
     return pipeline.model_copy(update={"allowed_tools": pipeline.review_tools, "denied_tools": denied})
-
-
-def accepted_rejections(reply: str, findings: tuple[Finding, ...]) -> tuple[Rejection, ...]:
-    """The fixer's rejections that name one of `findings`; none when its reply holds no readable FixReply."""
-    try:
-        rejected = read_fix_reply(reply).rejected
-    except ValidationError:
-        return ()
-    return tuple(rejection for rejection in rejected if 1 <= rejection.finding <= len(findings))
-
-
-def rejected_notes(findings: tuple[Finding, ...], rejections: tuple[Rejection, ...]) -> list[str]:
-    """Each rejected finding with the fixer's reason, for the next reviewer."""
-    notes = []
-    for rejection in rejections:
-        finding = findings[rejection.finding - 1]
-        notes.append(f"{finding.describe()} (rejected: {rejection.reason})")
-    return notes
 
 
 class ReviewPhase:
