@@ -35,9 +35,9 @@ def known_positions(**pairs: str) -> dict[Location, Position]:
     return {location: position_at(pair) for location, pair in pairs.items()}
 
 
-def equation(constant: str, **coefficients: int) -> Equation:
-    """An equation from its `x,y` constant and one `location=coefficient` keyword each."""
-    x, y = constant.split(",")
+def equation(right_side: str, **coefficients: int) -> Equation:
+    """An equation from its `x,y` right side and one `location=coefficient` keyword each."""
+    x, y = right_side.split(",")
     exact = {location: Fraction(coefficient) for location, coefficient in coefficients.items()}
     return Equation(exact, (Fraction(x), Fraction(y)))
 

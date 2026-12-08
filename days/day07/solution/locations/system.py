@@ -20,10 +20,10 @@ type Scaled = tuple[Fraction, Fraction]
 
 
 class Equation(NamedTuple):
-    """Sum of coefficient times position equals the constant, on both axes."""
+    """Sum of coefficient times position equals the right side, on both axes."""
 
     coefficients: dict[Location, Fraction]
-    constant: Scaled
+    right_side: Scaled
 
 
 def _equation(terms: Iterable[tuple[Location, int]], x: int, y: int) -> Equation:
@@ -54,15 +54,15 @@ def _minus_multiple(equation: Equation, factor: Fraction, pivot_equation: Equati
             coefficients[location] = remaining
         else:
             coefficients.pop(location, None)
-    x, y = equation.constant
-    pivot_x, pivot_y = pivot_equation.constant
+    x, y = equation.right_side
+    pivot_x, pivot_y = pivot_equation.right_side
     return Equation(coefficients, (x - factor * pivot_x, y - factor * pivot_y))
 
 
 def _normalised(equation: Equation, pivot: Location) -> Equation:
     divisor = equation.coefficients[pivot]
     coefficients = {location: coefficient / divisor for location, coefficient in equation.coefficients.items()}
-    x, y = equation.constant
+    x, y = equation.right_side
     return Equation(coefficients, (x / divisor, y / divisor))
 
 
@@ -107,8 +107,8 @@ def eliminate(equations: Iterable[Equation]) -> dict[Location, Equation]:
         reduced = reduce_equation(equation, pivots)
         if reduced.coefficients:
             pivots = _with_pivot(pivots, reduced)
-        elif any(reduced.constant):
-            x, y = reduced.constant
+        elif any(reduced.right_side):
+            x, y = reduced.right_side
             raise ValueError(f"instructions contradict each other: 0 = {x},{y}")
     return pivots
 
@@ -118,7 +118,7 @@ def determined_position(instructions: Sequence[Instruction], target: Location) -
     pivots = eliminate(map(equation_of, instructions))
     if target not in pivots or set(pivots[target].coefficients) != {target}:
         raise LookupError(f"{target} is not determined by {len(instructions)} instructions")
-    x, y = pivots[target].constant
+    x, y = pivots[target].right_side
     if not (x.is_integer() and y.is_integer()):
         raise ValueError(f"position of {target} is not integral: {x},{y}")
     return Position(int(x), int(y))

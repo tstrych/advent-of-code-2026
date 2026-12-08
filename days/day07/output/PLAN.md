@@ -40,10 +40,11 @@ Part 1: print SHOVEL's position as the string `"x,y"` (e.g. `"10185,13797"`). Ma
 - `ready`: an instruction whose every dependency is known.
 - `noise`: generated instructions that can never be used (they point to undefined locations).
 - `barrel`: the part 2 target, the location literally named `X` (`BARREL_TARGET = "X"` in `constants.py`).
-- `equation`: one instruction read as a linear relation between positions (`Equation(coefficients, constant)`):
-  sum of `coefficients[location] * position(location)` = `constant`, the same coefficients on both axes.
-  `coefficients`: `dict[Location, Fraction]` with no zero entries; `constant`: `Scaled` = `tuple[Fraction, Fraction]` (x, y).
+- `equation`: one instruction read as a linear relation between positions (`Equation(coefficients, right_side)`):
+  sum of `coefficients[location] * position(location)` = `right_side`, the same coefficients on both axes.
+  `coefficients`: `dict[Location, Fraction]` with no zero entries; `right_side`: `Scaled` = `tuple[Fraction, Fraction]` (x, y).
   not: row, constraint, relation.
+- `right_side`: the number an equation sums to; "constant(s)" only ever means the puzzle constants in `constants.py`.
 - `pivot`: a location an equation was normalised on during elimination (its coefficient 1, absent from every other
   pivot's equation); `pivots`: `dict[Location, Equation]`.
 - `reduce`: subtract multiples of pivot equations so an equation holds no pivot location.
@@ -131,12 +132,12 @@ input has exactly one line naming it: `X is between TW and VJVF`. Answer format 
   inconsistent equations, SHOVEL = `10599,11485` (agrees with part 1), barrel integral.
 - Naive / target: ~791 equations, ~900 unknowns (588 defined + 309 dangling), equations have ≤ 3 coefficients but fill in;
   incremental reduction ≈ 791 × (pivots touched × equation size) ≲ 1e6–1e7 Fraction ops → about a second.
-  Both axes share the coefficients, so ONE elimination carries the (x, y) constant.
+  Both axes share the coefficients, so ONE elimination carries the (x, y) right side.
 - File structure changes:
   - `constants.py`: add `BARREL_TARGET = "X"`.
   - new `solution/locations/system.py` (+ test `solution/test_system.py`, written first):
     - `type Scaled = tuple[Fraction, Fraction]`
-    - `class Equation(NamedTuple): coefficients: dict[Location, Fraction]; constant: Scaled` (treat as immutable:
+    - `class Equation(NamedTuple): coefficients: dict[Location, Fraction]; right_side: Scaled` (treat as immutable:
       build new dicts, never mutate one that's stored).
     - `equation_of(instruction: Instruction) -> Equation`
     - `reduce_equation(equation: Equation, pivots: Mapping[Location, Equation]) -> Equation`
@@ -156,21 +157,21 @@ input has exactly one line naming it: `X is between TW and VJVF`. Answer format 
      All values `Fraction`.
   2. `reduce_equation`: for each location in a snapshot of the equation's coefficients that is in `pivots`, with
      `factor` = its current coefficient (skip if now 0): equation = equation − factor × pivots[location] (coefficients and
-     both constant axes; drop zeros). Pivot equations are kept fully reduced, so one pass suffices.
+     both right-side axes; drop zeros). Pivot equations are kept fully reduced, so one pass suffices.
   3. `eliminate`: `pivots = {}`; for each equation: `reduced = reduce_equation(equation, pivots)`. If no coefficients:
-     constant must be `(0, 0)`, else raise `ValueError(f"instructions contradict each other: 0 = {constant}")`; continue.
+     right side must be `(0, 0)`, else raise `ValueError(f"instructions contradict each other: 0 = {right_side}")`; continue.
      Else `pivots = _with_pivot(pivots, reduced)`: `pivot = min(reduced.coefficients)` (deterministic),
      `normalised` = reduced divided by its pivot coefficient; in a new dict, every existing pivot equation holding
      `pivot` is replaced by itself − coefficient × `normalised`, and `pivot: normalised` is added. Return pivots.
   4. `determined_position(instructions, target)`: `pivots = eliminate(map(equation_of, instructions))`;
      (no `None`-returning lookups: test `target in pivots`). If target not a pivot or its coefficients
      ≠ `{target: 1}`, raise `LookupError(f"{target} is not determined by {len(instructions)} instructions")`.
-     If either constant axis has denominator ≠ 1, raise `ValueError` with the value. Return `Position(int(x), int(y))`.
+     If either right-side axis has denominator ≠ 1, raise `ValueError` with the value. Return `Position(int(x), int(y))`.
      Note: a determined target is always a pivot: a non-pivot is undetermined.
   5. `part2(puzzle)`: `format_position(determined_position(puzzle, BARREL_TARGET))`.
 - Edge cases: dangling names (undetermined, harmless); repeated / redundant instructions (reduce to 0 = 0);
   `G is +0,-0 from H` (fine); same name twice in one instruction (e.g. `Y is +1,+1 from Y` gives empty coefficients
-  with constant ≠ 0 → contradiction error; real input has none: 0 inconsistent).
+  with right side ≠ 0 → contradiction error; real input has none: 0 inconsistent).
 - Example: `example2.txt` (hand-made, the puzzle gives no part 2 example): C=(10,20), A = X+(4,−8), X = mid(A, C)
   → X = (14,12) → `"14,12"`; `Q is +1,+1 from R` is noise. example1 has no X (no p2 entry).
 - Unit tests for `system.py`: `equation_of` per kind (incl. repeated name); `eliminate` on example2's equations
