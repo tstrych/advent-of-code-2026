@@ -129,9 +129,12 @@ class DayReport:
         return "\n".join(lines)
 
     def publish(self) -> str:
-        """Push the day (solved, green, reviewed) and this e-mail; dry, red or open-review days push nothing."""
+        """Push the day (solved, green, reviewed) and this e-mail; dry, stuck, red or open-review days push nothing."""
         if self.mode is RunMode.DRY:
             return "dry run, not published"
+        if self.stuck_parts:
+            first_stuck = next(iter(self.stuck_parts))
+            return keep_locally(self.day, self.subject(), self.body(), f"part {first_stuck} STUCK")
         if self.suite.status is SuiteStatus.RED:
             return keep_locally(self.day, self.subject(), self.body(), red_digest(self.suite))
         if self.review.status is ReviewStatus.OPEN:

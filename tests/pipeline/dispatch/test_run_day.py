@@ -62,14 +62,14 @@ def test_solved_day_is_published_and_mailed(outbox: DayOutbox, github_spy: GitHu
 
 
 def test_stuck_part_stops_the_day(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
-    """Part 1 stuck: part 2 is never tried, no tests run, the e-mail says STUCK and the push is unsolved."""
+    """Part 1 stuck: part 2 is never tried, no tests run, the e-mail says STUCK and becomes an issue, nothing pushed."""
     parts = PartScript(stuck=frozenset((Part.ONE,)))
     suite = passing_advent_of_code_test()
     report = auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, green_day_agents(suite, parts))
     assert (parts.solved, list(report.stuck_parts)) == ([Part.ONE], [Part.ONE])
     assert suite.runs == 0
     assert "STUCK" in outbox.mails[0][0]
-    assert github_spy.pushed_solved == [False]
+    assert (github_spy.pushed, github_spy.issues) == ([], [report.subject()])
     assert any(STUCK_REASON in line for line in outbox.journal)
 
 
