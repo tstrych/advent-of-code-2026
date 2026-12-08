@@ -28,6 +28,12 @@ class RoundCheck:
     check: Completed
     real_run: RunOutcome
 
+    def runtime_or(self, earlier: ledger.Runtime) -> ledger.Runtime:
+        """The real-input run's seconds when it answered, else `earlier`."""
+        if isinstance(self.real_run, Answered):
+            return ledger.Seconds(self.real_run.seconds)
+        return earlier
+
 
 def verify(day: int, part: Part, pipeline: PipelineSettings) -> RoundCheck:
     """The pre-submit check of the day and the part's run on the real input."""

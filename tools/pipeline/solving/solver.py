@@ -22,7 +22,6 @@ from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, cont
 from tools.pipeline.solving.packages import package_request
 from tools.pipeline.solving.rounds import round_outcome, verify
 from tools.pipeline.solving.vocabulary import plan_vocabulary_problems
-from tools.runner.wire import Answered
 from tools.website import api
 from tools.website.attempts import Verdict
 
@@ -112,8 +111,7 @@ class PartSolver:
         implement_prompt = self._pipeline.impl_command.format(day=self.day, part=self.part)
         reply = self._ask(implement_prompt, round_number, Role.IMPLEMENT)
         verified = verify(self.day, self.part, self._pipeline)
-        if isinstance(verified.real_run, Answered):
-            self._ledger.runtime = ledger.Seconds(verified.real_run.seconds)
+        self._ledger.runtime = verified.runtime_or(self._ledger.runtime)
         match round_outcome(reply, verified.check, verified.real_run, self._pipeline.need_package_marker):
             case ledger.PackageNeeded(request=package):
                 excerpt = package[: self._pipeline.excerpt_chars]
