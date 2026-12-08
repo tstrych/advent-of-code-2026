@@ -1,16 +1,18 @@
 """The README's diagrams block, drawn from the settings, tach.toml, the hook config and the workflows.
 
-The nightly run and the floors and limits table are config/diagrams templates filled from the settings; the
-architecture is tach.toml's modules and allowed imports (transitive arrows left out); the gate map lists the prek
-hooks per git stage and the workflows.
+The nightly run, the ops map and the floors and limits table are config/diagrams templates filled from the settings
+and the CI fixer's round limit; the ops map also draws every workflow with its triggers and jobs; the architecture is
+tach.toml's modules and allowed imports (transitive arrows left out); the gate map lists the prek hooks per git stage.
 """
 
 from __future__ import annotations
 
 import tomllib
 from collections.abc import Iterator, Mapping
+from pathlib import Path
 
 from config.settings import project_root, settings
+from tools.ops.workflows import ci_fix_rounds, workflow_files, workflow_summary
 
 
 def filled(template: str) -> str:
@@ -38,12 +40,34 @@ def filled(template: str) -> str:
             module_coverage=testing.module_coverage_floor,
             fix_rounds=testing.fix_rounds,
             replan_rounds=testing.replan_rounds,
+            planner_opinions=pipeline.planner_opinions,
+            max_submits=pipeline.max_submits,
+            rate_limit_sleep_s=pipeline.rate_limit_sleep_s,
+            budget_usd=pipeline.budget_usd,
+            claude_timeout_s=pipeline.claude_timeout_s,
+            ci_fix_rounds=ci_fix_rounds(),
             day_mutation=testing.day_mutation_floor,
             lib_survivors=testing.mutation_max_survivors,
             max_module_lines=lint.max_module_lines,
             max_modules=lint.max_modules_per_package,
         )
     )
+
+
+def workflow_node(name: str, text: str) -> str:
+    """One workflow as a Mermaid node: its file, jobs and triggers."""
+    summary = workflow_summary(text)
+    jobs, triggers = ", ".join(summary.jobs), ", ".join(summary.triggers)
+    label = f"{name} · jobs: {jobs}<br/>on: {triggers}"
+    return f'        {node_id(Path(name).stem.replace("-", "_"))}_workflow["{label}"]'
+
+
+def operations() -> str:
+    """The ops map: where a night's outcome goes (issue, PR, CI jobs, merge) and every workflow's triggers."""
+    lines = [filled(settings().readme.operations_template), '    subgraph actions["GitHub Actions workflows"]']
+    lines.extend(workflow_node(name, text) for name, text in workflow_files().items())
+    lines.append("    end")
+    return "\n".join(lines)
 
 
 def module_graph() -> dict[str, set[str]]:
@@ -126,10 +150,11 @@ def gate_map() -> str:
 
 
 def diagrams_block() -> str:
-    """The diagrams block's body: four titled sections."""
+    """The diagrams block's body: five titled sections."""
     marks = settings().readme
     sections = (
         ("How a night works", f"```mermaid\n{filled(marks.nightly_template)}\n```"),
+        ("Operations: issues, pull requests, CI and retries", f"```mermaid\n{operations()}\n```"),
         ("Architecture: who may import whom (tach)", f"```mermaid\n{architecture()}\n```"),
         ("Where the gate runs", f"```mermaid\n{gate_map()}\n```"),
         ("Floors and limits (from config/)", filled(marks.floors_template)),

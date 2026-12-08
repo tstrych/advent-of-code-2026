@@ -85,6 +85,12 @@ class ReadmeSettings(Section):
     end_marker: str = "<!-- {block}:end -->"
     nightly_template: str = "config/diagrams/nightly.mmd"
     floors_template: str = "config/diagrams/floors.md"
+    operations_template: str = "config/diagrams/operations.mmd"
+    review_workflow: str = "review.yml"
+    ci_fix_rounds_env: str = "MAX_FIX_ROUNDS"
+    workflow_indent: int = 2
+    yaml_quote: str = '"'
+    cron_prefix: str = "- cron:"
     architecture_source: str = "tach.toml"
     hooks_source: str = ".pre-commit-config.yaml"
     workflows_folder: str = ".github/workflows"
