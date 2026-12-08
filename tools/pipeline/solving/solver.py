@@ -4,7 +4,8 @@ Per part, up to `max_rounds` rounds of: Opus plans (resumed session on revisions
 (fresh session, PLAN.md is the hand-off) → `advent-of-code-check --diff` + the real input → this module submits.
 A plan whose `## Vocabulary` is missing or repeats a word gets one planner turn to fix it (solving.vocabulary).
 A STUCK implementer, a failing check or a wrong answer goes back to the planner; at most `max_submits`
-wrong answers per part. A planner that is STUCK, or any NEED PACKAGE request, stops the part.
+wrong answers per part. A planner replying STUCK gets a fresh second opinion told the reason (`planner_opinions`
+planners in all); the last one STUCK, a crashed planner or any NEED PACKAGE request stops the part.
 Budgets, models and commands come from the PipelineSettings passed in; revision prompts from config/prompts.
 """
 
@@ -19,6 +20,7 @@ from tools.answers import Part
 from tools.pipeline import journal, ledger
 from tools.pipeline.accounting.spend import Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
+from tools.pipeline.solving.opinions import second_opinion, wants_second_opinion
 from tools.pipeline.solving.packages import package_request
 from tools.pipeline.solving.rounds import round_outcome, verify
 from tools.pipeline.solving.vocabulary import plan_vocabulary_problems
@@ -81,6 +83,16 @@ class PartSolver:
     def _plan(self, round_number: int) -> ledger.Step:
         """Planner step (resumed session, so revisions build on what it already read); a result stops the part."""
         reply = self._ask(self._plan_prompt, round_number, Role.PLAN)
+        opinions = 1
+        while wants_second_opinion(reply, opinions, self._pipeline):
+            opinions += 1
+            reason = reply.reply
+            self._ledger.history.append(
+                f"round {round_number}: planner gave up: {reason[: self._pipeline.excerpt_chars]}"
+            )
+            self._plan_session = NewSession()
+            instruction = second_opinion(self.day, self.part, reason, self._pipeline)
+            reply = self._ask(instruction, round_number, Role.PLAN)
         self._plan_session = continued(self._plan_session, reply.session)
         excerpt = reply.reply[: self._pipeline.excerpt_chars]
         if self._pipeline.need_package_marker in reply.reply:

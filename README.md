@@ -414,7 +414,9 @@ green, cleanly reviewed day is published: as a `day/NN-<timestamp>` branch and p
 the gate is green and the AI review says `REVIEW: CLEAN`. A red or unreviewed day stays local, and a GitHub
 issue carrying its e-mail report is opened, so it shows on GitHub too. Each run starts by fast-forwarding from GitHub.
 A STUCK implementer, a failing check or a wrong answer ("too high/low") goes back to Opus to revise
-the plan in the next round (max 3 wrong submissions per part).
+the plan in the next round (max 3 wrong submissions per part). A STUCK planner gets a second opinion first: a fresh
+Opus session, told the reason, that must test the question's readings and CLAUDE.md's escape routes before it gives up
+(`ADVENT_OF_CODE_PIPELINE__PLANNER_OPINIONS`, default 2 planners); only when that one is STUCK too does the part stop.
 A STUCK test writer (the test plan asks for something false) goes to Opus too: it checks the claim with evidence,
 corrects that item of `## Test plan` to the strongest true statement (or explains it to the writer), and the writer
 carries on in its own session (`ADVENT_OF_CODE_TESTING__REPLAN_ROUNDS`, default 1). If Opus confirms a real solution bug
