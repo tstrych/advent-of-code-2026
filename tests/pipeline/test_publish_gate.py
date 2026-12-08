@@ -49,10 +49,9 @@ def test_green_suite_is_published_with_its_runs(github_spy: GitHubSpy) -> None:
     green = day_report(suite_with(green_summary()))
     status = green.publish()
     passed = len(settings().testing.required_day_kinds) * 2
-    assert status == "published: solved=True"
+    assert status == "published"
     assert f"tests {passed}✓" in github_spy.pushed[0]
     assert len(github_spy.pushed_runs) == len(green.suite.spend.runs)
-    assert github_spy.pushed_solved == [True]
 
 
 def test_red_suite_is_not_pushed(github_spy: GitHubSpy) -> None:

@@ -142,8 +142,7 @@ class DayReport:
         runs = [run for outcome in self.outcomes.values() for run in outcome.spend.runs]
         runs.extend(self.suite.spend.runs)
         runs.extend(self.review.spend.runs)
-        solved = not self.stuck_parts
-        return github.publish_day(self.day, self.subject(), self.body(), runs, solved=solved)
+        return github.publish_day(self.day, self.subject(), self.body(), runs)
 
     def _failure_subject(self, failed: int, stuck: Stuck) -> str:
         reason = stuck.reason

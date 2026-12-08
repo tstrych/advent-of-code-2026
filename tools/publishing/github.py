@@ -84,12 +84,10 @@ def _commit_and_open(day: int, paths: list[str], message: str, body_file: Path) 
     return f"published: {url}"
 
 
-def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecord], *, solved: bool) -> str:
-    """Archive the e-mail; on success also the day's solution and outputs. Returns the status line."""
+def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecord]) -> str:
+    """Archive the e-mail, write AGENT_LOG.md and open a PR with the solved day's folder; the status line."""
     archived = archive_email(day, subject, body)
     message = f"day {day:02d}: {subject}"
-    if not solved:
-        return commit_and_open_pull_request(day, [repo_relative(archived)], message, archived)
     output_files(day).agent_log.write_text(agent_log.render(day, runs))
     return commit_and_open_pull_request(day, [repo_relative(day_dir(day))], message, archived)
 

@@ -126,22 +126,20 @@ def test_refused_push_keeps_the_local_commit(monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.mark.functional
 @pytest.mark.usefixtures("fake_git")
-def test_failed_run_publishes_only_its_email() -> None:
-    """An unsolved day archives the e-mail with fresh verification lines and stages only that file."""
-    assert github.publish_day(DAY, SUBJECT, BODY, [], solved=False) == f"published: {PR_URL}"
-    archived = next(output_files(DAY).emails.glob("*.md"))
-    text = archived.read_text()
+def test_published_email_has_fresh_verification() -> None:
+    """The archived e-mail starts with the subject and ends with fresh check and lint lines."""
+    assert github.publish_day(DAY, SUBJECT, BODY, []) == f"published: {PR_URL}"
+    text = next(output_files(DAY).emails.glob("*.md")).read_text()
     assert text.startswith(f"# {SUBJECT}\n")
     assert f"advent-of-code-check: {CHECK_LINE}\n" in text
     assert "advent-of-code-lint: (no output)" in text
-    assert not output_files(DAY).agent_log.exists()
 
 
 @pytest.mark.functional
 def test_solved_run_publishes_the_whole_day(fake_git: PublishGit) -> None:
     """A solved day also writes AGENT_LOG.md and stages the whole day folder; its archived e-mail is found later."""
     assert not github.has_archived_email(DAY)
-    github.publish_day(DAY, SUBJECT, BODY, [], solved=True)
+    github.publish_day(DAY, SUBJECT, BODY, [])
     assert output_files(DAY).agent_log.read_text().startswith(f"# Day {DAY} agent log")
     assert ("add", "--", repo_relative(day_dir(DAY))) in fake_git.calls
     assert github.has_archived_email(DAY)
