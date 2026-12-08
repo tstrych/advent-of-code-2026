@@ -90,3 +90,21 @@ def numbered(findings: tuple[Finding, ...]) -> str:
     numbered_findings = enumerate(findings, 1)
     lines = [f"{number}. {finding.describe()}" for number, finding in numbered_findings]
     return "\n".join(lines) or "- none"
+
+
+def accepted_rejections(reply: str, findings: tuple[Finding, ...]) -> tuple[Rejection, ...]:
+    """The fixer's rejections that name one of `findings`; none when its reply holds no readable FixReply."""
+    try:
+        rejected = read_fix_reply(reply).rejected
+    except ValidationError:
+        return ()
+    return tuple(rejection for rejection in rejected if 1 <= rejection.finding <= len(findings))
+
+
+def rejected_notes(findings: tuple[Finding, ...], rejections: tuple[Rejection, ...]) -> list[str]:
+    """Each rejected finding with the fixer's reason, for the next reviewer."""
+    notes = []
+    for rejection in rejections:
+        finding = findings[rejection.finding - 1]
+        notes.append(f"{finding.describe()} (rejected: {rejection.reason})")
+    return notes
