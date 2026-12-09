@@ -53,6 +53,10 @@ class WebsiteSettings(Section):
     keychain_service: str = "advent-of-code-session"
     keychain_tool: str = "security"
     http_timeout_s: PositiveFloat = 30
+    http_attempts: PositiveInt = 3
+    http_retry_wait_s: PositiveFloat = 30
+    accepted_answer_opening: str = "Your puzzle answer was <code>"
+    accepted_answer_closing: str = "</code>"
     chars_per_token: PositiveInt = 4
 
 

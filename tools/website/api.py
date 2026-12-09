@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Mapping
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -37,9 +39,25 @@ def _headers() -> dict[str, str]:
 
 
 def _fetch(http_request: Request) -> str:
-    with urlopen(http_request, timeout=settings().website.http_timeout_s) as response:
-        page: bytes = response.read()
-    return page.decode()
+    """The page, retried after a timeout or a lost connection (`http_attempts`, `http_retry_wait_s` apart).
+
+    Retrying a submit is safe: if the lost try was judged after all, Advent of Code answers "already solved",
+    which `submit` settles against the day page.
+    """
+    website = settings().website
+    for attempt in range(1, website.http_attempts + 1):
+        try:
+            with urlopen(http_request, timeout=website.http_timeout_s) as response:
+                page: bytes = response.read()
+        except HTTPError:
+            raise
+        except TimeoutError, ConnectionError, URLError:
+            if attempt < website.http_attempts:
+                sleep(website.http_retry_wait_s)
+        else:
+            return page.decode()
+    path = http_request.full_url.removeprefix(_url(""))
+    raise reply.WebsiteUnreachableError(f"{path} got no answer from Advent of Code in {website.http_attempts} attempts")
 
 
 def get_page(path: str) -> str:
@@ -84,7 +102,10 @@ def _judge(attempt_log: AttemptLog, day: int, part: Part, answer: str, *, offlin
         case Refused() as refused:
             return refused.outcome()
         case Allowed():
-            return reply.verdict(post_form(f"day/{day}/answer", {"level": part, "answer": answer}))
+            judged = reply.verdict(post_form(f"day/{day}/answer", {"level": part, "answer": answer}))
+            if judged.verdict is Verdict.ALREADY_SOLVED:
+                return reply.settled(get_page(f"day/{day}"), part, answer)
+            return judged
 
 
 def submit(day: int, part: Part, answer: str, *, offline: bool = False) -> Outcome:

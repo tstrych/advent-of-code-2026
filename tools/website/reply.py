@@ -1,9 +1,10 @@
-"""Read Advent of Code's answer page: which verdict it gives, and how long to wait when answers come too fast."""
+"""Read Advent of Code's pages: an answer's verdict, the wait when answers come too fast, the accepted answers."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 
+from config.settings import settings
 from lib.parsing import strip_tags
 from tools.website.attempts import Outcome, Verdict
 
@@ -37,3 +38,22 @@ def verdict(html: str) -> Outcome:
         return Outcome(Verdict.RATE_LIMITED, _wait_time(reply))
     found = next((Verdict[marker.name] for marker in ReplyMarker if marker in reply), Verdict.WRONG)
     return Outcome(found)
+
+
+class WebsiteUnreachableError(Exception):
+    """Advent of Code did not answer: every attempt timed out or lost its connection."""
+
+
+def day_page_answers(html: str) -> list[str]:
+    """The answers a day page shows as accepted ("Your puzzle answer was …"), in part order."""
+    website = settings().website
+    chunks = html.split(website.accepted_answer_opening)[1:]
+    return [chunk.partition(website.accepted_answer_closing)[0] for chunk in chunks]
+
+
+def settled(day_page: str, part: int, answer: str) -> Outcome:
+    """An "already solved" reply judged by the day page: right when `answer` is the part's accepted one, else wrong."""
+    accepted = day_page_answers(day_page)
+    if len(accepted) >= part and accepted[part - 1] == answer:
+        return Outcome(Verdict.RIGHT, "accepted earlier, confirmed on the day page")
+    return Outcome(Verdict.WRONG, "not the answer the day page shows as accepted")
