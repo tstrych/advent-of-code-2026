@@ -1,0 +1,9 @@
+{
+  "caught": 225,
+  "total": 228,
+  "survivors": [
+    "days.day08.solution.tracing.x_block_step__mutmut_10",
+    "days.day08.solution.extension.x_extend__mutmut_22 (timeout)",
+    "days.day08.solution.parameters.x_parse_password_spec__mutmut_22"
+  ]
+}
