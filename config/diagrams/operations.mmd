@@ -1,11 +1,12 @@
 flowchart TD
     night(["launchd {hour:02d}:{minute:02d} · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
-    sync --> parts["each part: plan → implement → check → submit<br/>up to {max_rounds} rounds · at most {max_submits} wrong answers<br/>planner STUCK → a fresh planner, told why ({planner_opinions} in all)<br/>rate limited → wait {rate_limit_sleep_s:.0f} s, submit again"]
+    sync --> parts["each part: plan → implement → check → submit<br/>up to {max_rounds} rounds · at most {max_submits} wrong answers<br/>planner STUCK → a fresh planner, told why ({planner_opinions} in all)<br/>rate limited → wait {rate_limit_sleep_s:.0f} s, submit again<br/>no answer from Advent of Code → {http_attempts} tries, {http_retry_wait_s:.0f} s apart"]
     parts --> tests["test phase<br/>up to {fix_rounds} fix rounds · {replan_rounds} test-plan check · 1 mutation round"]
     tests --> review["review phase<br/>round 1 the whole day, then only the fixer's diff<br/>up to {review_rounds} fix rounds"]
     parts -->|"STUCK or NEED PACKAGE"| issue
     tests -->|still red| issue
     review -->|findings left| issue
+    sync -.->|"a crash anywhere: traceback"| issue
     issue["GitHub issue with the e-mail report<br/>the day stays local, nothing pushed"] --> human(["you: claude, then /part2 N … to resume<br/>advent-of-code-publish N"])
     review -->|clean| pr["PR day/NN-timestamp"]
     human --> pr

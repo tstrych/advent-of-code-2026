@@ -11,8 +11,8 @@ from config.settings import settings
 from tools.answers import Part
 from tools.pipeline import auto, journal
 from tools.pipeline.accounting.spend import Spend
+from tools.pipeline.dispatch import crash, event_days
 from tools.pipeline.dispatch.agents import DayAgents
-from tools.pipeline.dispatch.event_days import Scheduled
 from tools.pipeline.ledger import NotMeasured, PartOutcome, RunMode, Solved, SolvedEarlier, Stuck
 from tools.pipeline.report import DayReport
 from tools.pipeline.review.outcome import skipped_review
@@ -57,10 +57,10 @@ def solved_report() -> DayReport:
 class RequestRecorder:
     """Stands in for run_requested: records what main asked for and returns the planned reports."""
 
-    reports: list[DayReport]
-    requests: list[tuple[int | Scheduled, RunMode]] = field(default_factory=list)
+    reports: list[DayReport | crash.DayCrash]
+    requests: list[tuple[int | event_days.Scheduled, RunMode]] = field(default_factory=list)
 
-    def __call__(self, requested: int | Scheduled, mode: RunMode) -> list[DayReport]:
+    def __call__(self, requested: int | event_days.Scheduled, mode: RunMode) -> list[DayReport | crash.DayCrash]:
         """Record the request."""
         self.requests.append((requested, mode))
         return self.reports
@@ -77,7 +77,7 @@ def run_main(monkeypatch: pytest.MonkeyPatch, recorder: RequestRecorder, *argume
 @pytest.mark.parametrize(
     ("arguments", "expected"),
     [
-        ((), (Scheduled(), RunMode.SUBMIT)),
+        ((), (event_days.Scheduled(), RunMode.SUBMIT)),
         (("3", "--no-submit"), (DAY, RunMode.DRY)),
         (("3", "--rerun"), (DAY, RunMode.RERUN)),
     ],
@@ -85,7 +85,7 @@ def run_main(monkeypatch: pytest.MonkeyPatch, recorder: RequestRecorder, *argume
 def test_flags_pick_day_and_mode(
     monkeypatch: pytest.MonkeyPatch,
     arguments: tuple[str, ...],
-    expected: tuple[int | Scheduled, RunMode],
+    expected: tuple[int | event_days.Scheduled, RunMode],
 ) -> None:
     """No day means the schedule; --no-submit is a dry run, --rerun a re-run; a clean run returns normally."""
     recorder = RequestRecorder([solved_report()])
@@ -98,6 +98,13 @@ def test_stuck_part_exits_one(monkeypatch: pytest.MonkeyPatch) -> None:
     stuck = Stuck("no plan", 1, NotMeasured(), Spend())
     stuck_day = stub_day_report({Part.ONE: SolvedEarlier("1"), Part.TWO: stuck})
     recorder = RequestRecorder([solved_report(), stuck_day])
+    with pytest.raises(AutoExitedError, match="1"):
+        run_main(monkeypatch, recorder, "3")
+
+
+def test_crashed_day_exits_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A day that crashed makes advent-of-code-nightly exit 1 too."""
+    recorder = RequestRecorder([solved_report(), crash.DayCrash(DAY, "TimeoutError: timed out")])
     with pytest.raises(AutoExitedError, match="1"):
         run_main(monkeypatch, recorder, "3")
 

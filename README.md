@@ -148,12 +148,13 @@ flowchart TD
 ```mermaid
 flowchart TD
     night(["launchd 05:30 · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
-    sync --> parts["each part: plan → implement → check → submit<br/>up to 4 rounds · at most 3 wrong answers<br/>planner STUCK → a fresh planner, told why (2 in all)<br/>rate limited → wait 65 s, submit again"]
+    sync --> parts["each part: plan → implement → check → submit<br/>up to 4 rounds · at most 3 wrong answers<br/>planner STUCK → a fresh planner, told why (2 in all)<br/>rate limited → wait 65 s, submit again<br/>no answer from Advent of Code → 3 tries, 30 s apart"]
     parts --> tests["test phase<br/>up to 2 fix rounds · 1 test-plan check · 1 mutation round"]
     tests --> review["review phase<br/>round 1 the whole day, then only the fixer's diff<br/>up to 2 fix rounds"]
     parts -->|"STUCK or NEED PACKAGE"| issue
     tests -->|still red| issue
     review -->|findings left| issue
+    sync -.->|"a crash anywhere: traceback"| issue
     issue["GitHub issue with the e-mail report<br/>the day stays local, nothing pushed"] --> human(["you: claude, then /part2 N … to resume<br/>advent-of-code-publish N"])
     review -->|clean| pr["PR day/NN-timestamp"]
     human --> pr

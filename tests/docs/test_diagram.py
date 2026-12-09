@@ -113,5 +113,7 @@ def test_operations_map_follows_the_settings() -> None:
     assert f"at most {pipeline.max_submits} wrong answers" in drawn
     assert f"({pipeline.planner_opinions} in all)" in drawn
     assert "GitHub issue" in drawn
+    attempts = settings().website.http_attempts
+    assert f"{attempts} tries" in drawn
     for workflow in (project_root() / settings().readme.workflows_folder).glob("*.yml"):
         assert f"{workflow.name} · jobs: " in drawn

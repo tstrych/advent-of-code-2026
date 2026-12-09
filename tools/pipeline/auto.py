@@ -30,8 +30,8 @@ from config.settings import settings
 from tools.answers import Part, load_answers
 from tools.ops import new_day, notify
 from tools.pipeline import journal, ledger
+from tools.pipeline.dispatch import crash, event_days
 from tools.pipeline.dispatch.agents import DayAgents
-from tools.pipeline.dispatch.event_days import Scheduled, requested_days
 from tools.pipeline.report import DayReport, day_tokens, record_usage
 from tools.pipeline.review.phase import review_for
 from tools.pipeline.suite.phase import suite_for
@@ -95,18 +95,24 @@ def run_mode(*, no_submit: bool, rerun: bool) -> ledger.RunMode:
     return ledger.RunMode.RERUN if rerun else ledger.RunMode.SUBMIT
 
 
-def run_requested(requested: int | Scheduled, mode: ledger.RunMode) -> list[DayReport]:
-    """Sync the base branch, then run every day the CLI asked for; the days' reports in order."""
+def run_requested(requested: int | event_days.Scheduled, mode: ledger.RunMode) -> list[DayReport | crash.DayCrash]:
+    """Sync the base branch, then run every day the CLI asked for; the days' reports (or crashes) in order.
+
+    A day that raises is reported as a crash (e-mail and issue) and the next day still runs.
+    """
     pipeline = settings().pipeline
     journal.log(pull_request.sync_base())
     agents = DayAgents()
-    return [run_day(day, pipeline, mode, agents) for day in requested_days(requested, pipeline, mode)]
+    days = event_days.requested_days(requested, pipeline, mode)
+    return [crash.guarded(run_day, (day, pipeline, mode, agents)) for day in days]
 
 
 def main() -> None:
-    """CLI entry point: advent-of-code-nightly [DAY] [--no-submit | --rerun]; exit 1 when a part is stuck."""
+    """CLI entry point: advent-of-code-nightly [DAY] [--no-submit | --rerun]; exit 1 on a stuck part or a crash."""
     parser = argparse.ArgumentParser(description="Unattended plan → implement → verify → submit → email.")
-    parser.add_argument("day", nargs="?", type=int, default=Scheduled(), help="one day only; default: catch up")
+    parser.add_argument(
+        "day", nargs="?", type=int, default=event_days.Scheduled(), help="one day only; default: catch up"
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--no-submit", action="store_true")
     modes.add_argument("--rerun", action="store_true", help="re-solve a solved day; verify against accepted answers")
@@ -116,7 +122,7 @@ def main() -> None:
         reports = run_requested(args.day, mode)
     except NoSessionError as missing:
         fail(f"advent-of-code-nightly needs an Advent of Code session to fetch and submit: {missing}")
-    if any(report.stuck_parts for report in reports):
+    if any(isinstance(report, crash.DayCrash) or report.stuck_parts for report in reports):
         exit_with(1)
 
 

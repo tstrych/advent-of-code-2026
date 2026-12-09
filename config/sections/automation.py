@@ -30,6 +30,7 @@ class PipelineSettings(Section):
     claude_error_tail_chars: PositiveInt = 500
     subject_reason_chars: PositiveInt = 70
     subject_package_chars: PositiveInt = 63
+    crash_trace_lines: PositiveInt = 30
     plan_commands: tuple[str, ...] = ("/day {day}", "/part2 {day}")
     impl_command: str = "/impl {day} {part}"
     pre_submit_check_flags: tuple[str, ...] = ("--diff",)
