@@ -1,0 +1,10 @@
+{
+  "example1.txt": {
+    "p1": "dceacbed",
+    "p2": "edebcaac"
+  },
+  "input.txt": {
+    "p1": "cjnrskcjnpwnrwcj",
+    "p2": "npwsknjnpwskcjrn"
+  }
+}

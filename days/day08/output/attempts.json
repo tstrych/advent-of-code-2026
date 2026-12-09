@@ -1,0 +1,15 @@
+[
+ {
+  "part": 1,
+  "answer": "cjnrskcjnpwnrwcj",
+  "verdict": "right",
+  "at": "2026-12-09T05:59:12Z"
+ },
+ {
+  "part": 2,
+  "answer": "npwsknjnpwskcjrn",
+  "verdict": "right",
+  "detail": "response lost to a timeout; confirmed on the day page",
+  "at": "2026-12-09T20:39:36Z"
+ }
+]
