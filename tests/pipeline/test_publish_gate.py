@@ -1,4 +1,4 @@
-"""A day is pushed only when its test suite is green; a red suite pushes nothing and says TESTS RED."""
+"""A day is pushed only when solved and green; a red suite or a STUCK part pushes nothing and opens an issue."""
 
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ from tests.pipeline.conftest import GitHubSpy
 from tests.pipeline.fakes import FakeClaude, FakeMutation, FakeSuite, green_summary, red_summary
 from tools.answers import Part
 from tools.kinds import SuiteSummary
-from tools.pipeline.ledger import PartOutcome, RunMode, SolvedEarlier
+from tools.pipeline.accounting.spend import Spend
+from tools.pipeline.ledger import NotMeasured, PartOutcome, RunMode, SolvedEarlier, Stuck
 from tools.pipeline.report import DayReport
 from tools.pipeline.review.outcome import skipped_review
 from tools.pipeline.suite import phase
-from tools.pipeline.suite.outcome import SuiteOutcome
+from tools.pipeline.suite.outcome import SuiteOutcome, skipped_suite
 from tools.pipeline.suite.turns import SuiteAgents
 
 pytestmark = pytest.mark.acceptance
@@ -48,10 +49,9 @@ def test_green_suite_is_published_with_its_runs(github_spy: GitHubSpy) -> None:
     green = day_report(suite_with(green_summary()))
     status = green.publish()
     passed = len(settings().testing.required_day_kinds) * 2
-    assert status == "published: solved=True"
+    assert status == "published"
     assert f"tests {passed}✓" in github_spy.pushed[0]
     assert len(github_spy.pushed_runs) == len(green.suite.spend.runs)
-    assert github_spy.pushed_solved == [True]
 
 
 def test_red_suite_is_not_pushed(github_spy: GitHubSpy) -> None:
@@ -73,3 +73,23 @@ def test_body_shows_kinds_and_split() -> None:
     assert "coverage 100.0%" in body
     assert all(kind in body for kind in settings().testing.required_day_kinds)
     assert "test implement" in body
+
+
+def test_stuck_part_opens_an_issue(github_spy: GitHubSpy) -> None:
+    """A STUCK part: nothing is committed or pushed, the e-mail is archived and becomes a GitHub issue."""
+    outcomes: dict[Part, PartOutcome] = {
+        Part.ONE: SolvedEarlier("1"),
+        Part.TWO: Stuck("the planner gave up", 1, NotMeasured(), Spend()),
+    }
+    report = DayReport(
+        DAY,
+        outcomes,
+        settings().pipeline,
+        RunMode.SUBMIT,
+        suite=skipped_suite("part 2 is stuck"),
+        review=skipped_review("tests skipped"),
+    )
+    status = report.publish()
+    assert not github_spy.pushed
+    assert github_spy.issues == github_spy.archived == [report.subject()]
+    assert status.startswith("NOT published (part 2 STUCK")

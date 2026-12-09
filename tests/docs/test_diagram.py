@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import project_root, settings
+from tools.ops import workflows
 from tools.ops.readme import diagrams as diagram
 
 HOOK_CONFIG = """repos:
@@ -70,3 +71,47 @@ def test_gate_map_lists_hooks_and_workflows() -> None:
     assert "advent-of-code-readme-check" in drawn
     for workflow in (project_root() / settings().readme.workflows_folder).glob("*.yml"):
         assert workflow.stem in drawn
+
+
+WORKFLOW = """name: gate
+on:
+  pull_request:
+    types: [opened]
+  schedule:
+    - cron: "20 5 * * *"
+  workflow_dispatch:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      MAX_FIX_ROUNDS: "2"
+  merge-day:
+    needs: gate
+"""
+
+
+@pytest.mark.unit
+def test_workflow_triggers_and_jobs_are_read() -> None:
+    """A workflow's triggers (a schedule with its cron) and its jobs, in file order."""
+    summary = workflows.workflow_summary(WORKFLOW)
+    assert summary.triggers == ("pull_request", "schedule 20 5 * * *", "workflow_dispatch")
+    assert summary.jobs == ("gate", "merge-day")
+
+
+@pytest.mark.unit
+def test_env_number_is_read_from_a_workflow() -> None:
+    """A numeric env value of a workflow, like the CI fixer's round limit."""
+    assert workflows.env_number(WORKFLOW, "MAX_FIX_ROUNDS") == 2
+
+
+@pytest.mark.functional
+def test_operations_map_follows_the_settings() -> None:
+    """The ops map shows the retry budgets from the settings and every workflow with its jobs."""
+    drawn = diagram.operations()
+    pipeline = settings().pipeline
+    assert f"at most {pipeline.max_submits} wrong answers" in drawn
+    assert f"({pipeline.planner_opinions} in all)" in drawn
+    assert "GitHub issue" in drawn
+    for workflow in (project_root() / settings().readme.workflows_folder).glob("*.yml"):
+        assert f"{workflow.name} · jobs: " in drawn

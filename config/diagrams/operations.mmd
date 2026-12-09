@@ -1,0 +1,21 @@
+flowchart TD
+    night(["launchd {hour:02d}:{minute:02d} · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
+    sync --> parts["each part: plan → implement → check → submit<br/>up to {max_rounds} rounds · at most {max_submits} wrong answers<br/>planner STUCK → a fresh planner, told why ({planner_opinions} in all)<br/>rate limited → wait {rate_limit_sleep_s:.0f} s, submit again"]
+    parts --> tests["test phase<br/>up to {fix_rounds} fix rounds · {replan_rounds} test-plan check · 1 mutation round"]
+    tests --> review["review phase<br/>round 1 the whole day, then only the fixer's diff<br/>up to {review_rounds} fix rounds"]
+    parts -->|"STUCK or NEED PACKAGE"| issue
+    tests -->|still red| issue
+    review -->|findings left| issue
+    issue["GitHub issue with the e-mail report<br/>the day stays local, nothing pushed"] --> human(["you: claude, then /part2 N … to resume<br/>advent-of-code-publish N"])
+    review -->|clean| pr["PR day/NN-timestamp"]
+    human --> pr
+    pr --> gate_job["gate.yml · gate<br/>prek run --all-files"]
+    pr --> review_job["review.yml · review<br/>AI review: REVIEW: CLEAN or CHANGES"]
+    review_job -->|CHANGES| fix_job["review.yml · fix<br/>one review-fix commit, at most {ci_fix_rounds}"]
+    fix_job -->|"push: gate and review run again"| pr
+    gate_job --> merge_day
+    review_job -->|CLEAN| merge_day["merge-day<br/>gate green for this commit and REVIEW: CLEAN"]
+    merge_day --> master(["master"])
+    master -->|next night| sync
+    other_pr["PR from any other branch<br/>same gate and review, merged by you"] --> master
+    night -.->|every run| mail(["e-mail report: rounds, retries, tests, review, cost"])

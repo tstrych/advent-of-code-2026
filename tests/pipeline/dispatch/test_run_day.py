@@ -56,20 +56,20 @@ def test_solved_day_is_published_and_mailed(outbox: DayOutbox, github_spy: GitHu
     report = auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, green_day_agents(suite, parts))
     assert (parts.solved, report.stuck_parts) == ([Part.ONE, Part.TWO], {})
     assert (outbox.scaffolded, outbox.recorded, suite.runs) == ([DAY], [DAY], 1)
-    assert github_spy.pushed_solved == [True]
+    assert github_spy.pushed == [report.subject()]
     assert outbox.mails == [(report.subject(), outbox.mails[0][1])]
-    assert outbox.mails[0][1].endswith("GitHub: published: solved=True")
+    assert outbox.mails[0][1].endswith("GitHub: published")
 
 
 def test_stuck_part_stops_the_day(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
-    """Part 1 stuck: part 2 is never tried, no tests run, the e-mail says STUCK and the push is unsolved."""
+    """Part 1 stuck: part 2 is never tried, no tests run, the e-mail says STUCK and becomes an issue, nothing pushed."""
     parts = PartScript(stuck=frozenset((Part.ONE,)))
     suite = passing_advent_of_code_test()
     report = auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, green_day_agents(suite, parts))
     assert (parts.solved, list(report.stuck_parts)) == ([Part.ONE], [Part.ONE])
     assert suite.runs == 0
     assert "STUCK" in outbox.mails[0][0]
-    assert github_spy.pushed_solved == [False]
+    assert (github_spy.pushed, github_spy.issues) == ([], [report.subject()])
     assert any(STUCK_REASON in line for line in outbox.journal)
 
 
@@ -89,13 +89,13 @@ def test_rerun_journals_instead_of_mailing(outbox: DayOutbox, github_spy: GitHub
     agents = green_day_agents(passing_advent_of_code_test(), PartScript())
     report = auto.run_day(DAY, settings().pipeline, RunMode.RERUN, agents)
     assert not outbox.mails
-    assert outbox.journal[-1] == f"{report.subject()} | published: solved=True"
+    assert outbox.journal[-1] == f"{report.subject()} | published"
     assert github_spy.pushed
 
 
-def failed_publish(_day: int, _subject: str, _body: str, _runs: list[agent_log.RunRecord], *, solved: bool) -> str:
+def failed_publish(_day: int, _subject: str, _body: str, _runs: list[agent_log.RunRecord]) -> str:
     """github.publish_day when the pull request could not be opened."""
-    return f"{PUBLISH_FAILURE} (solved={solved})"
+    return PUBLISH_FAILURE
 
 
 @pytest.mark.usefixtures("github_spy")
@@ -104,4 +104,4 @@ def test_publish_failure_is_reported_not_raised(outbox: DayOutbox, monkeypatch: 
     monkeypatch.setattr(github, "publish_day", failed_publish)
     agents = green_day_agents(passing_advent_of_code_test(), PartScript())
     auto.run_day(DAY, settings().pipeline, RunMode.SUBMIT, agents)
-    assert outbox.mails[0][1].endswith(f"GitHub: {PUBLISH_FAILURE} (solved=True)")
+    assert outbox.mails[0][1].endswith(f"GitHub: {PUBLISH_FAILURE}")

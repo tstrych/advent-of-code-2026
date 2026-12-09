@@ -35,14 +35,12 @@ class GitHubSpy:
     pushed_runs: list[RunRecord] = field(default_factory=list)
     archived: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
-    pushed_solved: list[bool] = field(default_factory=list)
 
-    def publish_day(self, _day: int, subject: str, _body: str, runs: list[RunRecord], *, solved: bool) -> str:
+    def publish_day(self, _day: int, subject: str, _body: str, runs: list[RunRecord]) -> str:
         """Mimic github.publish_day."""
         self.pushed.append(subject)
-        self.pushed_solved.append(solved)
         self.pushed_runs.extend(runs)
-        return f"published: solved={solved}"
+        return "published"
 
     def open_issue(self, title: str, _body_file: Path) -> str:
         """Mimic pull_request.open_issue."""

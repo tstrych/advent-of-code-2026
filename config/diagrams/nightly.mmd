@@ -2,6 +2,7 @@ flowchart TD
     start(["launchd {hour:02d}:{minute:02d} · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
     sync --> days{{"each released day not yet run"}}
     days --> plan["plan · {plan_model}<br/>PLAN.md, examples, expected answers"]
+    plan -->|"STUCK: a fresh planner, told why"| plan
     plan --> implement["implement · {impl_model}<br/>up to {max_rounds} rounds per part"]
     implement --> check["advent-of-code-check --diff: examples, brute force vs fast when planned, then the real input under {part_timeout_s:.0f} s"]
     check -->|wrong or slow| implement
@@ -18,9 +19,10 @@ flowchart TD
     repair -->|"answers changed or STUCK: solution restored"| mail
     suite --> mutate["advent-of-code-mutation-test N: ≥ {day_mutation:.0f}% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
-    mutate --> review["review · {review_model}<br/>separate fixer, up to {review_rounds} rounds, gate on HEAD + this day only"]
+    mutate --> review["review · {review_model}<br/>round 1 the whole day, then only the fixer's diff<br/>separate fixer, up to {review_rounds} rounds, gate on HEAD + this day only"]
     review --> pull_request["PR day/NN: CI gate + AI review"]
     pull_request -->|green and REVIEW: CLEAN| merge(["auto-merge into master"])
-    implement -->|stuck| mail
+    implement -->|"stuck: kept locally + GitHub issue"| mail
     suite -->|still red: kept locally + GitHub issue| mail
+    review -->|"findings left: kept locally + GitHub issue"| mail
     merge --> mail(["e-mail report: rounds, tests, tokens, cost"])

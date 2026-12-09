@@ -45,7 +45,7 @@ def test_clean_review_is_published_with_its_runs(github_spy: GitHubSpy) -> None:
     """Fixed then clean: pushed with the review runs, and the subject says so."""
     report = reviewed_report(ScriptedReview([NAMING_FINDING, CLEAN_REVIEW]))
     status = report.publish()
-    assert status == "published: solved=True"
+    assert status == "published"
     assert "review clean" in report.subject()
     assert len(github_spy.pushed_runs) == len(report.review.spend.runs)
 

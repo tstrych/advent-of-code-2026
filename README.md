@@ -117,6 +117,7 @@ flowchart TD
     start(["launchd 05:30 · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
     sync --> days{"each released day not yet run"}
     days --> plan["plan · claude-opus-5-5<br/>PLAN.md, examples, expected answers"]
+    plan -->|"STUCK: a fresh planner, told why"| plan
     plan --> implement["implement · claude-sonnet-5-5<br/>up to 4 rounds per part"]
     implement --> check["advent-of-code-check --diff: examples, brute force vs fast when planned, then the real input under 60 s"]
     check -->|wrong or slow| implement
@@ -133,12 +134,47 @@ flowchart TD
     repair -->|"answers changed or STUCK: solution restored"| mail
     suite --> mutate["advent-of-code-mutation-test N: ≥ 80% of mutants caught"]
     mutate -->|too weak: 1 more round| tests
-    mutate --> review["review · claude-sonnet-5-5<br/>separate fixer, up to 2 rounds, gate on HEAD + this day only"]
+    mutate --> review["review · claude-sonnet-5-5<br/>round 1 the whole day, then only the fixer's diff<br/>separate fixer, up to 2 rounds, gate on HEAD + this day only"]
     review --> pull_request["PR day/NN: CI gate + AI review"]
     pull_request -->|green and REVIEW: CLEAN| merge(["auto-merge into master"])
-    implement -->|stuck| mail
+    implement -->|"stuck: kept locally + GitHub issue"| mail
     suite -->|still red: kept locally + GitHub issue| mail
+    review -->|"findings left: kept locally + GitHub issue"| mail
     merge --> mail(["e-mail report: rounds, tests, tokens, cost"])
+```
+
+#### Operations: issues, pull requests, CI and retries
+
+```mermaid
+flowchart TD
+    night(["launchd 05:30 · advent-of-code-nightly"]) --> sync["fast-forward master from origin"]
+    sync --> parts["each part: plan → implement → check → submit<br/>up to 4 rounds · at most 3 wrong answers<br/>planner STUCK → a fresh planner, told why (2 in all)<br/>rate limited → wait 65 s, submit again"]
+    parts --> tests["test phase<br/>up to 2 fix rounds · 1 test-plan check · 1 mutation round"]
+    tests --> review["review phase<br/>round 1 the whole day, then only the fixer's diff<br/>up to 2 fix rounds"]
+    parts -->|"STUCK or NEED PACKAGE"| issue
+    tests -->|still red| issue
+    review -->|findings left| issue
+    issue["GitHub issue with the e-mail report<br/>the day stays local, nothing pushed"] --> human(["you: claude, then /part2 N … to resume<br/>advent-of-code-publish N"])
+    review -->|clean| pr["PR day/NN-timestamp"]
+    human --> pr
+    pr --> gate_job["gate.yml · gate<br/>prek run --all-files"]
+    pr --> review_job["review.yml · review<br/>AI review: REVIEW: CLEAN or CHANGES"]
+    review_job -->|CHANGES| fix_job["review.yml · fix<br/>one review-fix commit, at most 2"]
+    fix_job -->|"push: gate and review run again"| pr
+    gate_job --> merge_day
+    review_job -->|CLEAN| merge_day["merge-day<br/>gate green for this commit and REVIEW: CLEAN"]
+    merge_day --> master(["master"])
+    master -->|next night| sync
+    other_pr["PR from any other branch<br/>same gate and review, merged by you"] --> master
+    night -.->|every run| mail(["e-mail report: rounds, retries, tests, review, cost"])
+    subgraph actions["GitHub Actions workflows"]
+        audit_workflow["audit.yml · jobs: audit<br/>on: schedule 17 6 1 * *, workflow_dispatch"]
+        cold_read_workflow["cold-read.yml · jobs: cold-read<br/>on: pull_request, schedule 41 6 1 * *, workflow_dispatch"]
+        gate_workflow["gate.yml · jobs: gate, merge-day<br/>on: pull_request, push, schedule 20 5 * * *, workflow_dispatch"]
+        mutation_workflow["mutation.yml · jobs: mutmut<br/>on: schedule 30 6 * * *, workflow_dispatch"]
+        pip_audit_workflow["pip-audit.yml · jobs: pip-audit<br/>on: schedule 40 5 * * 1, workflow_dispatch"]
+        review_workflow["review.yml · jobs: review, fix, merge-day<br/>on: pull_request"]
+    end
 ```
 
 #### Architecture: who may import whom (tach)
@@ -223,6 +259,10 @@ flowchart LR
 | every repo module's coverage | ≥ 80% (exceptions ratchet up) | `advent-of-code-test` |
 | surviving mutants in lib/ | ≤ 6 | nightly mutation workflow |
 | implementation rounds per part | 4 | `advent-of-code-nightly` |
+| planners per round when one replies STUCK | 2 | `advent-of-code-nightly` |
+| wrong answers per part | 3 | `advent-of-code-nightly` |
+| one Claude run | $3, 2400 s | `advent-of-code-nightly` |
+| review-fix commits on a day PR | 2 | `review.yml` |
 | test fix rounds / review fix rounds | 2 / 2 | `advent-of-code-nightly` |
 | one part on the real input | < 60 s | `advent-of-code-check` |
 | module length / modules per package | 200 lines / 8 | `advent-of-code-lint` |
