@@ -46,6 +46,8 @@ def filled(template: str) -> str:
             budget_usd=pipeline.budget_usd,
             claude_timeout_s=pipeline.claude_timeout_s,
             ci_fix_rounds=ci_fix_rounds(),
+            http_attempts=current.website.http_attempts,
+            http_retry_wait_s=current.website.http_retry_wait_s,
             day_mutation=testing.day_mutation_floor,
             lib_survivors=testing.mutation_max_survivors,
             max_module_lines=lint.max_module_lines,

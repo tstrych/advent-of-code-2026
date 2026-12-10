@@ -20,12 +20,20 @@ class FakeWebsite:
 
     pages: dict[str, str] = field(default_factory=dict)
     requests: list[Request] = field(default_factory=list)
+    timeouts: int = 0
+    waits: list[float] = field(default_factory=list)
 
     def __call__(self, request: Request, timeout: float) -> io.BytesIO:
         """The canned page for the request's path, as urlopen's response; KeyError for a path not planted."""
         self.requests.append(request)
         assert timeout == settings().website.http_timeout_s
+        if len(self.requests) <= self.timeouts:
+            raise TimeoutError("The read operation timed out")
         return io.BytesIO(self.pages[path_of(request)].encode())
+
+    def wait(self, seconds: float) -> None:
+        """Mimic time.sleep between retries: record the wait instead of waiting."""
+        self.waits.append(seconds)
 
     def paths(self) -> list[str]:
         """The paths requested so far, in order."""
@@ -49,4 +57,5 @@ def fake_website(monkeypatch: pytest.MonkeyPatch) -> FakeWebsite:
     server = FakeWebsite()
     monkeypatch.setattr(api, "urlopen", server)
     monkeypatch.setattr(api, "find_session", lambda: FAKE_COOKIE)
+    monkeypatch.setattr(api, "sleep", server.wait)
     return server
