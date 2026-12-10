@@ -1,0 +1,18 @@
+{
+  "caught": 795,
+  "total": 807,
+  "survivors": [
+    "days.day09.solution.traces.linking.x_link_of__mutmut_1 (suspicious)",
+    "days.day09.solution.traces.linking.x_link_of__mutmut_2 (suspicious)",
+    "days.day09.solution.traces.linking.x_link_of__mutmut_3 (suspicious)",
+    "days.day09.solution.traces.linking.x_link_of__mutmut_4 (suspicious)",
+    "days.day09.solution.traces.linking.x_link_of__mutmut_7 (suspicious)",
+    "days.day09.solution.traces.linking.x_link_of__mutmut_8 (suspicious)",
+    "days.day09.solution.circuit.closing.x__forbid_subloop__mutmut_15",
+    "days.day09.solution.circuit.closing.x__forbid_subloop__mutmut_27",
+    "days.day09.solution.circuit.closing.x__undecided_links__mutmut_3",
+    "days.day09.solution.circuit.closing.x_complete__mutmut_20",
+    "days.day09.solution.circuit.progress.x__join__mutmut_24",
+    "days.day09.solution.circuit.progress.x__join__mutmut_28"
+  ]
+}
