@@ -169,11 +169,11 @@ flowchart TD
     other_pr["PR from any other branch<br/>same gate and review, merged by you"] --> master
     night -.->|every run| mail(["e-mail report: rounds, retries, tests, review, cost"])
     subgraph actions["GitHub Actions workflows"]
-        audit_workflow["audit.yml · jobs: audit<br/>on: schedule 17 6 1 * *, workflow_dispatch"]
-        cold_read_workflow["cold-read.yml · jobs: cold-read<br/>on: pull_request, schedule 41 6 1 * *, workflow_dispatch"]
-        gate_workflow["gate.yml · jobs: gate, merge-day<br/>on: pull_request, push, schedule 20 5 * * *, workflow_dispatch"]
-        mutation_workflow["mutation.yml · jobs: mutmut<br/>on: schedule 30 6 * * *, workflow_dispatch"]
-        pip_audit_workflow["pip-audit.yml · jobs: pip-audit<br/>on: schedule 40 5 * * 1, workflow_dispatch"]
+        audit_workflow["audit.yml · jobs: audit<br/>on: schedule 17 6 1 12 *, workflow_dispatch"]
+        cold_read_workflow["cold-read.yml · jobs: cold-read<br/>on: pull_request, schedule 41 6 1 12 *, workflow_dispatch"]
+        gate_workflow["gate.yml · jobs: gate, merge-day<br/>on: pull_request, push, schedule 20 5 1-13 12 *, workflow_dispatch"]
+        mutation_workflow["mutation.yml · jobs: mutmut<br/>on: schedule 30 6 1-13 12 *, workflow_dispatch"]
+        pip_audit_workflow["pip-audit.yml · jobs: pip-audit<br/>on: schedule 40 5 1,8 12 *, workflow_dispatch"]
         review_workflow["review.yml · jobs: review, fix, merge-day<br/>on: pull_request"]
     end
 ```
@@ -424,7 +424,7 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Staged changes on every commit and the whole history on every push and in CI are scanned for secrets. |
 | Parking other days at publish (`tools/publishing/parking.py`) | A day left red stays in the working tree for you to read, but the commit hooks run the whole-repo gate on the working tree, so it would fail every later day's commit. While a day is committed, every other day folder with untracked or modified files is stashed (untracked files included, ignored inputs left in place) and applied back afterwards. The status line says what was parked; if the stash can't be applied back, it stays in `git stash list` as `advent-of-code-park` and the status says so. |
 | [prek](https://github.com/j178/prek) (`.pre-commit-config.yaml`) | The same hooks (lock check, guard, gitleaks, typos, actionlint, zizmor, shellcheck, gate, tests, pip-audit) run on every commit and push, and CI runs exactly that config, so no tool can be forgotten. |
-| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine, and `master` is re-checked daily at 05:20 UTC (06:20 CET, after the nightly day PR) and on demand (`workflow_dispatch`): a day PR merged by `merge-day.sh` with the workflow's `GITHUB_TOKEN` triggers no push run, so without the schedule merged code would go unchecked; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
+| GitHub Actions `gate` | Every PR and push to `master` passes the same hooks on a clean Linux machine, and `master` is re-checked daily at 05:20 UTC (06:20 CET, after the nightly day PR) during the event, December 1-13 and on demand (`workflow_dispatch`): a day PR merged by `merge-day.sh` with the workflow's `GITHUB_TOKEN` triggers no push run, so without the schedule merged code would go unchecked; nightly day PRs are merged only when green and the review verdict is `REVIEW: CLEAN`. |
 | GitHub Actions `AI review` ([claude-code-action](https://github.com/anthropics/claude-code-action), Sonnet) | Each PR gets inline review against `CLAUDE.md` and a naming checklist for problems no linter sees, ending in `REVIEW: CLEAN <sha>` or `REVIEW: CHANGES <sha>` for the head commit it reviewed (`review-verdict.sh` ignores a verdict for any other commit, so a stale CLEAN never merges new code); never on fork PRs. |
 | `AI review` → `fix` job (day PRs only) | On `REVIEW: CHANGES` Claude applies the inline comments, runs `advent-of-code-lint` and `advent-of-code-test` in the job (it may delete a day's files only through `advent-of-code-remove`), and pushes a `review-fix:` commit only when both pass (at most 2), which re-runs gate and review; `.github/scripts/merge-day.sh` merges once both passed for the head commit. Only `day/` branches merge themselves: PRs that change the pipeline, tests, prompts or CI change the rules that judge every day, so a person merges them, and the workflow's `GITHUB_TOKEN` can't merge changes to `.github/workflows` at all. |
 
@@ -503,6 +503,8 @@ and the PR is merged only when the gate is green and the latest verdict is `REVI
    before the bot solves the day), `uv run advent-of-code-schedule status`,
    `uv run advent-of-code-schedule uninstall`. The Mac must be awake (on power, lid open or clamshell) and you logged in;
    a locked screen is fine. A run missed while asleep starts on wake.
+   Once the event is over (the last day's head start window has closed), the nightly removes its own job, and the
+   scheduled GitHub workflows fire only on December 1-13, so nothing runs on its own until a new event is set up.
 7. Git hooks: `uv run prek install` (the gate on every commit, gitleaks, `advent-of-code-secret-guard --all` and pip-audit on every
    push). Needs `gitleaks`, `actionlint` and `shellcheck` on the PATH (e.g. `brew install gitleaks actionlint
    shellcheck`).

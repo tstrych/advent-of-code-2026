@@ -38,14 +38,16 @@ def stop_schedule(message: str) -> None:
 
 @dataclass
 class FakeLaunchctl:
-    """Stands in for run_in_root: records each command; `failing` subcommands exit 1 with an error."""
+    """Stands in for run_in_root: records each command and whether the plist existed; `failing` subcommands exit 1."""
 
     failing: frozenset[str] = frozenset()
     commands: list[tuple[str, ...]] = field(default_factory=list)
+    plist_seen: list[bool] = field(default_factory=list)
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """The finished launchctl call."""
         self.commands.append(tuple(command))
+        self.plist_seen.append(schedule.plist_path().exists())
         status = 1 if command[1] in self.failing else 0
         return Completed(tuple(command), status, "", "launchctl said no\n" if status else "")
 
@@ -132,13 +134,19 @@ def test_refused_bootstrap_stops_install(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_uninstall_unloads_and_deletes(
     agents: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Uninstall boots the job out and deletes its plist; a second uninstall is harmless."""
+    """Uninstall deletes the plist, then boots the job out by label; a second uninstall is harmless.
+
+    The plist goes first, so a job removing itself (and ended by bootout) never comes back at the next login.
+    """
     launchctl = use_launchctl(monkeypatch, FakeLaunchctl())
     schedule.install()
     schedule.uninstall()
     schedule.uninstall()
     assert not (agents / f"{LABEL}.plist").exists()
     assert launchctl.subcommands() == ["bootout", "bootstrap", "bootout", "bootout"]
+    job_target = f"gui/{os.getuid()}/{LABEL}"
+    assert launchctl.commands[-1] == ("launchctl", "bootout", job_target)
+    assert launchctl.plist_seen[-2:] == [False, False]
     assert capsys.readouterr().out.strip().endswith(f"removed {LABEL}.plist")
 
 
