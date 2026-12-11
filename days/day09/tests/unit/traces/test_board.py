@@ -23,17 +23,6 @@ INSIDE_CASES = (
 )
 
 
-def test_parse_board_keeps_rows() -> None:
-    """Tiles, size and cells."""
-    board = parse_board("F7\n.#\n")
-    cells = list(board.cells())
-    assert (board.height, board.width) == (2, 2)
-    assert board.tile((1, 1)) == "#"
-    assert board.inside((1, 1))
-    assert not board.inside((2, 0))
-    assert cells == [(0, 0), (0, 1), (1, 0), (1, 1)]
-
-
 def test_parsed_board_size_and_tiles() -> None:
     """Height, width and tiles are readable."""
     board = parse_board(CIRCUIT_BOARD_TEXT)

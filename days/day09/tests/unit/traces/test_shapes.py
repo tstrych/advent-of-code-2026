@@ -17,13 +17,6 @@ def test_opposite_side_faces_back() -> None:
     assert opposite_side(Direction.WEST) == Direction.EAST
 
 
-def test_shape_sides_and_print_time() -> None:
-    """Sides and times follow the shape."""
-    north_west_time = 13
-    assert Shape("F").sides == {Direction.SOUTH, Direction.EAST}
-    assert Shape("J").print_time == north_west_time
-
-
 def test_shape_sides() -> None:
     """Representative shapes connect the expected sides."""
     assert Shape("F").sides == frozenset((Direction.SOUTH, Direction.EAST))

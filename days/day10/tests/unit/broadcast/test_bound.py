@@ -46,14 +46,6 @@ def test_estimate_covers_known_formations() -> None:
     assert estimate.of(START_FORMATION) == 1
 
 
-def test_estimate_covers_and_measures() -> None:
-    """A single maze forms its own group."""
-    estimate = estimate_for(mazes_of(parse_region(CORRIDOR_TEXT)))
-    assert estimate.groups == LONE_GROUPS
-    assert estimate.covers(START_FORMATION)
-    assert estimate.of(START_FORMATION) == 1
-
-
 @pytest.mark.parametrize(("text", "groups"), SHAPE_CASES)
 def test_group_shapes(text: str, groups: tuple[tuple[int, ...], ...]) -> None:
     """A lone maze is its own group, otherwise pairs."""
