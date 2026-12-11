@@ -11,6 +11,14 @@ from days.day09.solution.traces.linking import propagate
 pytestmark = pytest.mark.unit
 
 
+def test_random_boards_propagate() -> None:
+    """Propagation never raises on a long run of boards."""
+    rounds = 200
+    rng = random.Random(1)
+    for _ in range(rounds):
+        propagate(parse_board(random_board_text(rng)))
+
+
 @pytest.mark.parametrize("seed", range(10))
 def test_random_boards_are_solvable(seed: int) -> None:
     """Generated boards are small, well formed and consistent."""

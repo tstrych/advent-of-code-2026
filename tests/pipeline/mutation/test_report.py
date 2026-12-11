@@ -86,7 +86,7 @@ def test_mutmut_section_aims_at_the_day() -> None:
     assert table["source_paths"] == ["days/day02/solution/"]
     assert table["pytest_add_cli_args_test_selection"] == ["days/day02/", settings().testing.answers_tests]
     assert table["process_isolation"] == "spawn"
-    assert table["do_not_mutate"] == ["*/test_*.py", "*/explore.py"]
+    assert table["do_not_mutate"] == ["*/explore.py"]
 
 
 def test_repository_mutmut_table_is_cut_out() -> None:

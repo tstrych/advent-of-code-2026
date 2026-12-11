@@ -13,12 +13,13 @@ FACTOR_CASES = (
     ((5, 0), 6),
 )
 HORIZONTAL_TOTAL = 3003
+VERTICAL_AND_HORIZONTAL_TOTAL = 8
 NORTH_WEST_TOTAL = 26
 
 
 @pytest.mark.parametrize(("cell", "factor"), FACTOR_CASES)
 def test_position_factor(cell: tuple[int, int], factor: int) -> None:
-    """The factor grows with row and column."""
+    """The factor grows with row and column: columns weigh a thousand, rows one."""
     assert position_factor(cell) == factor
 
 
@@ -27,3 +28,4 @@ def test_total_print_time() -> None:
     assert total_print_time({}) == 0
     assert total_print_time({(0, 1): Shape.HORIZONTAL}) == HORIZONTAL_TOTAL
     assert total_print_time({(1, 0): Shape.NORTH_WEST}) == NORTH_WEST_TOTAL
+    assert total_print_time({(0, 0): Shape.VERTICAL, (1, 0): Shape.HORIZONTAL}) == VERTICAL_AND_HORIZONTAL_TOTAL
