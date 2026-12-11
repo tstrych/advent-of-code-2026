@@ -4,7 +4,7 @@ on:
     types: [opened, synchronize, reopened]
     paths: [README.md, CLAUDE.md, config/cold_read.toml, config/prompts/cold_read.md]
   schedule:
-    - cron: "41 6 1 * *"
+    - cron: "41 6 1 12 *"
   workflow_dispatch:
 permissions: {}
 concurrency:

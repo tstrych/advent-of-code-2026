@@ -3,7 +3,8 @@
   advent-of-code-nightly                catch-up: every day from the first one up to the latest one whose human
                                         head start (pipeline.grace_hours, default 23.5) is over that was never run
                                         (no archived e-mail in output/emails), oldest first; failed days are not
-                                        retried; quiet outside the event
+                                        retried; quiet before the event; once the event is
+                                        over it removes its own launchd job (advent-of-code-schedule)
   advent-of-code-nightly --no-submit    only the latest released day, solve + verify, no submission
   advent-of-code-nightly 3              a specific day (resumes: parts already solved are skipped)
   advent-of-code-nightly 3 --no-submit  solve + verify only, email/print the answers it would submit

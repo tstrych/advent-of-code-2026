@@ -81,7 +81,7 @@ expose = ["api\\..*", "api", "attempts\\..*", "attempts", "cookie\\..*", "cookie
 from = ["tools.website"]
 
 [[interfaces]]
-expose = ["new_day\\..*", "new_day", "notify\\..*", "notify"]
+expose = ["new_day\\..*", "new_day", "notify\\..*", "notify", "schedule\\..*", "schedule"]
 from = ["tools.ops"]
 
 [[interfaces]]

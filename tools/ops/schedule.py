@@ -76,10 +76,14 @@ def install() -> None:
 
 
 def uninstall() -> None:
-    """Unload and delete the plist."""
+    """Delete the plist, then unload the job by its label.
+
+    The plist goes first: when the nightly removes its own job, bootout ends the running process, and a plist left
+    behind would load the job again at the next login.
+    """
     target = plist_path()
-    _launchctl("bootout", _domain(), str(target))
     target.unlink(missing_ok=True)
+    _launchctl("bootout", f"{_domain()}/{settings().schedule.label}")
     print(f"removed {target.name}")
 
 

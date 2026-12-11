@@ -1,7 +1,7 @@
 name: monthly naming and design audit
 on:
   schedule:
-    - cron: "17 6 1 * *"
+    - cron: "17 6 1 12 *"
   workflow_dispatch:
 permissions: {}
 concurrency:
