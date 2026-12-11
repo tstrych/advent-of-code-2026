@@ -1,0 +1,22 @@
+"""Day 10 puzzle constants."""
+
+CRYSTAL = "#"
+PATH = "."
+ROBOT = "@"
+SHELTER = "S"
+RANDOM_HEIGHT = 3
+RANDOM_WIDTH = 4
+PERCENT = 100
+CRYSTAL_PERCENT = 30
+FEWEST_ROBOTS = 2
+MOST_ROBOTS = 3
+OFFSETS = (
+    (-1, 0),
+    (1, 0),
+    (0, -1),
+    (0, 1),
+)
+GROUP_SIZE = 2
+MAZE_SIDE = 3
+FEWEST_MAZES = 1
+MOST_MAZES = 3
