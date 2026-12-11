@@ -1,14 +1,27 @@
-"""Tests for the trace shapes."""
+"""Tests for the trace shapes: sides, print times and lookup by sides."""
 
 import pytest
 
-from days.day09.solution.traces.shapes import Shape, shape_with_sides
+from days.day09.solution.traces.shapes import Shape, opposite_side, shape_with_sides
 from lib.grid import Direction
 
 pytestmark = pytest.mark.unit
 
 PRINT_TIMES = (2, 3, 5, 7, 11, 13)
 THREE_SIDES = (Direction.NORTH, Direction.EAST, Direction.SOUTH)
+
+
+def test_opposite_side_faces_back() -> None:
+    """The neighbour sees the link from the other side."""
+    assert opposite_side(Direction.NORTH) == Direction.SOUTH
+    assert opposite_side(Direction.WEST) == Direction.EAST
+
+
+def test_shape_sides_and_print_time() -> None:
+    """Sides and times follow the shape."""
+    north_west_time = 13
+    assert Shape("F").sides == {Direction.SOUTH, Direction.EAST}
+    assert Shape("J").print_time == north_west_time
 
 
 def test_shape_sides() -> None:

@@ -12,14 +12,16 @@ You are the test planner. Do NOT write test code or touch `solution/`; `/tests $
    `output/answers.json` and `output/attempts.json`. Never read `input.txt` (use `advent-of-code-input-stats $0` for its shape).
 2. Append a `## Test plan` section to `output/PLAN.md` (keep everything above it unchanged). One subsection per
    kind, each listing concrete cases: the function called, the exact input (literal values or a hypothesis
-   strategy with its bounds) and the exact expected result or invariant. Name the file: `tests/test_<kind>.py`.
+   strategy with its bounds) and the exact expected result or invariant. Name the file: `tests/test_<kind>.py`; `unit` cases name the module file `tests/unit/test_<module>.py`.
    Only smoke / performance cases may use puzzle files; all others use literal inputs. Test, file and helper names
    use the words of `## Vocabulary`.
    Required kinds (all of them, each with at least one case):
    - `smoke`: one test: every example with an expected answer runs end to end (parse, then each part it answers)
      in under a second, via `day_files.example_seconds(solve.parse, {"p1": solve.part1, "p2": solve.part2})`.
      Never `callable(...)` or constant checks: a smoke test must exercise the real path.
-   - `unit`: each helper function in isolation, including the edge cases PLAN.md names; small literal inputs.
+   - `unit`: each helper function in isolation, including the edge cases PLAN.md names; small literal inputs. The
+     implementer's test-first files already live in `tests/unit/` (mirroring `solution/`): read them and plan only
+     the cases they lack, added to the same file; a module without one gets a new `tests/unit/test_<module>.py`.
    - `functional`: `parse` → `part1` / `part2` on hand-made inputs smaller than the examples, expected by hand.
    - `acceptance`: nothing to plan. `tests/test_days.py` checks every example answer in `output/answers.json`
      (and `advent-of-code-test N` counts it for this day); make sure every example the plan relies on has its answers there.

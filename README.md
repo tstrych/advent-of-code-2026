@@ -366,7 +366,8 @@ Every kind from the classic "pre-production" testing list was considered for two
 (`days/dayNN/tests/`) and the repository's own code (`tests/<kind>/`). Kinds that don't fit are marked n/a with
 the reason, rather than filled with empty tests. Every test declares exactly one kind with a pytest marker (the
 `kind_report` plugin refuses any other test), so results are reported per kind. Repo tests are grouped by subject
-(`tests/lib`, `tests/tools`, `tests/pipeline`, `tests/cli`); each day's are in `days/dayNN/tests/test_<kind>.py`.
+(`tests/lib`, `tests/tools`, `tests/pipeline`, `tests/cli`); each day's are in `days/dayNN/tests/test_<kind>.py`, its unit tests in `days/dayNN/tests/unit/`
+(mirroring `solution/`; the implementer writes them test-first and the test phase extends them).
 A day's acceptance (examples) and regression (accepted answers) tests are not written per day: `tests/test_days.py`
 is their one implementation, parametrised per day, and `advent-of-code-test N` runs it with `--answers-day N`, so they count
 towards day N's kinds and coverage. A policy test (`tests/test_day_suites.py`) runs the suite of every day whose
@@ -405,7 +406,8 @@ Tests are their own phase of the nightly run, planned by Opus and written by Son
 1. **Solve** as before: Opus plans → Sonnet implements → `advent-of-code-check --diff` (examples, and brute force vs fast on random small inputs when the plan has `bruteN` + `gen`) → submit.
 2. **Test plan (Opus):** a `## Test plan` section in `output/PLAN.md`, naming concrete cases and invariants
    for each applicable kind above.
-3. **Test implementation (Sonnet):** `days/dayNN/tests/test_<kind>.py`, one file per kind.
+3. **Test implementation (Sonnet):** `days/dayNN/tests/test_<kind>.py`, one file per kind; unit cases extend
+   the implementer's `days/dayNN/tests/unit/test_<module>.py`.
 4. **Run:** `advent-of-code-test N`. If anything is red, Sonnet gets up to 2 fix rounds; a real bug is fixed in the
    solution, never by weakening the test.
 5. **Publish only when green.** If it stays red, nothing is pushed and the e-mail says which kinds fail.

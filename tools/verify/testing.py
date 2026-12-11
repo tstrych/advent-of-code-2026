@@ -3,8 +3,8 @@
 usage: advent-of-code-test [PYTEST_ARGS ...]
   the whole suite; coverage of config, lib and tools below settings().testing.repo_coverage_floor fails the run.
 usage: advent-of-code-test DAY [PYTEST_ARGS ...]
-  days/dayNN/tests/ and days/dayNN/solution/test_*.py, coverage of that day's solution package only (explore.py
-  and test modules left out). Writes days/dayNN/output/tests.json and prints one line:
+  days/dayNN/tests/ (its unit tests in tests/unit/), coverage of that day's solution package only (explore.py
+  left out). Writes days/dayNN/output/tests.json and prints one line:
     day02 tests GREEN | unit 4 · functional 3 · smoke 1 | coverage 96%
     day02 tests RED | unit 3/4 | coverage 71% | missing fuzz, property; coverage 71% < 90%; failing a, b (+3 more)
   Green means pytest passed, coverage reached settings().testing.day_coverage_floor and every required kind has
@@ -77,11 +77,9 @@ def checked_pytest() -> list[str]:
 
 
 def day_test_paths(day: int) -> list[str]:
-    """The day's test folder (when it exists) and the test modules next to its solution, repo-relative."""
+    """The day's test folder, repo-relative; none before its tests exist."""
     suite_dir = day_tests_dir(day)
-    modules = sorted(solution_dir(day).glob(settings().testing.day_test_files))
-    found = (suite_dir, *modules) if suite_dir.is_dir() else tuple(modules)
-    return [str(path.relative_to(project_root())) for path in found]
+    return [str(suite_dir.relative_to(project_root()))] if suite_dir.is_dir() else []
 
 
 def day_command(day: int, scratch: Path, extra: list[str]) -> list[str]:

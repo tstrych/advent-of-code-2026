@@ -154,7 +154,6 @@ convention = "pep257"
 "days/*" = ["S311"]
 "tests/*" = ["S101", "S311"]
 "days/*/tests/*" = ["S101", "S311"]
-"days/*/solution/test_*.py" = ["S101", "S311"]
 "days/conftest.py" = ["S101"]
 # S310: urlopen only ever receives https://adventofcode.com/... built from constants.
 "tools/website/api.py" = ["S310"]
@@ -167,7 +166,7 @@ exclude = [".venv/", "tools/template/"]
 [tool.deptry]
 known_first_party = ["config", "lib", "tools", "days"]
 # Test code may use dev dependencies (pytest, hypothesis); deptry checks the shipped code only.
-extend_exclude = ["tests", "days/.*/tests", "days/.*/solution/test_.*\\.py", "days/conftest\\.py"]
+extend_exclude = ["tests", "days/.*/tests", "days/conftest\\.py"]
 
 [tool.deptry.per_rule_ignores]
 # The kind-report plugin is pytest code by nature; pytest stays a dev dependency.
@@ -197,8 +196,8 @@ markers = [
 ]
 
 [tool.coverage.run]
-# A day's coverage (advent-of-code-test N) counts its solution modules only: not the planner's explore.py, not its tests.
-omit = ["*/solution/explore.py", "*/solution/test_*.py"]
+# A day's coverage (advent-of-code-test N) counts its solution modules only: not the planner's explore.py.
+omit = ["*/solution/explore.py"]
 patch = ["subprocess"]
 
 [tool.coverage.paths]

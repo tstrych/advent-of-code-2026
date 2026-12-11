@@ -15,6 +15,7 @@ Path stages (every run):
   exit                             the process stops only through tools.runtime (fail / exit_with)
   falsy                            no 0 / "" standing in for "not given" or "nothing" (FALSY001)
   name                             no module or package called utils, helpers, common, core, ... (NAME001)
+  test home                        no test inside a day's solution/: it belongs in tests/unit/ (TESTHOME001)
   vulture + pyscn deadcode         unused and unreachable code
   pyscn clones                     duplicated code
   typos                            misspelled names
@@ -36,7 +37,7 @@ from collections.abc import Callable, Mapping
 from config.settings import project_root, settings
 from tools.lint import size, stages
 from tools.lint.comments import comment_issues
-from tools.lint.rules import constants, exits, falsy, names, optionals, retired
+from tools.lint.rules import constants, exits, falsy, homes, names, optionals, retired
 from tools.runtime import exit_with, fail
 
 type PathStage = Callable[[list[str]], list[str]]
@@ -55,6 +56,7 @@ def path_stages() -> Mapping[str, PathStage]:
         "exit": exits.exit_issues,
         "falsy": falsy.falsy_issues,
         "name": names.module_name_issues,
+        "home": homes.test_home_issues,
         "dead": stages.dead_code_issues,
         "dup ": stages.clone_issues,
         "typo": stages.spelling_issues,

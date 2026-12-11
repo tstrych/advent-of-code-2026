@@ -14,8 +14,9 @@
 
 ## Process (from obra/superpowers + Kent Beck's TDD / Tidy First)
 - **Test first.** The puzzle example goes into `input/example1.txt` + `output/answers.json` before any solution code, and the
-  check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file next to it
-  (`solution/test_<module>.py`) written before the module; new `lib/` helpers get tests in `tests/lib/test_<module>.py` first.
+  check must be seen failing (`TODO`/`FAIL`) first. Every helper module in `solution/` gets a pytest file in the day's
+  unit tests, mirroring its path (`days/day06/solution/panel/wiring.py` → `days/day06/tests/unit/panel/test_wiring.py`), written before the
+  module; `solution/` never holds a test (TESTHOME001); new `lib/` helpers get tests in `tests/lib/test_<module>.py` first.
 - **Evidence before claims.** Never say "done", "works" or "should pass" without running `advent-of-code-check` and
   `advent-of-code-lint` in the same turn and quoting their one-line results. A hook's report counts as evidence.
 - **Root cause before fixes.** On a FAIL, wrong answer or crash: read the error, reproduce on the smallest input,
@@ -72,14 +73,15 @@
   parallelism, `func` top-level, last resort only. numba's first compile takes ~4s, counted in the 60s budget.
 
 ## Layout and commands (always `uv run …`)
-- `days/dayNN/` has three parts:
+- `days/dayNN/` has four parts:
   - `input/` (private, git-ignored): `puzzle.md`, `input.txt`, `example*.txt`.
   - `solution/` (Python package): `solve.py` (entry point the tools import) plus **as many modules as the design
     needs** (e.g. `parsing.py`, `model.py`, `search.py`), one responsibility each, imported absolutely
     (`from days.day05.solution.model import Machine`). `solve.py` stays thin: `parse` / `part1` / `part2` wire
     the modules together. `explore.py` holds the planner's input analysis. Past 8 modules, group them in
-    subpackages (`solution/buttons/model.py`); the colocated `test_<module>.py` files stay directly in `solution/`
-    (the ruff, mypy and coverage patterns expect them there), while the day's `tests/` may hold subpackages (`days/day05/tests/unit/`).
+    subpackages (`solution/buttons/model.py`).
+  - `tests/`: `test_<kind>.py` per kind, and `unit/` mirroring `solution/` (`days/day05/tests/unit/buttons/test_parsing.py`): the
+    implementer writes them test-first, the test phase extends the same files.
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.

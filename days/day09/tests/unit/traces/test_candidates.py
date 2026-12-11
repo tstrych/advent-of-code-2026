@@ -1,4 +1,4 @@
-"""Tests for the shape candidates."""
+"""Tests for the shape candidates and their pruning."""
 
 import pytest
 
@@ -20,6 +20,13 @@ SQUARE_CANDIDATES = (
 TOP_MIDDLE = (0, 1)
 
 
+def test_starting_candidates_respect_edges() -> None:
+    """No side leads off the board or into an obstruction."""
+    candidates = starting_candidates(parse_board("..\n.#"))
+    assert candidates[(0, 0)] == {Shape.SOUTH_EAST}
+    assert (1, 1) not in candidates
+
+
 def test_starting_candidates_of_the_square() -> None:
     """Corner cells have one possible shape."""
     assert starting_candidates(parse_board(SQUARE_TEXT)) == dict(SQUARE_CANDIDATES)
@@ -32,6 +39,12 @@ def test_candidates_at_edges_and_obstructions() -> None:
     circuit_board = starting_candidates(parse_board(CIRCUIT_BOARD_TEXT))
     assert (1, 1) not in circuit_board
     assert circuit_board[(1, 0)] == {Shape.VERTICAL}
+
+
+def test_prune_deduces_a_circuit() -> None:
+    """The last corner is forced."""
+    candidates = prune(parse_board("F.\n.."))
+    assert candidates[(1, 1)] == {Shape.NORTH_WEST}
 
 
 def test_prune_decides_what_it_can() -> None:

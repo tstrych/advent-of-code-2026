@@ -87,6 +87,7 @@ def path_canaries() -> Mapping[str, Canary]:
             "FALSY001",
         ),
         "name": Canary({"utils": '"""A grab bag."""\n'}, "NAME001"),
+        "home": Canary({"test_misplaced": '"""A test inside solution/."""\n'}, "TESTHOME001"),
         "dead": Canary(
             {"unreachable": '"""Unreachable."""\n\n\ndef stop() -> int:\n    return 1\n    print("never")\n'},
             "unreachable",
