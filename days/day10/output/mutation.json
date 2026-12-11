@@ -1,0 +1,29 @@
+{
+  "caught": 465,
+  "total": 488,
+  "survivors": [
+    "days.day10.solution.matching.x_region_cost__mutmut_7",
+    "days.day10.solution.matching.x_region_cost__mutmut_9",
+    "days.day10.solution.broadcast.maze.x__target_position__mutmut_4",
+    "days.day10.solution.broadcast.maze.x__maze_of__mutmut_11",
+    "days.day10.solution.broadcast.search.x__following__mutmut_2",
+    "days.day10.solution.broadcast.search.x__following__mutmut_4",
+    "days.day10.solution.broadcast.search.x__following__mutmut_5",
+    "days.day10.solution.broadcast.search.x__following__mutmut_9",
+    "days.day10.solution.broadcast.search.x__following__mutmut_12",
+    "days.day10.solution.broadcast.search.x__following__mutmut_13",
+    "days.day10.solution.broadcast.search.x__improves__mutmut_3",
+    "days.day10.solution.broadcast.search.x__closing_cost__mutmut_2",
+    "days.day10.solution.broadcast.search.x__closing_cost__mutmut_11",
+    "days.day10.solution.broadcast.search.x__closing_cost__mutmut_21",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_1",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_3",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_4",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_8",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_11",
+    "days.day10.solution.broadcast.bound.x__earlier_formations__mutmut_12",
+    "days.day10.solution.broadcast.bound.x\u01c1Estimate\u01c1covers__mutmut_6",
+    "days.day10.solution.broadcast.bound.x\u01c1Estimate\u01c1covers__mutmut_9",
+    "days.day10.solution.broadcast.bound.x\u01c1Estimate\u01c1covers__mutmut_10"
+  ]
+}
