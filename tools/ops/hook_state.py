@@ -8,12 +8,12 @@ pydantic on every read. edited_paths gives the file(s) a PostToolUse event names
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter
 
 from config.settings import project_root, repo_relative, settings
+from lib.records import Record
 
 type HookEvent = dict[str, object]
 
@@ -66,23 +66,20 @@ class HookState(BaseModel):
                 self.model_copy(update={"dirty_files": files}).save()
 
 
-@dataclass(frozen=True)
-class DayEdit:
+class DayEdit(Record):
     """An edited file inside a days/dayNN/ folder: that day's checks run."""
 
     path: str
     day: int
 
 
-@dataclass(frozen=True)
-class RepoEdit:
+class RepoEdit(Record):
     """An edited repo .py file or gate configuration (settings().hook.repo_code_dirs, repo_files): the gate runs."""
 
     path: str
 
 
-@dataclass(frozen=True)
-class OtherEdit:
+class OtherEdit(Record):
     """Any other edited file: the hook ignores it."""
 
     path: str
@@ -91,8 +88,7 @@ class OtherEdit:
 type Edit = DayEdit | RepoEdit | OtherEdit
 
 
-@dataclass(frozen=True)
-class EditedFile:
+class EditedFile(Record):
     """A file a tool call touched, as given by Claude Code (absolute or repo-relative)."""
 
     path: str
@@ -102,8 +98,8 @@ class EditedFile:
         _, found, rest = self.path.partition(f"{settings().paths.days}/day")
         digits, separator = rest[:2], rest[2:3]
         if found and len(digits) == len("NN") and digits.isdecimal() and separator == "/":
-            return DayEdit(self.path, int(digits))
-        return RepoEdit(self.path) if self._is_repo_edit() else OtherEdit(self.path)
+            return DayEdit(path=self.path, day=int(digits))
+        return RepoEdit(path=self.path) if self._is_repo_edit() else OtherEdit(path=self.path)
 
     def _is_repo_edit(self) -> bool:
         hook = settings().hook

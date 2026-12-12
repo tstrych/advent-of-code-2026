@@ -5,11 +5,12 @@ from __future__ import annotations
 import operator
 import os
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
 
 import pytest
+from pydantic import Field
 
 from lib import parallel
+from lib.records import MutableRecord, Record
 
 pytestmark = pytest.mark.unit
 
@@ -29,21 +30,19 @@ def one_core() -> int:
     return 1
 
 
-@dataclass
-class PoolRequests:
+class PoolRequests(MutableRecord):
     """Every worker count a pool was opened with and every chunk size its map was given."""
 
-    workers: list[object] = field(default_factory=list)
-    chunk_sizes: list[int] = field(default_factory=list)
+    workers: list[object] = Field(default_factory=list)
+    chunk_sizes: list[int] = Field(default_factory=list)
 
     def open_pool(self, max_workers: object) -> InlinePool:
         """Stands in for ProcessPoolExecutor(max_workers): records the count, runs tasks in this process."""
         self.workers.append(max_workers)
-        return InlinePool(self)
+        return InlinePool(requests=self)
 
 
-@dataclass(frozen=True)
-class InlinePool:
+class InlinePool(Record):
     """A process pool that maps in the calling process and reports its chunk sizes."""
 
     requests: PoolRequests

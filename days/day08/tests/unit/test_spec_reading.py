@@ -18,7 +18,7 @@ from days.day08.solution.spec import (
 pytestmark = pytest.mark.unit
 
 EXAMPLE_TEXT = "Seed: abcde\nPassword start: 60\nPassword length: 8\n"
-EXAMPLE_SPEC = PasswordSpec("abcde", 60, 8)
+EXAMPLE_SPEC = PasswordSpec(seed="abcde", start=60, size=8)
 
 
 def test_read_labelled_texts() -> None:

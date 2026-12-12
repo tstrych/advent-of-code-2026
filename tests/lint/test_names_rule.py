@@ -102,8 +102,8 @@ class TestSharedNames:
         sources = {"tools/a.py": FIRST_SOURCE, "tools/b.py": SECOND_SOURCE}
         clashes = names.clashes(sources, NAMESPACES, SHARED)
         assert clashes == [
-            names.Clash("tools/a.py", 6, "DayReport", "tools/b.py"),
-            names.Clash("tools/b.py", 2, "DayReport", "tools/a.py"),
+            names.Clash(path="tools/a.py", line=6, name="DayReport", other="tools/b.py"),
+            names.Clash(path="tools/b.py", line=2, name="DayReport", other="tools/a.py"),
         ]
 
     def test_each_day_is_its_own_namespace(self) -> None:
@@ -130,5 +130,5 @@ class TestSharedNames:
 
     def test_issue_line(self) -> None:
         """The issue names both places."""
-        issue = names.clash_issue(names.Clash("tools/a.py", 6, "DayReport", "tools/b.py"))
+        issue = names.clash_issue(names.Clash(path="tools/a.py", line=6, name="DayReport", other="tools/b.py"))
         assert issue.startswith("tools/a.py:6 NAME002 DayReport is also defined in tools/b.py")

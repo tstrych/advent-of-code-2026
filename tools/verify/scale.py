@@ -13,11 +13,11 @@ from __future__ import annotations
 import argparse
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import partial
 
 from config.settings import settings
 from lib.parsing import lines
+from lib.records import Record
 from tools.answers import Part
 from tools.day_files import input_dir
 from tools.runner.launch import FirstLines, Scaling, WithKeyword, run_scaled
@@ -30,8 +30,7 @@ class NoFitError(RuntimeError):
     """A size gave no timing (the part crashed there or is not implemented yet), so no fit is possible."""
 
 
-@dataclass(frozen=True)
-class Probe:
+class Probe(Record):
     """How to time a part: the size axis as printed, the time budget, and the run at one size."""
 
     label: str
@@ -51,8 +50,7 @@ class Probe:
                 raise NoFitError(f"scale TODO: the part raises NotImplementedError ({self.label}={size})")
 
 
-@dataclass(frozen=True)
-class PartFile:
+class PartFile(Record):
     """The part being timed and the input file it runs on."""
 
     day: int
@@ -62,7 +60,7 @@ class PartFile:
 
     def probe(self, label: str, scaling: Callable[[int], Scaling]) -> Probe:
         """A probe whose size `n` runs the part with `scaling(n)`."""
-        return Probe(label, self.budget, partial(self._run, scaling))
+        return Probe(label=label, budget=self.budget, run_at=partial(self._run, scaling))
 
     def full_line_count(self) -> int:
         """Line count of the whole input file (the default --lines target)."""
@@ -86,8 +84,7 @@ def measure(probe: Probe, sizes: list[int]) -> tuple[list[Timing], list[str]]:
     return points, timings
 
 
-@dataclass(frozen=True)
-class NoTarget:
+class NoTarget(Record):
     """No size to extrapolate to: only the exponent is fitted."""
 
 
@@ -114,16 +111,16 @@ def _parser() -> argparse.ArgumentParser:
 
 def _probe_and_sizes(args: argparse.Namespace) -> tuple[Probe, list[int], Target]:
     """The probe, its sizes and the target: --target when given, else none (--kw) or the full line count."""
-    timed = PartFile(args.day, args.part, args.file, args.budget)
+    timed = PartFile(day=args.day, part=args.part, filename=args.file, budget=args.budget)
     given: Target = args.target
     if args.kw:
         knob, size_list = args.kw.split("=", 1)
         sizes = [int(float(size)) for size in size_list.split(",")]
-        probe = timed.probe(knob, lambda size: WithKeyword(f"{knob}={size}"))
+        probe = timed.probe(knob, lambda size: WithKeyword(assignment=f"{knob}={size}"))
         return probe, sizes, given
     target = timed.full_line_count() if isinstance(given, NoTarget) else given
     line_counts = [int(size) for size in args.lines.split(",")]
-    return timed.probe("lines", FirstLines), line_counts, target
+    return timed.probe("lines", lambda size: FirstLines(count=size)), line_counts, target
 
 
 def _growth(usable: list[Timing]) -> tuple[str, float]:

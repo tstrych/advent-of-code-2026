@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -43,7 +42,7 @@ usages = st.dictionaries(st.sampled_from((OPUS, SONNET)), model_usages)
 
 def output_files_in(folder: Path) -> OutputFiles:
     """A day's output files, all directly inside `folder`."""
-    return OutputFiles(*(folder / field.name for field in fields(OutputFiles)))
+    return OutputFiles(**{name: folder / name for name in OutputFiles.model_fields})
 
 
 def stored_row(at: str) -> dict[str, str | int]:
@@ -56,9 +55,9 @@ def fixture_attempt_log(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) 
     """Part 1 bracketed by "too high" 100 / "too low" 40, part 2 accepted as 7; re-read from disk."""
     monkeypatch.setattr(attempts, "output_files", lambda _day: output_files_in(project_scratch))
     writer = attempts.AttemptLog(LOG_DAY)
-    writer.record(Part.ONE, UPPER, attempts.Outcome(attempts.Verdict.TOO_HIGH))
-    writer.record(Part.ONE, LOWER, attempts.Outcome(attempts.Verdict.TOO_LOW))
-    writer.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
+    writer.record(Part.ONE, UPPER, attempts.Outcome(verdict=attempts.Verdict.TOO_HIGH))
+    writer.record(Part.ONE, LOWER, attempts.Outcome(verdict=attempts.Verdict.TOO_LOW))
+    writer.record(Part.TWO, ACCEPTED, attempts.Outcome(verdict=attempts.Verdict.RIGHT))
     return attempts.AttemptLog(LOG_DAY)
 
 
@@ -119,7 +118,7 @@ class TestAttemptLog:
     def test_records_the_frozen_moment_in_iso_utc(self, attempt_log: attempts.AttemptLog) -> None:
         """A new attempt is stamped with Instant.now() and stored as ISO 8601 UTC to the second."""
         with time_machine.travel(ANSWERED_AT.timestamp(), tick=False):
-            attempt_log.record(Part.TWO, ACCEPTED, attempts.Outcome(attempts.Verdict.RIGHT))
+            attempt_log.record(Part.TWO, ACCEPTED, attempts.Outcome(verdict=attempts.Verdict.RIGHT))
         assert json.loads(attempt_log.path.read_text())[-1]["at"] == "2026-12-01T06:00:00Z"
 
     def test_legacy_local_time_rows_are_refused(self, attempt_log: attempts.AttemptLog) -> None:
@@ -136,7 +135,7 @@ class TestAttemptLog:
 
     def test_offline_verdict(self, attempt_log: attempts.AttemptLog) -> None:
         """Re-runs compare with the accepted answer, and say so when there is none."""
-        assert attempt_log.offline_verdict(Part.TWO, ACCEPTED) == attempts.Outcome(attempts.Verdict.RIGHT)
+        assert attempt_log.offline_verdict(Part.TWO, ACCEPTED) == attempts.Outcome(verdict=attempts.Verdict.RIGHT)
         assert (
             str(attempt_log.offline_verdict(Part.TWO, "8")) == "wrong (differs from the answer Advent of Code accepted)"
         )

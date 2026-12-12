@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import NamedTuple
 
 import pytest
 
 from config.settings import settings
+from lib.records import Record
 from tools.answers import Answers, Part, save_answers
 from tools.day_files import input_dir, solution_files
 from tools.runner.wire import Answered, DiffOutcome, RunOutcome, Todo
@@ -57,7 +57,9 @@ def part_one_table(example: RunOutcome, real: RunOutcome) -> OutcomeTable:
 
 def passing_table() -> OutcomeTable:
     """Part 1 right on the example and on the real input; part 2 not done."""
-    return part_one_table(Answered(str(EXAMPLE_ANSWER), SECONDS), Answered(str(REAL_ANSWER), SECONDS))
+    return part_one_table(
+        Answered(answer=str(EXAMPLE_ANSWER), seconds=SECONDS), Answered(answer=str(REAL_ANSWER), seconds=SECONDS)
+    )
 
 
 def scaffold_check_day(day: int) -> None:
@@ -74,8 +76,7 @@ def scaffold_check_day(day: int) -> None:
     save_answers(day, answers)
 
 
-@dataclass(frozen=True)
-class TabledRunner:
+class TabledRunner(Record):
     """A run_part stand-in answering from `table` by (file, part key); anything missing is TODO."""
 
     table: OutcomeTable
@@ -87,8 +88,7 @@ class TabledRunner:
         return self.table.get((filename, part.key), Todo())
 
 
-@dataclass(frozen=True)
-class TabledDiff:
+class TabledDiff(Record):
     """A run_diff stand-in answering each part from `outcomes`."""
 
     outcomes: Mapping[Part, DiffOutcome]
@@ -101,7 +101,7 @@ class TabledDiff:
 
 def checked(monkeypatch: pytest.MonkeyPatch, table: OutcomeTable, *arguments: str) -> int:
     """Exit status of `advent-of-code-check ...arguments` with parts answering from `table`."""
-    monkeypatch.setattr(check, "run_part", TabledRunner(table))
+    monkeypatch.setattr(check, "run_part", TabledRunner(table=table))
     monkeypatch.setattr(check, "exit_with", stop_check)
     monkeypatch.setattr("sys.argv", ["advent-of-code-check", *arguments])
     try:

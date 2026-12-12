@@ -40,7 +40,7 @@ docstring, other folders with a note in `config/sections/readme.py`. A folder wi
 | `days/dayNN/tests/` | the day's test suite, written from the test plan in PLAN.md |
 | `days/dayNN/output/` | PLAN.md, answers.json, attempts.json, the agent log and the archived status e-mails |
 | `docs/` | the threat model and the record of the prompts that built this repository |
-| `lib/` | Helpers shared by every day: parsing, grids, search, sequences, parallelism |
+| `lib/` | Helpers shared by every day: parsing, grids, search, sequences, parallelism, records |
 | `tests/` | Repository tests: lib/, tools/, the CLIs and every day's accepted answers |
 | `tools/` | Command-line tools around the puzzles: Advent of Code client, verification, quality gate, pipeline |
 | `tools/lint/` | The quality gate behind advent-of-code-lint |
@@ -202,11 +202,10 @@ flowchart LR
     tools_website["tools.website"]
     days --> lib
     lib --> config
-    tools_answers --> lib
     tools_answers --> tools_day_files
     tools_clock --> config
     tools_commands --> tools_runtime
-    tools_day_files --> config
+    tools_day_files --> lib
     tools_kinds --> tools_day_files
     tools_lint --> tools_process
     tools_lint --> tools_runtime
@@ -215,7 +214,7 @@ flowchart LR
     tools_pipeline --> tools_lint
     tools_pipeline --> tools_publishing
     tools_pipeline --> tools_runner
-    tools_process --> config
+    tools_process --> lib
     tools_publishing --> tools_commands
     tools_publishing --> tools_ops
     tools_runner --> tools_answers
@@ -302,6 +301,7 @@ repo when run without paths), in `uv run advent-of-code-test`, or before every p
 | [deptry](https://github.com/osprey-oss/deptry) | No code can import a package that isn't declared and locked. |
 | ruff `TID251` banned APIs | `sys` lives only in `tools/runtime.py` and `re` only in `lib/parsing.py` and the guard, so process plumbing and regexes can't spread. |
 | ruff `TID251` + [whenever](https://github.com/ariebovenberg/whenever) | stdlib `datetime` and wall-clock `time.time`/`strftime`/`localtime`/`gmtime` are banned everywhere (no adapter needed); moments are `Instant`s, Advent of Code time is a fixed UTC offset in `tools/clock.py`, and stored timestamps without an offset fail loudly, so a naive or wrong-zone time can't be written or read. |
+| ruff `TID251` + [pydantic](https://docs.pydantic.dev) | `dataclasses` is banned: a record subclasses `lib.records.Record` (frozen, strict, keyword-only) or `MutableRecord`, so field types are checked when a record is made, not only by mypy. |
 | `const` stage (CONST001) | Module-level constants exist only in `config/` (pydantic settings) or a day's `solution/constants.py`, so every tunable has one typed home. |
 | `none` stage (NONE001) | No `X \| None` types or `= None` defaults outside an explicit allowlist, so optional values are designed, not defaulted. |
 | `name` / `same` stages (NAME001, NAME002) | No `utils`/`common`-style modules and no name meaning two things, so the vocabulary stays one word per concept (see "Naming"). |

@@ -23,7 +23,16 @@ def test_unreadable_last_line_is_skipped(tmp_path: Path, monkeypatch: pytest.Mon
     half_written = '{"type": "assist'
     transcript = tmp_path / f"{TRANSCRIPT_ID}.jsonl"
     transcript.write_text("\n".join((json.dumps(prompt), half_written)))
-    record = agent_log.RunRecord("Part 1", 1, "plan", "opus", TRANSCRIPT_ID, STARTED, 0, 1)
+    record = agent_log.RunRecord(
+        stage="Part 1",
+        round_number=1,
+        role_name="plan",
+        model="opus",
+        session_id=TRANSCRIPT_ID,
+        started_at=STARTED,
+        cost_usd=0,
+        turns=1,
+    )
     rendered = "\n".join(agent_log.run_lines(record, Instant.MAX))
     assert "/day 5" in rendered
     assert "_1 transcript line(s) could not be decoded and were skipped_" in rendered

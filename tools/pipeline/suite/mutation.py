@@ -14,13 +14,13 @@ import argparse
 import json
 import shutil
 import tempfile
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypedDict
 
 from pydantic import TypeAdapter
 
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.day_files import day_dir, output_dir
 from tools.process import Completed, run_in_folder_within
 from tools.runtime import exit_with, python_executable
@@ -34,8 +34,7 @@ class MutmutStats(TypedDict):
     total: int
 
 
-@dataclass(frozen=True)
-class MutationReport:
+class MutationReport(Record):
     """Mutants made from a day's solution, how many its tests caught, and the names of those that survived."""
 
     caught: int
@@ -175,7 +174,7 @@ def mutate_day(day: int) -> MutationReport:
         copy_project(day, Path(scratch))
         report = mutate_in(Path(scratch))
     record = output_dir(day) / testing.mutation_record_file
-    record.write_text(f"{json.dumps(asdict(report), indent=2)}\n")
+    record.write_text(f"{json.dumps(report.model_dump(mode='json'), indent=2)}\n")
     return report
 
 

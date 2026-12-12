@@ -1,19 +1,18 @@
 """Grid coordinates of the lights and their fit onto the anchors."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 from itertools import product
 
 from days.day06.solution.panel.distances import distances_from, find_corners
 from days.day06.solution.panel.placement import Anchor, Placement, Point
 from days.day06.solution.panel.wiring import Light, Wiring
+from lib.records import Record
 
 type Cell = tuple[int, int]
 type Layout = Mapping[Light, Cell]
 
 
-@dataclass(frozen=True)
-class Orientation:
+class Orientation(Record):
     """One of the rotations and flips of the grid."""
 
     swap: bool
@@ -27,8 +26,7 @@ class Orientation:
         return self.sign_x * first, self.sign_y * second
 
 
-@dataclass(frozen=True)
-class Move:
+class Move(Record):
     """An orientation followed by a translation."""
 
     orientation: Orientation
@@ -44,7 +42,14 @@ def orientations() -> tuple[Orientation, ...]:
     """All eight rotations and flips."""
     signs = (1, -1)
     choices = product((False, True), signs, signs)
-    return tuple(Orientation(*choice) for choice in choices)
+    return tuple(
+        Orientation(
+            swap=swap,
+            sign_x=sign_x,
+            sign_y=sign_y,
+        )
+        for swap, sign_x, sign_y in choices
+    )
 
 
 def cell_between(near: int, far: int, side_span: int) -> Cell:
@@ -86,7 +91,7 @@ def move_onto(layout: Layout, anchor: Anchor, orientation: Orientation) -> Move:
     light, (target_x, target_y) = anchor
     base_x, base_y = orientation.apply(cell_of(layout, light))
     shift = (target_x - base_x, target_y - base_y)
-    return Move(orientation, shift)
+    return Move(orientation=orientation, shift=shift)
 
 
 def shifted_query(layout: Layout, placement: Placement, orientation: Orientation) -> tuple[Point, ...]:

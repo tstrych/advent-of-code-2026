@@ -6,10 +6,12 @@ is then not published, like a red suite). A loop that never ran (dry run, tests 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from enum import StrEnum
 
+from pydantic import Field
+
 from config.settings import settings
+from lib.records import Record
 from tools.pipeline import metrics
 from tools.pipeline.accounting.spend import Role, Spend
 from tools.pipeline.review.findings import Finding, Rejection
@@ -25,8 +27,7 @@ class ReviewStatus(StrEnum):
     SKIPPED = "skipped"
 
 
-@dataclass(frozen=True)
-class ReviewRound:
+class ReviewRound(Record):
     """One verify + review pass, and what the fixer rejected afterwards (empty when no fix followed)."""
 
     round_number: int
@@ -40,14 +41,13 @@ class ReviewRound:
         return self.gate.green and not self.findings
 
 
-@dataclass(frozen=True)
-class ReviewOutcome:
+class ReviewOutcome(Record):
     """Outcome of one day's review loop: every round plus what the loop spent."""
 
     status: ReviewStatus
     reason: PhaseReason
     rounds: tuple[ReviewRound, ...] = ()
-    spend: Spend = field(default_factory=Spend)
+    spend: Spend = Field(default_factory=Spend)
 
     @property
     def last_gate(self) -> GateRun:
@@ -64,7 +64,7 @@ class ReviewOutcome:
 
 def skipped_review(reason: str) -> ReviewOutcome:
     """The loop did not run: nothing spent, no rounds."""
-    return ReviewOutcome(ReviewStatus.SKIPPED, Because(reason))
+    return ReviewOutcome(status=ReviewStatus.SKIPPED, reason=Because(text=reason))
 
 
 def review_subject_tags(review: ReviewOutcome) -> tuple[str, ...]:

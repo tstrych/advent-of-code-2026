@@ -1,16 +1,15 @@
 """The board and its parser."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 from days.day09.solution.constants import DAMAGED, OBSTRUCTION
 from days.day09.solution.traces.shapes import Shape
 from lib.grid import Point
 from lib.parsing import lines
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class Board:
+class Board(Record):
     """Tiles kept as row strings."""
 
     tiles: tuple[str, ...]
@@ -52,4 +51,4 @@ def parse_board(text: str) -> Board:
         unknown_chars = set(line) - allowed
         if unknown_chars:
             raise ValueError(f"row {row} has unexpected chars {sorted(unknown_chars)}, expected {sorted(allowed)}")
-    return Board(rows, len(rows), width)
+    return Board(tiles=rows, height=len(rows), width=width)

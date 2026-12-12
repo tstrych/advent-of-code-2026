@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
 from lib.grid import EmptyGridError, ParsedGrid, grid, grid_cells, moved, negated, offset_between
 from lib.parsing import collapsed, strip_elements
+from lib.records import MutableRecord
 from lib.search import bfs
 
 
@@ -23,11 +23,10 @@ def test_whitespace_only_collapses_to_nothing() -> None:
     assert not collapsed(" \n\t ")
 
 
-@dataclass
-class TwiceListed:
+class TwiceListed(MutableRecord):
     """`a` lists `b` twice; every expansion is recorded."""
 
-    expanded: list[str] = field(default_factory=list)
+    expanded: list[str] = Field(default_factory=list)
 
     def neighbours(self, state: str) -> list[str]:
         """Record the expansion; `a` -> [b, b], anything else -> []."""

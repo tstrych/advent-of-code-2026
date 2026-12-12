@@ -15,18 +15,17 @@ from __future__ import annotations
 import os
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import project_root, settings
+from lib.records import Record
 
 
 class CommandFailedError(RuntimeError):
     """A command run through Completed.checked() exited non-zero; the message holds its error output."""
 
 
-@dataclass(frozen=True)
-class Completed:
+class Completed(Record):
     """A command that ran to its end: exit status and both output streams."""
 
     command: tuple[str, ...]
@@ -53,8 +52,7 @@ class Completed:
         return self.stdout.strip()
 
 
-@dataclass(frozen=True)
-class Expired:
+class Expired(Record):
     """A command killed at its time limit."""
 
     command: tuple[str, ...]
@@ -67,7 +65,7 @@ def _uncoloured(variables: Mapping[str, str]) -> dict[str, str]:
 
 def _completed(finished: subprocess.CompletedProcess[str]) -> Completed:
     command = tuple(str(part) for part in finished.args)
-    return Completed(command, finished.returncode, finished.stdout, finished.stderr)
+    return Completed(command=command, status=finished.returncode, stdout=finished.stdout, stderr=finished.stderr)
 
 
 def run_in_root(command: Sequence[str]) -> Completed:
@@ -108,7 +106,7 @@ def run_in_folder_with(
             timeout=timeout_s,
         )
     except subprocess.TimeoutExpired:
-        return Expired(tuple(command), timeout_s)
+        return Expired(command=tuple(command), timeout_s=timeout_s)
     return _completed(finished)
 
 

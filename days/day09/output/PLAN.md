@@ -171,7 +171,7 @@
   6. `complete(board, progress)`: `run`; on `ValueError` re-raise. If no undecided link remains: return progress if
      `connected_count == goal` else raise `BrokenCircuitError`. Else `link = undecided_link(...)` (first undecided link
      of any end in `partners`, else of any non-obstruction cell in row-major order); for `connected` in `(True,
-     False)`: `child = progress.copy()`; try `assign(child, link, connected=...)` then `return complete(board, child)`;
+     False)`: `child = progress.copied()`; try `assign(child, link, connected=...)` then `return complete(board, child)`;
      `except ValueError: continue`. If both fail raise `BrokenCircuitError(f"no circuit through {link}")`.
      (Real input never guesses; this fallback only serves small generated boards.)
   7. `circuit_shapes(board) = deduced_shapes(board, complete(board, starting_progress(board)).links)` — every

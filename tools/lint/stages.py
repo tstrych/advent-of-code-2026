@@ -7,9 +7,9 @@ Every tool runs with NO_COLOR set, so its output is plain text.
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
 
 from config.settings import settings
+from lib.records import Record
 from tools.process import run_in_root
 from tools.runtime import python_executable
 
@@ -29,8 +29,7 @@ def is_deptry_code(word: str) -> bool:
     return code.startswith(lint.deptry_code_prefix) and numbered
 
 
-@dataclass(frozen=True)
-class Tool:
+class Tool(Record):
     """A command-line tool of the project env, run uncoloured in the project root."""
 
     executable: str
@@ -41,7 +40,7 @@ class Tool:
         found = shutil.which(name)
         if not found:
             raise FileNotFoundError(f"{name} not installed in the project env (uv sync --dev)")
-        return cls(found)
+        return cls(executable=found)
 
     def output(self, *arguments: str) -> tuple[int, str]:
         """(exit code, stdout + stderr)."""
@@ -71,7 +70,7 @@ def ruff_issues(paths: list[str]) -> list[str]:
 
 def mypy_issues(paths: list[str]) -> list[str]:
     """Type validity under --strict."""
-    output = Tool(python_executable()).issues("-m", "mypy", "--no-error-summary", "--no-pretty", *paths)
+    output = Tool(executable=python_executable()).issues("-m", "mypy", "--no-error-summary", "--no-pretty", *paths)
     no_files = settings().lint.mypy_no_files
     return [line for line in output if ": error:" in line or (": note:" not in line and no_files not in line)]
 

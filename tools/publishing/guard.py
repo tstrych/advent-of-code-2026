@@ -23,9 +23,9 @@ import argparse
 import fnmatch
 import re
 from contextlib import suppress
-from dataclasses import dataclass
 
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.ops import notify
 from tools.process import git
 from tools.publishing import quotes
@@ -33,8 +33,7 @@ from tools.runtime import exit_with
 from tools.website import cookie
 
 
-@dataclass(frozen=True)
-class LineFinding:
+class LineFinding(Record):
     """One blocked line: where and which rule, never the matched text."""
 
     path: str
@@ -46,8 +45,7 @@ class LineFinding:
         return f"{self.path}:{self.line} {self.rule}"
 
 
-@dataclass(frozen=True)
-class FileFinding:
+class FileFinding(Record):
     """A whole file that may never be committed, whatever it holds."""
 
     path: str
@@ -100,13 +98,20 @@ def _read_staged_or_tracked(path: str, *, check_all: bool) -> str:
 
 
 def _line_findings(path: str, number: int, text: str, secrets: list[str]) -> list[LineFinding]:
-    found = [LineFinding(path, number, "known secret value") for secret in secrets if secret in text]
+    found = [LineFinding(path=path, line=number, rule="known secret value") for secret in secrets if secret in text]
     guard = settings().guard
     if any(fnmatch.fnmatch(path, pattern) for pattern in guard.fixture_paths):
         return found
-    found.extend(LineFinding(path, number, rule) for rule in _pattern_hits(path, text))
     found.extend(
-        LineFinding(path, number, "e-mail address")
+        LineFinding(
+            path=path,
+            line=number,
+            rule=rule,
+        )
+        for rule in _pattern_hits(path, text)
+    )
+    found.extend(
+        LineFinding(path=path, line=number, rule="e-mail address")
         for match in re.finditer(guard.email_pattern, text)
         if not match.group(1).lower().endswith(guard.allowed_mail_domains)
     )
@@ -133,10 +138,10 @@ def scan(*, check_all: bool = False) -> tuple[list[Finding], int]:
     """Findings for the staged (or all) files, and how many files were checked."""
     secrets = known_secrets()
     paths = _files(check_all=check_all)
-    findings: list[Finding] = [FileFinding(path, "forbidden file") for path in paths if is_forbidden(path)]
+    findings: list[Finding] = [FileFinding(path=path, rule="forbidden file") for path in paths if is_forbidden(path)]
     day_files = [path for path in paths if quotes.is_checked(path)]
     findings.extend(
-        FileFinding(path, "puzzle text quoted")
+        FileFinding(path=path, rule="puzzle text quoted")
         for path in day_files
         if quotes.copies_puzzle(path, _read_staged_or_tracked(path, check_all=check_all))
     )

@@ -11,7 +11,7 @@
 
 ## Part 1
 - Input size (from peek): 
-- Parse format → types (aliases / NamedTuple / dataclass): 
+- Parse format → types (aliases / NamedTuple / `Record` from lib.records): 
 - Target complexity / est. ops: 
 - Algorithm (numbered steps, each naming the function that does it): 
 - Edge cases / traps: 

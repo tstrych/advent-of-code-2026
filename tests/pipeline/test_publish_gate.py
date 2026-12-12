@@ -24,12 +24,12 @@ DAY = 3
 
 def day_report(suite: SuiteOutcome) -> DayReport:
     """A submit-mode report for a solved day with the given suite."""
-    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier(answer="1"), Part.TWO: SolvedEarlier(answer="2")}
     return DayReport(
-        DAY,
-        outcomes,
-        settings().pipeline,
-        RunMode.SUBMIT,
+        day=DAY,
+        outcomes=outcomes,
+        pipeline=settings().pipeline,
+        mode=RunMode.SUBMIT,
         suite=suite,
         review=skipped_review("not under test"),
         tokens=suite.spend.tokens,
@@ -38,9 +38,9 @@ def day_report(suite: SuiteOutcome) -> DayReport:
 
 def suite_with(*summaries: SuiteSummary) -> SuiteOutcome:
     """Run the phase against queued advent-of-code-test summaries."""
-    fake_suite = FakeSuite(list(summaries))
+    fake_suite = FakeSuite(queued=list(summaries))
     agents = SuiteAgents(ask=FakeClaude(), run_suite=fake_suite, run_mutation=FakeMutation())
-    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier(answer="1"), Part.TWO: SolvedEarlier(answer="2")}
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 
@@ -78,14 +78,14 @@ def test_body_shows_kinds_and_split() -> None:
 def test_stuck_part_opens_an_issue(github_spy: GitHubSpy) -> None:
     """A STUCK part: nothing is committed or pushed, the e-mail is archived and becomes a GitHub issue."""
     outcomes: dict[Part, PartOutcome] = {
-        Part.ONE: SolvedEarlier("1"),
-        Part.TWO: Stuck("the planner gave up", 1, NotMeasured(), Spend()),
+        Part.ONE: SolvedEarlier(answer="1"),
+        Part.TWO: Stuck(reason="the planner gave up", round_number=1, runtime=NotMeasured(), spend=Spend()),
     }
     report = DayReport(
-        DAY,
-        outcomes,
-        settings().pipeline,
-        RunMode.SUBMIT,
+        day=DAY,
+        outcomes=outcomes,
+        pipeline=settings().pipeline,
+        mode=RunMode.SUBMIT,
         suite=skipped_suite("part 2 is stuck"),
         review=skipped_review("tests skipped"),
     )

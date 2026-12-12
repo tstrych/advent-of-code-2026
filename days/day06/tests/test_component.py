@@ -25,9 +25,9 @@ SEEDS = range(5)
 @pytest.mark.parametrize("turn", orientations())
 def test_layout_then_place_for_every_orientation(turn: Orientation) -> None:
     """Placing recovers the centre under every symmetry."""
-    move = Move(turn, SHIFT)
+    move = Move(orientation=turn, shift=SHIFT)
     anchors = tuple((light, move.apply(SQUARE_CELLS[light])) for light in ANCHOR_LIGHTS)
-    placement = Placement(anchors, CENTRE)
+    placement = Placement(anchors=anchors, query=CENTRE)
     assert place(grid_layout(SQUARE_WIRING), placement) == move.apply((1, 1))
 
 
@@ -42,5 +42,5 @@ def test_random_manual_is_solvable(seed: int) -> None:
     placement = parse_placement(marks_block)
     assert [light for light, _ in placement.anchors] == [1, 2, 3]
     assert placement.query == REAL_QUERY
-    expected = solve.brute2(Manual(wiring, placement))
+    expected = solve.brute2(Manual(wiring=wiring, placement=placement))
     assert format_point(place(grid_layout(wiring), placement)) == expected

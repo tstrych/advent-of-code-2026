@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 import deal
 import pytest
@@ -11,6 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from lib import search, sequences
+from lib.records import Record
 
 pytestmark = pytest.mark.contract
 
@@ -26,8 +26,7 @@ TOUCHING = ((1, 3), (4, 6))
 UNSORTED = ((5, 6), (1, 3))
 
 
-@dataclass(frozen=True)
-class Counter:
+class Counter(Record):
     """Counting modulo `modulus`: a pure cycle of that length starting at 0."""
 
     modulus: int
@@ -86,7 +85,7 @@ def test_disjoint_predicate_refuses(intervals: tuple[tuple[int, int], ...]) -> N
 @given(MODULI, st.integers(0, BOUND))
 def test_find_cycle_span(modulus: int, offset: int) -> None:
     """Counting modulo m from any start: the cycle starts at 0 and is m long, within the postcondition."""
-    counter = Counter(modulus)
+    counter = Counter(modulus=modulus)
     assert sequences.find_cycle(offset % modulus, counter.following) == (0, modulus)
 
 

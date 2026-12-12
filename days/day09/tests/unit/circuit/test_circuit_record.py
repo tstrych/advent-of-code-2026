@@ -29,7 +29,7 @@ CIRCUIT_BOARD_CELLS = 8
 
 
 def _three_sides(goal: int) -> Progress:
-    progress = Progress({}, {}, 0, goal)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=goal)
     for link in THREE_SIDES:
         assign(progress, link, connected=True)
     return progress
@@ -37,7 +37,7 @@ def _three_sides(goal: int) -> Progress:
 
 def test_joining_paths_updates_partners() -> None:
     """Each joined link moves the ends of the path."""
-    progress = Progress({}, {}, 0, SQUARE_LINKS)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=SQUARE_LINKS)
     assign(progress, TOP_LINK, connected=True)
     assert progress.partners == dict(TOP_ENDS)
     assert progress.connected_count == 1
@@ -65,7 +65,7 @@ def test_closing_early_is_a_subloop() -> None:
 
 def test_assigning_a_switched_off_link() -> None:
     """A False link joins nothing but queues its cells."""
-    progress = Progress({}, {}, 0, SQUARE_LINKS)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=SQUARE_LINKS)
     assign(progress, TOP_LINK, connected=False)
     assert progress.links == {TOP_LINK: False}
     assert progress.connected_count == 0
@@ -75,7 +75,7 @@ def test_assigning_a_switched_off_link() -> None:
 
 def test_reassigning_a_link() -> None:
     """The same value is ignored and the other value fails."""
-    progress = Progress({}, {}, 0, SQUARE_LINKS)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=SQUARE_LINKS)
     assign(progress, TOP_LINK, connected=True)
     waiting = len(progress.pending)
     assign(progress, TOP_LINK, connected=True)
@@ -88,7 +88,7 @@ def test_reassigning_a_link() -> None:
 def test_copy_matches_the_original() -> None:
     """A copy holds the same record with nothing pending."""
     original = _three_sides(SQUARE_LINKS + 1)
-    duplicate = original.copy()
+    duplicate = original.copied()
     assert duplicate.links == original.links
     assert duplicate.partners == original.partners
     assert duplicate.connected_count == original.connected_count
@@ -98,7 +98,7 @@ def test_copy_matches_the_original() -> None:
 def test_copy_is_independent() -> None:
     """Changing a copy leaves the original alone."""
     original = _three_sides(SQUARE_LINKS + 1)
-    duplicate = original.copy()
+    duplicate = original.copied()
     duplicate.links.clear()
     duplicate.partners.clear()
     assert len(original.links) == len(THREE_SIDES)

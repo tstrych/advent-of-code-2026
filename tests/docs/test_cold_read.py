@@ -11,8 +11,8 @@ from config.settings import settings
 from tools.ops.readme import cold_read
 
 LISTED = (
-    cold_read.Question("Which command checks a day?", ("advent-of-code-check",)),
-    cold_read.Question("Who plans and who implements?", ("opus", "sonnet")),
+    cold_read.Question(ask="Which command checks a day?", expect=("advent-of-code-check",)),
+    cold_read.Question(ask="Who plans and who implements?", expect=("opus", "sonnet")),
 )
 
 
@@ -38,7 +38,7 @@ def test_verdict_compares_with_the_pass_ratio() -> None:
     passed, report = cold_read.score_report(2, [])
     assert passed
     assert report == "cold read: 2/2 (100%) pass"
-    miss = cold_read.Miss(2, LISTED[1], "not found")
+    miss = cold_read.Miss(number=2, question=LISTED[1], answer="not found")
     failed, failing_report = cold_read.score_report(2, [miss])
     assert not failed
     assert failing_report.splitlines() == ["cold read: 1/2 (50%) FAIL", str(miss)]

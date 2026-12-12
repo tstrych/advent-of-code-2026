@@ -15,13 +15,13 @@ is pushed.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
 from whenever import Instant
 
 from config.settings import repo_relative, settings
+from lib.records import Record
 from tools.clock import file_stamp
 from tools.commands import check_command, day_tests_command, quality_command
 from tools.day_files import day_dir, output_files, solution_dir
@@ -92,13 +92,11 @@ def publish_day(day: int, subject: str, body: str, runs: list[agent_log.RunRecor
     return commit_and_open_pull_request(day, [repo_relative(day_dir(day))], message, archived)
 
 
-@dataclass(frozen=True)
-class GreenSuite:
+class GreenSuite(Record):
     """`advent-of-code-test DAY` passed."""
 
 
-@dataclass(frozen=True)
-class RedSuite:
+class RedSuite(Record):
     """`advent-of-code-test DAY` failed; `verdict` is its one-line summary."""
 
     verdict: str
@@ -110,7 +108,7 @@ def suite_before_publishing(day: int) -> GreenSuite | RedSuite:
     if suite.succeeded:
         return GreenSuite()
     verdict_lines = suite.stdout.strip().splitlines() or [f"advent-of-code-test {day} exited {suite.status}"]
-    return RedSuite(verdict_lines[-1])
+    return RedSuite(verdict=verdict_lines[-1])
 
 
 def main() -> None:

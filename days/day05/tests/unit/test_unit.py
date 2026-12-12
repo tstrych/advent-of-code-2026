@@ -31,13 +31,13 @@ def test_is_replace(row: tuple[str, ...]) -> None:
 @pytest.mark.parametrize(
     ("token", "expected"),
     [
-        ("3", Append("3")),
-        ("007", Append("007")),
-        ("*11", Multiply(FACTOR)),
-        ("/7", Divide(7)),
-        ("1->8", Replace("1", "8")),
-        ("12->345", Replace("12", "345")),
-        ("0->8", Replace("0", "8")),
+        ("3", Append(digits="3")),
+        ("007", Append(digits="007")),
+        ("*11", Multiply(factor=FACTOR)),
+        ("/7", Divide(divisor=7)),
+        ("1->8", Replace(old_digits="1", new_digits="8")),
+        ("12->345", Replace(old_digits="12", new_digits="345")),
+        ("0->8", Replace(old_digits="0", new_digits="8")),
         ("oct", Octal()),
         ("bksp", Backspace()),
     ],
@@ -49,7 +49,11 @@ def test_parse_button(token: str, expected: Button) -> None:
 
 @pytest.mark.parametrize(
     ("token", "expected"),
-    [("42", Append("42")), ("*0", Multiply(0)), ("/12", Divide(DIVISOR))],
+    [
+        ("42", Append(digits="42")),
+        ("*0", Multiply(factor=0)),
+        ("/12", Divide(divisor=DIVISOR)),
+    ],
 )
 def test_parse_numeric(token: str, expected: Append | Multiply | Divide) -> None:
     """Digits append, `*` multiplies and `/` divides."""
@@ -58,7 +62,7 @@ def test_parse_numeric(token: str, expected: Append | Multiply | Divide) -> None
 
 def test_parse_divide_keeps_the_divisor() -> None:
     """A non-zero divisor is parsed to its integer."""
-    assert parse_divide("/09") == Divide(9)
+    assert parse_divide("/09") == Divide(divisor=9)
 
 
 @pytest.mark.parametrize("bad_token", ["abc", "", "-3", "octa", "1->2->3", "*", "/"])

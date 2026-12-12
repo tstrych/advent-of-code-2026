@@ -5,10 +5,11 @@ Each queue hands out one entry per call and repeats its last entry once exhauste
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord, Record
 from tools.answers import Part
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
@@ -29,7 +30,7 @@ CHECK_FAILED = "day03 ex.p1=FAIL (expected 7, got 8)"
 def reply(text: str, session_id: str = "plan-session") -> ClaudeRun:
     """A finished headless run replying `text`, resumable as `session_id`."""
     tokens = {"model": ModelUsage(output_tokens=1, cost_usd=RUN_COST_USD)}
-    return ClaudeRun(reply=text, cost_usd=RUN_COST_USD, session=Resume(session_id), turns=1, tokens=tokens)
+    return ClaudeRun(reply=text, cost_usd=RUN_COST_USD, session=Resume(session_id=session_id), turns=1, tokens=tokens)
 
 
 def crashed_run(text: str) -> ClaudeRun:
@@ -37,8 +38,7 @@ def crashed_run(text: str) -> ClaudeRun:
     return ClaudeRun(reply=text, is_error=True)
 
 
-@dataclass(frozen=True)
-class Verification:
+class Verification(Record):
     """What `advent-of-code-check` printed (and whether it passed) plus the real-input run's outcome."""
 
     passed: bool
@@ -48,7 +48,7 @@ class Verification:
 
 def passing(answer: str = ANSWER) -> Verification:
     """The check passes and the real input answers `answer`."""
-    return Verification(passed=True, real_run=Answered(answer, REAL_SECONDS))
+    return Verification(passed=True, real_run=Answered(answer=answer, seconds=REAL_SECONDS))
 
 
 def failing(real_run: RunOutcome, check_output: str = CHECK_FAILED) -> Verification:
@@ -58,28 +58,27 @@ def failing(real_run: RunOutcome, check_output: str = CHECK_FAILED) -> Verificat
 
 def website_outcome(kind: Verdict, detail: str = "") -> Outcome:
     """An Advent of Code outcome."""
-    return Outcome(kind, detail)
+    return Outcome(verdict=kind, detail=detail)
 
 
 def _next[Entry](queue: list[Entry], calls: int) -> Entry:
     return queue[min(calls, len(queue)) - 1]
 
 
-@dataclass
-class SolverScript:
+class SolverScript(MutableRecord):
     """The replies, checks and verdicts a PartSolver meets, and what it asked for."""
 
-    plans: list[ClaudeRun] = field(default_factory=lambda: [reply("plan written")])
-    implementations: list[ClaudeRun] = field(default_factory=lambda: [reply("implemented", "impl-session")])
-    verifications: list[Verification] = field(default_factory=lambda: [passing()])
-    verdicts: list[Outcome] = field(default_factory=lambda: [website_outcome(Verdict.RIGHT)])
-    plan_calls: list[tuple[str, Session]] = field(default_factory=list)
-    implement_calls: list[tuple[str, Session]] = field(default_factory=list)
+    plans: list[ClaudeRun] = Field(default_factory=lambda: [reply("plan written")])
+    implementations: list[ClaudeRun] = Field(default_factory=lambda: [reply("implemented", "impl-session")])
+    verifications: list[Verification] = Field(default_factory=lambda: [passing()])
+    verdicts: list[Outcome] = Field(default_factory=lambda: [website_outcome(Verdict.RIGHT)])
+    plan_calls: list[tuple[str, Session]] = Field(default_factory=list)
+    implement_calls: list[tuple[str, Session]] = Field(default_factory=list)
     checks: int = 0
-    check_commands: list[tuple[str, ...]] = field(default_factory=list)
-    submissions: list[tuple[str, bool]] = field(default_factory=list)
-    fetched: list[int] = field(default_factory=list)
-    vocabulary: list[list[str]] = field(default_factory=lambda: [[]])
+    check_commands: list[tuple[str, ...]] = Field(default_factory=list)
+    submissions: list[tuple[str, bool]] = Field(default_factory=list)
+    fetched: list[int] = Field(default_factory=list)
+    vocabulary: list[list[str]] = Field(default_factory=lambda: [list[str]()])
     vocabulary_checks: int = 0
 
     def claude(self, instruction: str, session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
@@ -95,7 +94,9 @@ class SolverScript:
         self.checks += 1
         self.check_commands.append(tuple(command))
         planned = _next(self.verifications, self.checks)
-        return Completed(tuple(command), 0 if planned.passed else 1, planned.check_output, "")
+        return Completed(
+            command=tuple(command), status=0 if planned.passed else 1, stdout=planned.check_output, stderr=""
+        )
 
     def run_real(self, _day: int, _part: Part, _filename: str, _timeout: float) -> RunOutcome:
         """Mimic run_part on the real input (called right after the check)."""

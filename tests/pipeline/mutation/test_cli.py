@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord
 from tests.pipeline.fakes import strong_mutation, weak_mutation
 from tools.pipeline.suite.mutation import MutationReport, main
 
@@ -23,12 +23,11 @@ def mutate_exit(status: int) -> None:
     raise MutateExitedError(status)
 
 
-@dataclass
-class PlannedMutation:
+class PlannedMutation(MutableRecord):
     """Stands in for mutate_day: returns `report` and records the days asked for."""
 
     report: MutationReport
-    asked: list[int] = field(default_factory=list)
+    asked: list[int] = Field(default_factory=list)
 
     def __call__(self, day: int) -> MutationReport:
         """The planned report."""
@@ -49,7 +48,7 @@ def test_cli_prints_line_and_exits_by_strength(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], report: MutationReport, status: str
 ) -> None:
     """The day's one line goes to stdout; exit 0 when strong, 1 when weak."""
-    planned = PlannedMutation(report)
+    planned = PlannedMutation(report=report)
     with pytest.raises(MutateExitedError, match=status):
         run_cli(monkeypatch, planned)
     assert planned.asked == [DAY]

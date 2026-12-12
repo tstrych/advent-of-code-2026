@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import smtplib
 from collections.abc import Iterator
-from dataclasses import dataclass, field
 from email.message import EmailMessage
 from pathlib import Path
 
 import pytest
-from pydantic import SecretStr
+from pydantic import ConfigDict, Field, SecretStr
 
 from config.sections.automation import MailSettings
 from config.settings import settings
+from lib.records import MutableRecord, Record
 from tools.ops import notify
 
 EXPLICIT_HOST = "smtp.explicit.example"
@@ -46,20 +46,22 @@ def mail_environment(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> 
     settings.cache_clear()
 
 
-@dataclass
-class DeliverySpy:
+class DeliverySpy(MutableRecord):
     """Stands in for deliver: records each message instead of sending it."""
 
-    sent: list[EmailMessage] = field(default_factory=list)
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    sent: list[EmailMessage] = Field(default_factory=list)
 
     def __call__(self, _mail: MailSettings, message: EmailMessage) -> None:
         """Record the message."""
         self.sent.append(message)
 
 
-@dataclass(frozen=True)
-class FailingDelivery:
+class FailingDelivery(Record):
     """Stands in for deliver when the SMTP server or the network fails."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
     failure: Exception
 
@@ -68,11 +70,10 @@ class FailingDelivery:
         raise self.failure
 
 
-@dataclass
-class SendSpy:
+class SendSpy(MutableRecord):
     """Stands in for send: records each subject and body and reports them sent."""
 
-    sent: list[tuple[str, str]] = field(default_factory=list)
+    sent: list[tuple[str, str]] = Field(default_factory=list)
 
     def __call__(self, subject: str, body: str) -> bool:
         """Record and succeed."""
@@ -140,7 +141,7 @@ def test_delivery_failure_is_reported_not_raised(
 ) -> None:
     """An SMTP or network error does not crash the run: it is written to stderr and send() returns False."""
     monkeypatch.setattr(notify, "mail_settings", configured_mail)
-    monkeypatch.setattr(notify, "deliver", FailingDelivery(failure))
+    monkeypatch.setattr(notify, "deliver", FailingDelivery(failure=failure))
     assert not notify.send(SUBJECT, BODY)
     assert capsys.readouterr().err.startswith("[email failed:")
 

@@ -6,10 +6,11 @@ suite or an open review keeps the e-mail in output/emails locally and pushes not
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.answers import Part
 from tools.pipeline import metrics
 from tools.pipeline.accounting import usage
@@ -77,8 +78,7 @@ def keep_locally(day: int, subject: str, body: str, digest: str) -> str:
     return f"NOT published ({digest}); e-mail kept locally in {archived}; {issue}"
 
 
-@dataclass(frozen=True)
-class DayReport:
+class DayReport(Record):
     """The status email for one day's run."""
 
     day: int
@@ -87,7 +87,7 @@ class DayReport:
     mode: RunMode
     suite: SuiteOutcome
     review: ReviewOutcome
-    tokens: usage.Usage = field(default_factory=dict)
+    tokens: usage.Usage = Field(default_factory=dict)
 
     @property
     def stuck_parts(self) -> dict[Part, Stuck]:

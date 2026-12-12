@@ -7,13 +7,13 @@ secret, file or Keychain item is ever read.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
 from config.sections.solving import WebsiteSettings
+from lib.records import MutableRecord, Record
 from tools.process import Completed
 from tools.website import cookie
 
@@ -24,25 +24,23 @@ SERVICE = "fake-advent-of-code-service"
 TOOL = "fake-keychain-tool"
 
 
-@dataclass(frozen=True)
-class SettingsView:
+class SettingsView(Record):
     """The one section of the settings the cookie lookup reads."""
 
     website: WebsiteSettings
 
 
-@dataclass
-class FakeKeychain:
+class FakeKeychain(MutableRecord):
     """Stands in for run_in_root: answers the Keychain lookup with `status` and `stdout`, recording each command."""
 
     status: int
     stdout: str
-    commands: list[tuple[str, ...]] = field(default_factory=list)
+    commands: list[tuple[str, ...]] = Field(default_factory=list)
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """The finished lookup."""
         self.commands.append(tuple(command))
-        return Completed(tuple(command), self.status, self.stdout, "")
+        return Completed(command=tuple(command), status=self.status, stdout=self.stdout, stderr="")
 
 
 def use_settings(monkeypatch: pytest.MonkeyPatch, session: str, session_file: Path) -> None:
@@ -50,7 +48,7 @@ def use_settings(monkeypatch: pytest.MonkeyPatch, session: str, session_file: Pa
     website = WebsiteSettings(
         session=SecretStr(session), session_file=session_file, keychain_service=SERVICE, keychain_tool=TOOL
     )
-    monkeypatch.setattr(cookie, "settings", lambda: SettingsView(website))
+    monkeypatch.setattr(cookie, "settings", lambda: SettingsView(website=website))
 
 
 def use_keychain(monkeypatch: pytest.MonkeyPatch, keychain: FakeKeychain) -> None:
@@ -73,7 +71,7 @@ def test_session_file_is_next(monkeypatch: pytest.MonkeyPatch, project_scratch: 
     """Without a session in the settings, the file's stripped content is the cookie and the Keychain is not asked."""
     session_file = project_scratch / "session"
     session_file.write_text(f"  {FROM_FILE}\n")
-    keychain = FakeKeychain(0, FROM_KEYCHAIN)
+    keychain = FakeKeychain(status=0, stdout=FROM_KEYCHAIN)
     use_settings(monkeypatch, "", session_file)
     use_keychain(monkeypatch, keychain)
     assert cookie.find_session() == FROM_FILE
@@ -83,7 +81,7 @@ def test_session_file_is_next(monkeypatch: pytest.MonkeyPatch, project_scratch: 
 @pytest.mark.unit
 def test_keychain_is_last(monkeypatch: pytest.MonkeyPatch, project_scratch: Path) -> None:
     """Neither settings nor file: the Keychain item of the configured service is read with the configured tool."""
-    keychain = FakeKeychain(0, f"{FROM_KEYCHAIN}\n")
+    keychain = FakeKeychain(status=0, stdout=f"{FROM_KEYCHAIN}\n")
     use_settings(monkeypatch, "", project_scratch / "absent")
     use_keychain(monkeypatch, keychain)
     assert cookie.find_session() == FROM_KEYCHAIN
@@ -97,7 +95,7 @@ def test_missing_or_empty_item_is_no_session(
 ) -> None:
     """A failed lookup or an empty password raises NoSessionError naming every place a session can be set."""
     use_settings(monkeypatch, "", project_scratch / "absent")
-    use_keychain(monkeypatch, FakeKeychain(status, stdout))
+    use_keychain(monkeypatch, FakeKeychain(status=status, stdout=stdout))
     with pytest.raises(cookie.NoSessionError, match=SERVICE) as raised:
         cookie.find_session()
     assert "ADVENT_OF_CODE_WEBSITE__SESSION" in str(raised.value)

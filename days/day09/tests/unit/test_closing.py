@@ -20,7 +20,7 @@ pytestmark = pytest.mark.unit
 
 def test_settle_forbids_closing_a_subloop() -> None:
     """The link between the two ends of a short path is switched off."""
-    progress = Progress({}, {}, 0, 6)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=6)
     origin = (0, 0)
     corner = (1, 1)
     assign(progress, link_of(origin, Direction.EAST), connected=True)

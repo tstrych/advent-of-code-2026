@@ -35,8 +35,10 @@ def test_skipped_phases_add_no_subject_tags() -> None:
 @pytest.mark.unit
 def test_unexplained_phase_has_no_reason_line() -> None:
     """A red suite without a reason shows no "Reason:" line; one with a reason shows it, a skip names it."""
-    red = SuiteOutcome(SuiteStatus.RED, Unexplained(), empty_summary("failing"))
-    gave_up = SuiteOutcome(SuiteStatus.RED, Because("the test writer gave up"), empty_summary("failing"))
+    red = SuiteOutcome(status=SuiteStatus.RED, reason=Unexplained(), summary=empty_summary("failing"))
+    gave_up = SuiteOutcome(
+        status=SuiteStatus.RED, reason=Because(text="the test writer gave up"), summary=empty_summary("failing")
+    )
     assert not any("Reason:" in line for line in suite_section_lines(red))
     assert "  Reason: the test writer gave up" in suite_section_lines(gave_up)
     assert suite_section_lines(skipped_suite("dry run")) == ["Tests: not run (dry run)\n"]
@@ -45,7 +47,7 @@ def test_unexplained_phase_has_no_reason_line() -> None:
 @pytest.mark.unit
 def test_transcript_id_follows_the_session() -> None:
     """A resumable run names its session; a run that left none has NoTranscript."""
-    assert ClaudeRun(session=Resume(SESSION)).transcript_id == SESSION
+    assert ClaudeRun(session=Resume(session_id=SESSION)).transcript_id == SESSION
     assert ClaudeRun(session=NewSession()).transcript_id == agent_log.NoTranscript()
 
 
@@ -70,5 +72,5 @@ def test_day_check_lists_only_its_entries() -> None:
     """No entries: a bare PASS; a failed entry flips the day to FAIL and is listed."""
     report = DayCheck()
     assert report.line(1) == "day01 PASS"
-    report.add([Entry("in.p1 FAIL got 1 want 2", failed=True)])
+    report.add([Entry(text="in.p1 FAIL got 1 want 2", failed=True)])
     assert report.line(1) == "day01 FAIL | in.p1 FAIL got 1 want 2"

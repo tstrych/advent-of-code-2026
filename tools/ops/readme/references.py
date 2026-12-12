@@ -11,9 +11,9 @@ Checked, per line of settings().readme.checked_documents (the kinds live in tool
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.ops.readme.commands import console_scripts
 from tools.ops.readme.diagrams import declared_stages
 from tools.ops.readme.reference_kinds import (
@@ -28,11 +28,8 @@ from tools.ops.readme.reference_kinds import (
 )
 from tools.process import git
 
-type Problems = Iterator[tuple[str, str]]
 
-
-@dataclass(frozen=True)
-class BrokenReference:
+class BrokenReference(Record):
     """A reference on `line` of `document` that points at nothing."""
 
     document: str
@@ -45,8 +42,7 @@ class BrokenReference:
         return f"{self.document}:{self.line} `{self.reference}`: {self.problem}"
 
 
-@dataclass(frozen=True)
-class Known:
+class Known(Record):
     """What a reference may name: command-like names, and the repo's top-level folders and files."""
 
     names: frozenset[str]
@@ -59,11 +55,13 @@ class Known:
         hooks = declared_stages((project_root() / readme.hooks_source).read_text())
         tracked = git("ls-files").checked().splitlines()
         names = frozenset((*console_scripts(), *hooks, *readme.non_command_names))
-        return cls(names, frozenset(path.partition("/")[0] for path in tracked))
+        return cls(
+            names=names,
+            top_level=frozenset(path.partition("/")[0] for path in tracked),
+        )
 
 
-@dataclass(frozen=True)
-class Document:
+class Document(Record):
     """One checked document: its name and lines."""
 
     name: str
@@ -79,9 +77,9 @@ class Document:
         """Every reference in the document that points at nothing."""
         for number, line in enumerate(self.lines, start=1):
             for problem, reference in self._line_problems(line, known):
-                yield BrokenReference(self.name, number, reference, problem)
+                yield BrokenReference(document=self.name, line=number, reference=reference, problem=problem)
 
-    def _line_problems(self, line: str, known: Known) -> Problems:
+    def _line_problems(self, line: str, known: Known) -> Iterator[tuple[str, str]]:
         for word in command_words(line):
             if word not in known.names:
                 yield "no such command, hook or name", word
@@ -93,7 +91,7 @@ class Document:
         for target in link_targets(line):
             yield from self._link_problems(target)
 
-    def _link_problems(self, target: str) -> Problems:
+    def _link_problems(self, target: str) -> Iterator[tuple[str, str]]:
         if target.startswith("#") and target[1:] not in self.anchors:
             yield "no such heading", target
         local = not target.startswith(("#", "http://", "https://", "mailto:"))
@@ -105,7 +103,7 @@ def broken_references() -> list[BrokenReference]:
     """Every broken reference in settings().readme.checked_documents."""
     known = Known.of_repo()
     documents = (
-        Document(name, tuple((project_root() / name).read_text().splitlines()))
+        Document(name=name, lines=tuple((project_root() / name).read_text().splitlines()))
         for name in settings().readme.checked_documents
     )
     return [broken for document in documents for broken in document.broken(known)]

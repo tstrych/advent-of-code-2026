@@ -15,7 +15,7 @@ TOP_LINK = link_of(ORIGIN, Direction.EAST)
 
 def test_assign_merges_paths() -> None:
     """Two links in a row make one path with symmetric partners."""
-    progress = Progress({}, {}, 0, 9)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=9)
     far = (0, 2)
     assign(progress, TOP_LINK, connected=True)
     assign(progress, link_of(far, Direction.WEST), connected=True)
@@ -25,7 +25,7 @@ def test_assign_merges_paths() -> None:
 
 def test_assign_rejects_a_contradiction() -> None:
     """A decided link cannot flip."""
-    progress = Progress({}, {}, 0, 4)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=4)
     assign(progress, TOP_LINK, connected=False)
     with pytest.raises(BrokenCircuitError, match="already"):
         assign(progress, TOP_LINK, connected=True)
@@ -33,7 +33,7 @@ def test_assign_rejects_a_contradiction() -> None:
 
 def test_assign_rejects_a_subloop() -> None:
     """A subloop shorter than the goal is forbidden."""
-    progress = Progress({}, {}, 0, 6)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=6)
     corner = (1, 1)
     assign(progress, TOP_LINK, connected=True)
     assign(progress, link_of(corner, Direction.NORTH), connected=True)
@@ -44,9 +44,9 @@ def test_assign_rejects_a_subloop() -> None:
 
 def test_copy_is_independent() -> None:
     """Changing a copy leaves the original alone."""
-    progress = Progress({}, {}, 0, 4)
-    assign(progress.copy(), TOP_LINK, connected=True)
-    assert progress == Progress({}, {}, 0, 4)
+    progress = Progress(links={}, partners={}, connected_count=0, goal=4)
+    assign(progress.copied(), TOP_LINK, connected=True)
+    assert progress == Progress(links={}, partners={}, connected_count=0, goal=4)
 
 
 def test_starting_progress_queues_traceable_cells() -> None:

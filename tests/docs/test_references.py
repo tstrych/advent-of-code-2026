@@ -12,8 +12,8 @@ TOP_LEVEL = frozenset(("tools", "days", "config", "README.md"))
 
 def broken_in(*lines: str) -> list[str]:
     """The broken references of a document made of `lines`, as `reference: problem`."""
-    document = references.Document("DOC.md", ("# Start here", *lines))
-    known = references.Known(NAMES, TOP_LEVEL)
+    document = references.Document(name="DOC.md", lines=("# Start here", *lines))
+    known = references.Known(names=NAMES, top_level=TOP_LEVEL)
     return [f"{broken.reference}: {broken.problem}" for broken in document.broken(known)]
 
 

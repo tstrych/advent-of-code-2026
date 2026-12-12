@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
 from enum import StrEnum
+
+from lib.records import Record
 
 
 class Mode(StrEnum):
@@ -26,40 +27,34 @@ class DiffVerdict(StrEnum):
     MISMATCH = "mismatch"
 
 
-@dataclass(frozen=True)
-class Answered:
+class Answered(Record):
     """The part returned an answer after `seconds`."""
 
     answer: str
     seconds: float
 
 
-@dataclass(frozen=True)
-class Todo:
+class Todo(Record):
     """The part (or, in diff mode, its brute force or generator) raised NotImplementedError or is missing."""
 
 
-@dataclass(frozen=True)
-class Crashed:
+class Crashed(Record):
     """The part (or the runner) failed; `error` is the tail of its stderr or what was wrong with its output."""
 
     error: str
 
 
-@dataclass(frozen=True)
-class TimedOut:
+class TimedOut(Record):
     """The part was killed at the time limit."""
 
 
-@dataclass(frozen=True)
-class DiffAgreed:
+class DiffAgreed(Record):
     """Fast and brute force agreed on every one of `cases` random inputs."""
 
     cases: int
 
 
-@dataclass(frozen=True)
-class DiffMismatch:
+class DiffMismatch(Record):
     """Fast and brute force disagreed; `note` names the case, both answers and the input."""
 
     note: str
@@ -74,7 +69,7 @@ type Settled[Outcome] = Outcome | Todo | Crashed | TimedOut
 def _last_json_object(stdout: str) -> dict[str, object] | Crashed:
     raw: object = json.loads(stdout.strip().splitlines()[-1])
     if not isinstance(raw, dict):
-        return Crashed(f"runner printed {raw!r}, expected a JSON object")
+        return Crashed(error=f"runner printed {raw!r}, expected a JSON object")
     return raw
 
 
@@ -93,17 +88,17 @@ def answered(raw: dict[str, object]) -> Answered | Crashed:
     """A run-mode line: the answer and its seconds; anything else is Crashed."""
     match raw:
         case {"ans": str() as answer, "seconds": int() | float() as seconds}:
-            return Answered(answer, float(seconds))
+            return Answered(answer=answer, seconds=float(seconds))
         case _:
-            return Crashed(f"runner printed {raw!r}, expected ans (string) and seconds (number), or todo")
+            return Crashed(error=f"runner printed {raw!r}, expected ans (string) and seconds (number), or todo")
 
 
 def compared(raw: dict[str, object]) -> DiffAgreed | DiffMismatch | Crashed:
     """A diff-mode line: agreed on N cases or the mismatch note; anything else is Crashed."""
     match raw:
         case {"diff": DiffVerdict.AGREED, "cases": int() as cases}:
-            return DiffAgreed(cases)
+            return DiffAgreed(cases=cases)
         case {"diff": DiffVerdict.MISMATCH, "note": str() as note}:
-            return DiffMismatch(note)
+            return DiffMismatch(note=note)
         case _:
-            return Crashed(f"runner printed {raw!r}, expected agreed with cases, mismatch with a note, or todo")
+            return Crashed(error=f"runner printed {raw!r}, expected agreed with cases, mismatch with a note, or todo")

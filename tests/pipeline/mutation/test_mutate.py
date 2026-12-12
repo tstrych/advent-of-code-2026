@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from config.settings import project_root, settings
+from lib.records import MutableRecord
 from tools.day_files import day_dir, output_dir
 from tools.pipeline.suite.mutation import MutationReport, mutate_day, mutate_in
 from tools.process import Completed, Expired
@@ -26,16 +27,15 @@ LISTING = f"    solve.x_part1__mutmut_1: killed\n    {SURVIVOR}: survived\n"
 MUTMUT_OUTPUT = "mutmut: 0 mutants generated, solution folder empty"
 
 
-@dataclass
-class FakeMutmut:
+class FakeMutmut(MutableRecord):
     """Plays `mutmut run | export-cicd-stats | results` in a folder; `stats` is what the export writes, if anything."""
 
-    stats: dict[str, int] = field(default_factory=dict)
+    stats: dict[str, int] = Field(default_factory=dict)
     expiring: frozenset[str] = frozenset()
-    commands: list[str] = field(default_factory=list)
-    pyprojects: list[str] = field(default_factory=list)
-    folders: list[Path] = field(default_factory=list)
-    copied: set[str] = field(default_factory=set)
+    commands: list[str] = Field(default_factory=list)
+    pyprojects: list[str] = Field(default_factory=list)
+    folders: list[Path] = Field(default_factory=list)
+    copied: set[str] = Field(default_factory=set)
 
     def __call__(self, command: Sequence[str], folder: Path, timeout_s: float) -> Completed | Expired:
         """Answer one mutmut subcommand."""
@@ -45,11 +45,11 @@ class FakeMutmut:
         if subcommand == "run":
             self._record_copy(folder)
         if subcommand in self.expiring:
-            return Expired(tuple(command), timeout_s)
+            return Expired(command=tuple(command), timeout_s=timeout_s)
         if subcommand == "export-cicd-stats" and self.stats:
             self._export(folder)
         listing = LISTING if subcommand == "results" else MUTMUT_OUTPUT
-        return Completed(tuple(command), 0, listing, "")
+        return Completed(command=tuple(command), status=0, stdout=listing, stderr="")
 
     def _record_copy(self, folder: Path) -> None:
         pyproject = folder / "pyproject.toml"

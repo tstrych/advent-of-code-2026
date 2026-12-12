@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from config.settings import settings
+from lib.records import Record
 from tests.pipeline.fakes import green_summary
 from tools.day_files import output_files
 from tools.kinds import SuiteSummary
@@ -26,8 +26,7 @@ RUNNER = "tools.pipeline.suite.advent_of_code_test.run_in_root_within"
 CRASH = "ImportError: cannot import name 'part1'"
 
 
-@dataclass(frozen=True)
-class FakeAdventOfCodeTest:
+class FakeAdventOfCodeTest(Record):
     """Plays `advent-of-code-test DAY`: exits `status`, prints CRASH, writes `summary` to tests.json on `writes`."""
 
     status: int
@@ -40,12 +39,12 @@ class FakeAdventOfCodeTest:
             tests_json = output_files(DAY).tests_summary
             tests_json.parent.mkdir(parents=True, exist_ok=True)
             tests_json.write_text(json.dumps(self.summary))
-        return Completed(tuple(command), self.status, "", CRASH)
+        return Completed(command=tuple(command), status=self.status, stdout="", stderr=CRASH)
 
 
 def advent_of_code_test_expired(command: Sequence[str], timeout_s: float) -> Expired:
     """advent-of-code-test hit its limit."""
-    return Expired(tuple(command), timeout_s)
+    return Expired(command=tuple(command), timeout_s=timeout_s)
 
 
 def run_with(monkeypatch: pytest.MonkeyPatch, fake: FakeAdventOfCodeTest) -> SuiteSummary:
@@ -56,14 +55,14 @@ def run_with(monkeypatch: pytest.MonkeyPatch, fake: FakeAdventOfCodeTest) -> Sui
 
 def test_green_run_reads_tests_json(monkeypatch: pytest.MonkeyPatch, scratch_paths: Path) -> None:
     """A passing run returns the summary it wrote."""
-    assert run_with(monkeypatch, FakeAdventOfCodeTest(0, green_summary())) == green_summary()
+    assert run_with(monkeypatch, FakeAdventOfCodeTest(status=0, summary=green_summary())) == green_summary()
     assert output_files(DAY).tests_summary.is_relative_to(scratch_paths)
 
 
 @pytest.mark.usefixtures("scratch_paths")
 def test_failing_exit_turns_the_summary_red(monkeypatch: pytest.MonkeyPatch) -> None:
     """A green tests.json from a run that exited non-zero is red."""
-    summary = run_with(monkeypatch, FakeAdventOfCodeTest(1, green_summary()))
+    summary = run_with(monkeypatch, FakeAdventOfCodeTest(status=1, summary=green_summary()))
     assert not summary["green"]
     assert summary["coverage"] == green_summary()["coverage"]
 
@@ -71,8 +70,8 @@ def test_failing_exit_turns_the_summary_red(monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.usefixtures("scratch_paths")
 def test_stale_tests_json_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tests.json left by an earlier run is deleted first, so a crash shows as "wrote no tests.json"."""
-    run_with(monkeypatch, FakeAdventOfCodeTest(0, green_summary()))
-    summary = run_with(monkeypatch, FakeAdventOfCodeTest(1, green_summary(), writes=False))
+    run_with(monkeypatch, FakeAdventOfCodeTest(status=0, summary=green_summary()))
+    summary = run_with(monkeypatch, FakeAdventOfCodeTest(status=1, summary=green_summary(), writes=False))
     assert not summary["green"]
     assert summary["failures"] == [f"advent-of-code-test {DAY} wrote no tests.json: {CRASH}"]
 

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord
 from tests.pipeline.conftest import GitHubSpy
 from tests.pipeline.dispatch.conftest import DayOutbox
 from tools.pipeline import auto
@@ -24,11 +24,10 @@ NEXT_DAY = 9
 ERROR = "The read operation timed out"
 
 
-@dataclass
-class CrashingRuns:
+class CrashingRuns(MutableRecord):
     """Stands in for run_day: every day it is given is recorded, then its run times out."""
 
-    attempted: list[int] = field(default_factory=list)
+    attempted: list[int] = Field(default_factory=list)
 
     def __call__(self, day: int, _pipeline: PipelineSettings, _mode: RunMode, _agents: DayAgents) -> DayReport:
         """Mimic run_day."""

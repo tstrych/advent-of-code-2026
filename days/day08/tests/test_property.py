@@ -85,4 +85,4 @@ def test_hop_goes_strictly_back(seed: str, excess: int) -> None:
 def test_parse_round_trip(seed: str, start: int, size: int) -> None:
     """A rendered spec parses back to itself."""
     text = f"Seed: {seed}\nPassword start: {start}\nPassword length: {size}\n"
-    assert solve.parse(text) == PasswordSpec(seed, start, size)
+    assert solve.parse(text) == PasswordSpec(seed=seed, start=start, size=size)

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.answers import Answers
 from tools.pipeline import auto
 from tools.pipeline.accounting.spend import Spend
@@ -24,18 +24,17 @@ def accepted_answers(_day: int) -> Answers:
     return {"input.txt": {"p1": "11", "p2": "22"}}
 
 
-@dataclass
-class SolverSpy:
+class SolverSpy(MutableRecord):
     """Stands in for PartSolver: records which parts it was asked to solve and reports them solved."""
 
-    solved_parts: list[int] = field(default_factory=list)
-    modes: list[RunMode] = field(default_factory=list)
+    solved_parts: list[int] = Field(default_factory=list)
+    modes: list[RunMode] = Field(default_factory=list)
 
     def __call__(self, _day: int, part: int, _pipeline: PipelineSettings, mode: RunMode) -> Solved:
         """Record the part and report it solved in round 1."""
         self.solved_parts.append(part)
         self.modes.append(mode)
-        return Solved("fresh", 1, NotMeasured(), Spend())
+        return Solved(answer="fresh", round_number=1, runtime=NotMeasured(), spend=Spend())
 
 
 @pytest.fixture
@@ -60,4 +59,4 @@ def test_normal_run_skips_parts_already_accepted(solver_spy: SolverSpy) -> None:
         DAY, settings().pipeline, auto.run_mode(no_submit=False, rerun=False), DayAgents(solve_part=solver_spy)
     )
     assert not solver_spy.solved_parts
-    assert list(outcomes.values()) == [SolvedEarlier("11"), SolvedEarlier("22")]
+    assert list(outcomes.values()) == [SolvedEarlier(answer="11"), SolvedEarlier(answer="22")]

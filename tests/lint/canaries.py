@@ -10,17 +10,16 @@ the two apart. Every registered stage label needs an entry here (tests/lint/test
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 from config.settings import settings
+from lib.records import Record
 
 LONG_MODULE_LINES = 210
 WIDE_PACKAGE_MODULES = 9
 MISSPELLED = "receive".replace("ei", "ie")
 
 
-@dataclass(frozen=True)
-class Canary:
+class Canary(Record):
     """Modules (name -> source) for days/dayNN/solution/ and the text every reported issue line must contain."""
 
     modules: Mapping[str, str]
@@ -61,43 +60,56 @@ def retired_word() -> str:
 def path_canaries() -> Mapping[str, Canary]:
     """Label -> canary for every path stage."""
     return {
-        "ruff": Canary({"unused": '"""Unused import."""\n\nimport os\n'}, "F401"),
+        "ruff": Canary(modules={"unused": '"""Unused import."""\n\nimport os\n'}, expected="F401"),
         "mypy": Canary(
-            {"mistyped": '"""Wrong return type."""\n\n\ndef doubled(number: int) -> str:\n    return number * 2\n'},
-            "return-value",
+            modules={
+                "mistyped": '"""Wrong return type."""\n\n\ndef doubled(number: int) -> str:\n    return number * 2\n'
+            },
+            expected="return-value",
         ),
         "wps ": Canary(
-            {"vague": '"""Vague name."""\n\n\ndef doubled(data: int) -> int:\n    """Twice."""\n    return data * 2\n'},
-            "WPS110",
+            modules={
+                "vague": '"""Vague name."""\n\n\ndef doubled(data: int) -> int:\n'
+                '    """Twice."""\n    return data * 2\n'
+            },
+            expected="WPS110",
         ),
-        "cmt ": Canary({"commented": '"""A comment."""\n\nanswer = 42  # the answer\n'}, "CMT"),
-        "const": Canary({"constant": '"""A module constant."""\n\nLIMIT = 3\n'}, "CONST001"),
+        "cmt ": Canary(modules={"commented": '"""A comment."""\n\nanswer = 42  # the answer\n'}, expected="CMT"),
+        "const": Canary(modules={"constant": '"""A module constant."""\n\nLIMIT = 3\n'}, expected="CONST001"),
         "none": Canary(
-            {"optional": '"""An optional."""\n\n\ndef shown(count: int | None) -> str:\n    return str(count)\n'},
-            "NONE001",
+            modules={
+                "optional": '"""An optional."""\n\n\ndef shown(count: int | None) -> str:\n    return str(count)\n'
+            },
+            expected="NONE001",
         ),
-        "exit": Canary({"leaving": '"""Own exit."""\n\n\ndef leave() -> None:\n    raise SystemExit(1)\n'}, "EXIT001"),
+        "exit": Canary(
+            modules={"leaving": '"""Own exit."""\n\n\ndef leave() -> None:\n    raise SystemExit(1)\n'},
+            expected="EXIT001",
+        ),
         "falsy": Canary(
-            {
+            modules={
                 "greeting": (
                     '"""Empty string as "not given"."""\n\n\n'
                     'def greet(name: str = "") -> str:\n    return name if name else "stranger"\n'
                 ),
             },
-            "FALSY001",
+            expected="FALSY001",
         ),
-        "name": Canary({"utils": '"""A grab bag."""\n'}, "NAME001"),
-        "home": Canary({"test_misplaced": '"""A test inside solution/."""\n'}, "TESTHOME001"),
+        "name": Canary(modules={"utils": '"""A grab bag."""\n'}, expected="NAME001"),
+        "home": Canary(modules={"test_misplaced": '"""A test inside solution/."""\n'}, expected="TESTHOME001"),
         "dead": Canary(
-            {"unreachable": '"""Unreachable."""\n\n\ndef stop() -> int:\n    return 1\n    print("never")\n'},
-            "unreachable",
+            modules={"unreachable": '"""Unreachable."""\n\n\ndef stop() -> int:\n    return 1\n    print("never")\n'},
+            expected="unreachable",
         ),
         "dup ": Canary(
-            {"copied": f'"""Copy-paste."""\n{_cloned_function("first")}\n{_cloned_function("second")}'}, "clone"
+            modules={"copied": f'"""Copy-paste."""\n{_cloned_function("first")}\n{_cloned_function("second")}'},
+            expected="clone",
         ),
-        "typo": Canary({"spelling": f'"""Typo."""\n\n\ndef {MISSPELLED}() -> int:\n    return 1\n'}, MISSPELLED),
-        "long": Canary({"lengthy": _long_module()}, "C0302"),
-        "pkg ": Canary(_wide_package(), "subpackages"),
+        "typo": Canary(
+            modules={"spelling": f'"""Typo."""\n\n\ndef {MISSPELLED}() -> int:\n    return 1\n'}, expected=MISSPELLED
+        ),
+        "long": Canary(modules={"lengthy": _long_module()}, expected="C0302"),
+        "pkg ": Canary(modules=_wide_package(), expected="subpackages"),
     }
 
 
@@ -105,15 +117,18 @@ def repo_canaries() -> Mapping[str, Canary]:
     """Label -> canary for every whole-repository stage."""
     return {
         "arch": Canary(
-            {"layered": '"""Crosses a layer."""\n\nimport tools.runtime\n\nprint(tools.runtime)\n'}, "tools.runtime"
+            modules={"layered": '"""Crosses a layer."""\n\nimport tools.runtime\n\nprint(tools.runtime)\n'},
+            expected="tools.runtime",
         ),
         "same": Canary(
-            {
+            modules={
                 "first_twin": '"""One twin."""\n\n\ndef canary_twin() -> int:\n    return 1\n',
                 "second_twin": '"""The other twin."""\n\n\ndef canary_twin() -> int:\n    return 2\n',
             },
-            "NAME002",
+            expected="NAME002",
         ),
-        "ret ": Canary({"retired": f'"""The {retired_word()} client."""\n'}, "RET001"),
-        "deps": Canary({"undeclared": '"""Undeclared package."""\n\nimport canary_missing_package\n'}, "DEP001"),
+        "ret ": Canary(modules={"retired": f'"""The {retired_word()} client."""\n'}, expected="RET001"),
+        "deps": Canary(
+            modules={"undeclared": '"""Undeclared package."""\n\nimport canary_missing_package\n'}, expected="DEP001"
+        ),
     }

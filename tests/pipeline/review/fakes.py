@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord
 from tests.pipeline.fakes import RUN_COST_USD, RUN_TOKENS, green_summary
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
@@ -25,14 +26,13 @@ UNREADABLE_REVIEW = "Looks fine to me!"
 DAY = 3
 
 
-@dataclass
-class ScriptedReview:
+class ScriptedReview(MutableRecord):
     """Plays the reviewer (read-only settings) from `reviews` and the fixer from `fixes`, one reply per call."""
 
     reviews: list[str]
-    fixes: list[str] = field(default_factory=lambda: ['{"rejected": []}'])
-    review_calls: list[str] = field(default_factory=list)
-    fix_calls: list[str] = field(default_factory=list)
+    fixes: list[str] = Field(default_factory=lambda: ['{"rejected": []}'])
+    review_calls: list[str] = Field(default_factory=list)
+    fix_calls: list[str] = Field(default_factory=list)
 
     def __call__(self, instruction: str, _session: Session, model: str, pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic tools.pipeline.headless.claude: the reviewer is recognised by its narrowed allowed tools."""
@@ -41,12 +41,11 @@ class ScriptedReview:
         calls.append(instruction)
         reply = replies[min(len(calls), len(replies)) - 1]
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
-        session = Resume(f"s-{len(calls)}")
+        session = Resume(session_id=f"s-{len(calls)}")
         return ClaudeRun(reply=reply, cost_usd=RUN_COST_USD, session=session, turns=1, tokens=tokens)
 
 
-@dataclass
-class FakeGate:
+class FakeGate(MutableRecord):
     """Returns the queued gate runs one `prek run --all-files` at a time and counts the runs."""
 
     queued: list[GateRun]
@@ -77,16 +76,15 @@ def fixed_day_changes(_day: int) -> str:
 
 def always_green() -> FakeGate:
     """A gate that passes every run."""
-    return FakeGate([green_gate()])
+    return FakeGate(queued=[green_gate()])
 
 
 def red_then_green() -> FakeGate:
     """A gate that fails once, then passes."""
-    return FakeGate([red_gate(), green_gate()])
+    return FakeGate(queued=[red_gate(), green_gate()])
 
 
-@dataclass
-class FakeSnapshots:
+class FakeSnapshots(MutableRecord):
     """Returns the queued day snapshots one call at a time: before and after each fix."""
 
     queued: list[dict[str, str]]
@@ -100,12 +98,12 @@ class FakeSnapshots:
 
 def renaming_fixer() -> FakeSnapshots:
     """A fixer whose one edit renames `data` to `beams` in solve.py."""
-    return FakeSnapshots([{"solution/solve.py": "data = 1\n"}, {"solution/solve.py": "beams = 1\n"}])
+    return FakeSnapshots(queued=[{"solution/solve.py": "data = 1\n"}, {"solution/solve.py": "beams = 1\n"}])
 
 
 def green_suite() -> SuiteOutcome:
     """A suite that lets the loop run."""
-    return SuiteOutcome(SuiteStatus.GREEN, Unexplained(), green_summary())
+    return SuiteOutcome(status=SuiteStatus.GREEN, reason=Unexplained(), summary=green_summary())
 
 
 def run_after(claude: ScriptedReview, gate: FakeGate, suite: SuiteOutcome, mode: RunMode) -> ReviewOutcome:

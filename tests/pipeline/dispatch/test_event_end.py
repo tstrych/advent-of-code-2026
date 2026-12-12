@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 from whenever import Instant, OffsetDateTime, TimeDelta, hours
 
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.clock import puzzle_offset, unlock
 from tools.ops import schedule
 from tools.pipeline import journal
@@ -28,11 +28,10 @@ def event_end() -> Instant:
     return unlock(settings().website.last_day + 1) + head_start()
 
 
-@dataclass
-class Removals:
+class Removals(MutableRecord):
     """Stands in for schedule.uninstall: counts how often the nightly schedule was removed."""
 
-    calls: list[None] = field(default_factory=list)
+    calls: list[None] = Field(default_factory=list)
 
     def __call__(self) -> None:
         """Record one removal."""

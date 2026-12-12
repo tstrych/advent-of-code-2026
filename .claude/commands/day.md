@@ -20,7 +20,7 @@ Day layout: `input/` (puzzle.md, input.txt, example*.txt) · `solution/` (solve.
    Then fill the Part 1 section so a less capable model can implement it without the puzzle:
    file structure (modules in `solution/` + responsibilities), sizes → target complexity, parse format, types,
    algorithm as numbered steps naming the functions, edge cases. Fixed kinds that carry different data are one
-   frozen dataclass per kind joined in a `type` union (never an Enum plus fields some kinds leave meaningless).
+   `Record` (`lib.records`) per kind joined in a `type` union (never an Enum plus fields some kinds leave meaningless).
    Unless part 1 is a direct formula, plan `brute1` + `gen(rng)` (tiny random inputs): `advent-of-code-check --diff`
    compares them before every submit.
    Before you reply STUCK: list the question's readings, the most literal first (a name in the question is usually a

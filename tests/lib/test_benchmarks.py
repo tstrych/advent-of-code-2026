@@ -7,12 +7,11 @@ add `--benchmark-autosave` to keep the run under .benchmarks/ and `--benchmark-c
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import pytest
 from pytest_benchmark.fixture import BenchmarkFixture
 
 from lib import grid, parsing, search, sequences
+from lib.records import Record
 
 pytestmark = pytest.mark.performance
 
@@ -22,8 +21,7 @@ CYCLE_MODULUS = 5_000
 STRIDE = 7
 
 
-@dataclass(frozen=True)
-class OpenField:
+class OpenField(Record):
     """A square of open cells; every orthogonal step inside costs 1."""
 
     side: int
@@ -55,14 +53,14 @@ def field_text() -> str:
 
 def test_bfs(benchmark: BenchmarkFixture) -> None:
     """Every cell of an open square."""
-    field = OpenField(SIDE)
+    field = OpenField(side=SIDE)
     distances = benchmark(search.bfs, (0, 0), field.steps)
     assert len(distances) == SIDE * SIDE
 
 
 def test_dijkstra(benchmark: BenchmarkFixture) -> None:
     """The same square with unit weights."""
-    field = OpenField(SIDE)
+    field = OpenField(side=SIDE)
     distances = benchmark(search.dijkstra, (0, 0), field.weighted_steps)
     assert distances[SIDE - 1, SIDE - 1] == 2 * (SIDE - 1)
 

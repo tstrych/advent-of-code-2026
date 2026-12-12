@@ -7,17 +7,16 @@ functions, classes and the longest function, plus the quality-gate verdict for t
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 from itertools import chain
 from typing import TypeIs
 
 from config.settings import repo_relative
+from lib.records import Record
 from tools.day_files import solution_dir
 from tools.lint.quality import collect_issues
 
 
-@dataclass(frozen=True)
-class CodeStats:
+class CodeStats(Record):
     """How much code a day needed and how clean it is."""
 
     files: int

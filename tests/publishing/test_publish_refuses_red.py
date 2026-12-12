@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord, Record
 from tools.process import Completed
 from tools.publishing import github
 
@@ -26,22 +27,20 @@ def refuse(message: str) -> None:
     raise RefusedError(message)
 
 
-@dataclass(frozen=True)
-class SuiteRun:
+class SuiteRun(Record):
     """A run_in_root stand-in whose advent-of-code-test run exits with `status` and prints RED_LINE last."""
 
     status: int
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """The finished advent-of-code-test run."""
-        return Completed(tuple(command), self.status, f"report\n{RED_LINE}\n", "")
+        return Completed(command=tuple(command), status=self.status, stdout=f"report\n{RED_LINE}\n", stderr="")
 
 
-@dataclass
-class CommitSpy:
+class CommitSpy(MutableRecord):
     """Stands in for commit_and_open_pull_request: records the days it was asked to publish."""
 
-    days: list[int] = field(default_factory=list)
+    days: list[int] = Field(default_factory=list)
 
     def __call__(self, day: int, _paths: list[str], _message: str, _body: Path) -> str:
         """Record the day."""
@@ -61,7 +60,7 @@ def published(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
 def test_red_suite_is_refused(monkeypatch: pytest.MonkeyPatch, published: list[int]) -> None:
     """A red suite stops advent-of-code-publish with the suite's verdict line and nothing is committed."""
-    monkeypatch.setattr(github, "run_in_root", SuiteRun(1))
+    monkeypatch.setattr(github, "run_in_root", SuiteRun(status=1))
     with pytest.raises(RefusedError, match="tests RED"):
         github.main()
     assert not published
@@ -69,12 +68,14 @@ def test_red_suite_is_refused(monkeypatch: pytest.MonkeyPatch, published: list[i
 
 def test_green_suite_is_published(monkeypatch: pytest.MonkeyPatch, published: list[int]) -> None:
     """A green suite lets the day through to the commit."""
-    monkeypatch.setattr(github, "run_in_root", SuiteRun(0))
+    monkeypatch.setattr(github, "run_in_root", SuiteRun(status=0))
     github.main()
     assert published == [DAY]
 
 
 def test_silent_red_suite_names_its_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     """A red `advent-of-code-test DAY` that printed nothing is summed up by its exit status."""
-    monkeypatch.setattr(github, "run_in_root", lambda command: Completed(tuple(command), 2, "", ""))
-    assert github.suite_before_publishing(DAY) == github.RedSuite(f"advent-of-code-test {DAY} exited 2")
+    monkeypatch.setattr(
+        github, "run_in_root", lambda command: Completed(command=tuple(command), status=2, stdout="", stderr="")
+    )
+    assert github.suite_before_publishing(DAY) == github.RedSuite(verdict=f"advent-of-code-test {DAY} exited 2")

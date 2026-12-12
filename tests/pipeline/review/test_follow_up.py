@@ -19,21 +19,21 @@ pytestmark = pytest.mark.functional
 
 def test_first_review_reads_the_whole_day() -> None:
     """Round 1 reviews the day's changes and new files in full."""
-    claude = ScriptedReview([CLEAN_REVIEW])
+    claude = ScriptedReview(reviews=[CLEAN_REVIEW])
     run_loop(claude, always_green())
     assert fixed_day_changes(DAY) in claude.review_calls[0]
 
 
 def test_follow_up_lists_the_previous_findings() -> None:
     """Round 2's reviewer is told what round 1 found."""
-    claude = ScriptedReview([NAMING_FINDING, CLEAN_REVIEW])
+    claude = ScriptedReview(reviews=[NAMING_FINDING, CLEAN_REVIEW])
     run_loop(claude, always_green())
     assert "solve.py:7 generic name data" in claude.review_calls[1]
 
 
 def test_follow_up_sees_the_fix_diff() -> None:
     """Round 2's reviewer gets the fixer's diff instead of the whole day again."""
-    claude = ScriptedReview([NAMING_FINDING, CLEAN_REVIEW])
+    claude = ScriptedReview(reviews=[NAMING_FINDING, CLEAN_REVIEW])
     run_loop(claude, always_green())
     follow_up = claude.review_calls[1]
     assert "+beams = 1" in follow_up.splitlines()

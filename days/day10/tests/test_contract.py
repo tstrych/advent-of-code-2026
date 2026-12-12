@@ -41,7 +41,7 @@ def test_small_group_predicate(day_files: DayFiles) -> None:
 
 def test_covered_predicate() -> None:
     """Coverage follows the bounds."""
-    estimate = Estimate(((0,),), ({(1,): 0},))
+    estimate = Estimate(groups=((0,),), bounds=({(1,): 0},))
     assert is_covered(estimate, (1,))
     assert not is_covered(estimate, (0,))
 
@@ -55,6 +55,6 @@ def test_large_group_is_refused(day_files: DayFiles) -> None:
 
 def test_uncovered_formation_is_refused() -> None:
     """Asking about a dead formation violates the precondition."""
-    estimate = Estimate(((0,),), ({(1,): 0},))
+    estimate = Estimate(groups=((0,),), bounds=({(1,): 0},))
     with pytest.raises(deal.PreContractError):
         estimate.of((0,))

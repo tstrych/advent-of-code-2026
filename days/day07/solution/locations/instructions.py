@@ -1,10 +1,10 @@
 """Instruction types, parsing and position formatting."""
 
-from dataclasses import dataclass
 from typing import NamedTuple
 
 from days.day07.solution import constants
 from lib.parsing import ints, lines
+from lib.records import Record
 
 type Location = str
 
@@ -16,16 +16,14 @@ class Position(NamedTuple):
     y: int
 
 
-@dataclass(frozen=True)
-class Fixed:
+class Fixed(Record):
     """A location given by its position."""
 
     location: Location
     position: Position
 
 
-@dataclass(frozen=True)
-class Offset:
+class Offset(Record):
     """A location one step away from its anchor."""
 
     location: Location
@@ -33,8 +31,7 @@ class Offset:
     step: Position
 
 
-@dataclass(frozen=True)
-class Midpoint:
+class Midpoint(Record):
     """A location that is the midpoint of two others."""
 
     location: Location
@@ -67,11 +64,11 @@ def parse_instruction(line: str) -> Instruction:
     """Parse one of the three instruction kinds."""
     match line.split():
         case [location, _, constants.AT_WORD, pair]:
-            return Fixed(location, _parse_position(pair, line))
+            return Fixed(location=location, position=_parse_position(pair, line))
         case [location, _, constants.BETWEEN_WORD, first, constants.AND_WORD, second]:
-            return Midpoint(location, first, second)
+            return Midpoint(location=location, first=first, second=second)
         case [location, _, pair, constants.FROM_WORD, anchor]:
-            return Offset(location, anchor, _parse_position(pair, line))
+            return Offset(location=location, anchor=anchor, step=_parse_position(pair, line))
     raise ValueError(f"expected an at, from or between instruction: {line}")
 
 

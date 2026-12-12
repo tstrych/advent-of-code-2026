@@ -6,10 +6,11 @@ The hook imports these functions; here they run in-process with the command runn
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord
 from tools.ops import hook_checks
 from tools.process import Completed, Expired
 
@@ -24,19 +25,18 @@ LONG_REPORT = "head of a long report\nthe middle of the report\nquality: 3 issue
 TAIL_CHARS = 18
 
 
-@dataclass
-class FakeRunner:
+class FakeRunner(MutableRecord):
     """Stands in for run_in_root_within: PASSING exits 0, FAILING exits 1 with LONG_REPORT, HANGING expires."""
 
-    calls: list[Call] = field(default_factory=list)
+    calls: list[Call] = Field(default_factory=list)
 
     def __call__(self, command: Sequence[str], timeout_s: float) -> Completed | Expired:
         """Record the command and its limit; answer as the check it belongs to."""
         self.calls.append((tuple(command), timeout_s))
         if list(command) == HANGING.command:
-            return Expired(tuple(command), timeout_s)
+            return Expired(command=tuple(command), timeout_s=timeout_s)
         status = 0 if list(command) == PASSING.command else 1
-        return Completed(tuple(command), status, LONG_REPORT if status else "ok\n", "")
+        return Completed(command=tuple(command), status=status, stdout=LONG_REPORT if status else "ok\n", stderr="")
 
 
 @pytest.fixture

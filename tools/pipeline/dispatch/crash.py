@@ -6,11 +6,11 @@ Without this a crash ended the night silently (day 8 on 2026-12-09: a submit tim
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from traceback import format_exc
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import Record
 from tools.ops import notify
 from tools.pipeline import journal
 from tools.pipeline.dispatch.agents import DayAgents
@@ -22,8 +22,7 @@ type DayRun = tuple[int, PipelineSettings, RunMode, DayAgents]
 type RunDay = Callable[[int, PipelineSettings, RunMode, DayAgents], DayReport]
 
 
-@dataclass(frozen=True)
-class DayCrash:
+class DayCrash(Record):
     """The day's run raised; `error` is the exception's last traceback line."""
 
     day: int
@@ -50,7 +49,7 @@ def crash_body(crash: DayCrash, trace: str) -> str:
 def report_crash(day: int, trace: str) -> DayCrash:
     """Journal, archive, open an issue for and e-mail a day whose run raised; the crash for the exit status."""
     lines = trace.strip().splitlines() or ["unknown error"]
-    crash = DayCrash(day, lines[-1])
+    crash = DayCrash(day=day, error=lines[-1])
     journal.log(f"day{day:02d} CRASHED: {crash.error}")
     body = crash_body(crash, trace)
     status = keep_locally(day, crash.subject(), body, "crashed")

@@ -1,9 +1,8 @@
 """One robot's maze as transitions between int positions."""
 
-from dataclasses import dataclass
-
 from days.day10.solution.constants import OFFSETS
 from days.day10.solution.region import Cell, Region, distances_from
+from lib.records import Record
 
 type Transitions = tuple[tuple[int, ...], ...]
 type Predecessors = tuple[tuple[tuple[int, ...], ...], ...]
@@ -13,8 +12,7 @@ class MazeShapeError(ValueError):
     """A region does not split into mazes of one robot and one shelter each."""
 
 
-@dataclass(frozen=True)
-class Maze:
+class Maze(Record):
     """`transitions[direction][position]` is the position after that broadcast."""
 
     transitions: Transitions
@@ -51,7 +49,7 @@ def _maze_of(region: Region, robot: Cell) -> Maze:
     index = {cell: position for position, cell in enumerate(cells)}
     shelter = _only_shelter(region, robot, index)
     transitions = tuple(_direction_transitions(cells, offset, index) for offset in OFFSETS)
-    return Maze(transitions, index[robot], index[shelter])
+    return Maze(transitions=transitions, start=index[robot], shelter=index[shelter])
 
 
 def mazes_of(region: Region) -> tuple[Maze, ...]:

@@ -1,1 +1,1 @@
-"""Helpers shared by every day: parsing, grids, search, sequences, parallelism."""
+"""Helpers shared by every day: parsing, grids, search, sequences, parallelism, records."""

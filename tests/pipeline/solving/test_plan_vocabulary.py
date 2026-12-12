@@ -30,14 +30,14 @@ def test_planner_fixes_vocabulary_in_its_session(script: SolverScript) -> None:
     instruction, session = script.plan_calls[1]
     assert MISSING in instruction
     assert "one concept, one word" in instruction
-    assert session == Resume("plan-session")
+    assert session == Resume(session_id="plan-session")
 
 
 def test_fixed_vocabulary_leaves_no_trace(script: SolverScript) -> None:
     """Once fixed, the part solves as usual and the history does not mention the vocabulary."""
     script.vocabulary = [[MISSING], []]
     outcome = solve_part_one()
-    assert outcome == Solved(ANSWER, 1, outcome.runtime, outcome.spend)
+    assert outcome == Solved(answer=ANSWER, round_number=1, runtime=outcome.runtime, spend=outcome.spend)
     assert not any("vocabulary" in line for line in outcome.spend.history)
 
 

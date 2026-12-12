@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import Record
 from tools.kinds import SuiteSummary
 from tools.pipeline.headless import ClaudeRun, Session, claude
 from tools.pipeline.suite.advent_of_code_test import run_advent_of_code_test
@@ -20,8 +20,7 @@ type RunMutation = Callable[[int], MutationReport]
 type RunCheck = Callable[[int], bool]
 
 
-@dataclass(frozen=True)
-class SuiteAgents:
+class SuiteAgents(Record):
     """What the phase calls out to: headless Claude and the test, mutation-test and check commands (fakes in tests)."""
 
     ask: Ask = claude
@@ -30,8 +29,7 @@ class SuiteAgents:
     run_check: RunCheck = check_passes
 
 
-@dataclass(frozen=True)
-class WriterTurns:
+class WriterTurns(Record):
     """How many fix rounds and STUCK replans the test writer has had."""
 
     fix_round: int = 0
@@ -52,5 +50,5 @@ class WriterTurns:
     def after(self, written: ClaudeRun) -> WriterTurns:
         """The count once the turn that `written` asks for is taken."""
         if written.gave_up:
-            return WriterTurns(self.fix_round, self.replans + 1)
-        return WriterTurns(self.fix_round + 1, self.replans)
+            return WriterTurns(fix_round=self.fix_round, replans=self.replans + 1)
+        return WriterTurns(fix_round=self.fix_round + 1, replans=self.replans)

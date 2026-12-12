@@ -28,10 +28,10 @@ PYPROJECT = '[project]\nname = "puzzles"\n\n[tool.mutmut]\nsource_paths = ["lib/
 
 def test_score_and_strength() -> None:
     """53 of 54 caught is about 98% and strong; half caught is below the floor."""
-    report = MutationReport(CAUGHT, TOTAL, SURVIVORS)
+    report = MutationReport(caught=CAUGHT, total=TOTAL, survivors=SURVIVORS)
     assert report.score == pytest.approx(100 * CAUGHT / TOTAL)
     assert report.strong
-    assert not MutationReport(1, 2, ()).strong
+    assert not MutationReport(caught=1, total=2, survivors=()).strong
 
 
 def test_nothing_to_mutate_scores_full() -> None:
@@ -50,15 +50,18 @@ def test_failed_run_is_weak_and_says_why() -> None:
 def test_text_names_the_floor() -> None:
     """The report heading shows caught/total, the score and the floor."""
     floor = settings().testing.day_mutation_floor
-    assert MutationReport(CAUGHT, TOTAL, ()).text() == f"mutation 53/54 caught (98%, floor {floor:.0f}%)"
+    assert (
+        MutationReport(caught=CAUGHT, total=TOTAL, survivors=()).text()
+        == f"mutation 53/54 caught (98%, floor {floor:.0f}%)"
+    )
 
 
 def test_line_lists_survivors() -> None:
     """The CLI line names the day, the count and the surviving mutants; none listed means no tail."""
-    assert MutationReport(CAUGHT, TOTAL, SURVIVORS).line(DAY) == (
+    assert MutationReport(caught=CAUGHT, total=TOTAL, survivors=SURVIVORS).line(DAY) == (
         "day02 mutation 53/54 caught (98%) | survived: solve.x_part1__mutmut_3, grid.x_walk__mutmut_7"
     )
-    assert MutationReport(TOTAL, TOTAL, ()).line(DAY) == "day02 mutation 54/54 caught (100%)"
+    assert MutationReport(caught=TOTAL, total=TOTAL, survivors=()).line(DAY) == "day02 mutation 54/54 caught (100%)"
 
 
 def test_pytest_args_pin_order() -> None:
@@ -108,4 +111,14 @@ def test_survivors_are_read_from_the_listing() -> None:
     lines.append("    solve.x_parse__mutmut_3: suspicious")
     listing = "\n".join(lines)
     expected = (*SURVIVORS, "solve.x_parse__mutmut_3 (suspicious)")
-    assert survivor_names(Completed(("mutmut", "results"), 0, listing, "")) == expected
+    assert (
+        survivor_names(
+            Completed(
+                command=("mutmut", "results"),
+                status=0,
+                stdout=listing,
+                stderr="",
+            )
+        )
+        == expected
+    )

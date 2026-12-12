@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.process import Completed, Expired, run_in_root, run_in_root_within
 from tools.runtime import python_executable
 
@@ -55,8 +55,7 @@ def forget_git_location(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(git_variable, raising=False)
 
 
-@dataclass(frozen=True)
-class IsolatedProject:
+class IsolatedProject(Record):
     """The copy's root folder, and how to run a module of the project inside it."""
 
     root: Path
@@ -72,7 +71,7 @@ class IsolatedProject:
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / name, folder / name)
         run_in_root([settings().publishing.git, "-C", str(folder), "init", "-q"]).checked()
-        return cls(folder)
+        return cls(root=folder)
 
     def command(self, module: str, arguments: Sequence[str]) -> list[str]:
         """`python -P -m module arguments...`: with PYTHONPATH on the copy, the copy's code runs."""

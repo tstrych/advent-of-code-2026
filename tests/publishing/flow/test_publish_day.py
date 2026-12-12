@@ -7,12 +7,13 @@ scratch days folder, so the real repository is never staged, committed or pushed
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from config.settings import repo_relative, settings
+from lib.records import MutableRecord, Record
 from tools.day_files import day_dir, output_files
 from tools.process import Completed
 from tools.publishing import github, guard, parking
@@ -25,23 +26,24 @@ PR_URL = "https://github.com/example/advent-of-code/pull/9"
 CHECK_LINE = "day05 p1=1 p2=2 ok"
 DAY_NUMBER = "05"
 PARKING_READS = ("ls-files", "diff")
-BLOCKED = guard.LineFinding("days/day05/solution/solve.py", 3, "session cookie")
+BLOCKED = guard.LineFinding(path="days/day05/solution/solve.py", line=3, rule="session cookie")
 
 pytestmark = pytest.mark.usefixtures("scratch_days")
 
 
-@dataclass
-class PublishGit:
+class PublishGit(MutableRecord):
     """Stands in for github.git: records each call; `commit` exits with `commit_status`."""
 
     commit_status: int = 0
-    calls: list[tuple[str, ...]] = field(default_factory=list)
+    calls: list[tuple[str, ...]] = Field(default_factory=list)
 
     def __call__(self, *arguments: str) -> Completed:
         """The finished git call."""
         self.calls.append(arguments)
         status = self.commit_status if arguments[0] == "commit" else 0
-        return Completed(("git", *arguments), status, "", "nothing to commit" if status else "")
+        return Completed(
+            command=("git", *arguments), status=status, stdout="", stderr="nothing to commit" if status else ""
+        )
 
     def subcommands(self) -> list[str]:
         """The git subcommands called, in order."""
@@ -51,11 +53,10 @@ class PublishGit:
 def verification_run(command: Sequence[str]) -> Completed:
     """Stands in for run_in_root: advent-of-code-check prints CHECK_LINE first, advent-of-code-lint prints nothing."""
     printed = f"{CHECK_LINE}\ndetails\n" if "tools.verify.check" in command else ""
-    return Completed(tuple(command), 0, printed, "")
+    return Completed(command=tuple(command), status=0, stdout=printed, stderr="")
 
 
-@dataclass(frozen=True)
-class FakeGuard:
+class FakeGuard(Record):
     """Stands in for guard.scan: reports `findings` among one checked file."""
 
     findings: tuple[guard.LineFinding, ...] = ()
@@ -101,7 +102,7 @@ def test_publish_commits_and_opens_a_pr(fake_git: PublishGit) -> None:
 @pytest.mark.functional
 def test_guard_findings_unstage_and_stop(fake_git: PublishGit, monkeypatch: pytest.MonkeyPatch) -> None:
     """A guard finding unstages the paths, commits nothing and names the finding."""
-    monkeypatch.setattr(guard, "scan", FakeGuard((BLOCKED,)))
+    monkeypatch.setattr(guard, "scan", FakeGuard(findings=(BLOCKED,)))
     status = github.commit_and_open_pull_request(DAY, ["days/day05"], "msg", Path("body.md"))
     assert status == f"NOT published, advent-of-code-secret-guard blocked 1 finding(s): {BLOCKED}"
     assert fake_git.subcommands() == [*PARKING_READS, "add", "reset"]

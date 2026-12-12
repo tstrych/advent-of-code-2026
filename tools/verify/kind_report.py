@@ -16,11 +16,11 @@ from __future__ import annotations
 import json
 import tomllib
 from collections import Counter
-from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel, ConfigDict, Field
 
 type Tallies = dict[str, dict[str, int]]
 
@@ -73,14 +73,17 @@ def phase_outcome(report: pytest.TestReport) -> tuple[TestOutcome, ...]:
     return (TestOutcome.PASSED,) if report.when == "call" else ()
 
 
-@dataclass(eq=False)
-class KindReport:
+class KindReport(BaseModel):
     """The plugin's state: each test's kind and outcome, collected over the session (hashable, as pluggy needs)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, validate_assignment=True)
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
 
     summary_paths: tuple[str, ...]
     known: tuple[str, ...]
-    kind_by_test: dict[str, str] = field(default_factory=dict)
-    outcome_by_test: dict[str, TestOutcome] = field(default_factory=dict)
+    kind_by_test: dict[str, str] = Field(default_factory=dict)
+    outcome_by_test: dict[str, TestOutcome] = Field(default_factory=dict)
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
         """Refuse tests without exactly one kind; remember each test's kind."""

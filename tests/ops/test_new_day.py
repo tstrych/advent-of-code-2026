@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
 
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord
 from tools.day_files import input_files, output_files, solution_files
 from tools.ops import new_day
 from tools.website import api, cookie
@@ -16,11 +17,10 @@ FAKE_COOKIE = "fake-session-cookie"
 DAY_FOLDER = "days/day07"
 
 
-@dataclass
-class FetchSpy:
+class FetchSpy(MutableRecord):
     """Stands in for api.fetch_input / api.fetch_puzzle: records what was fetched, writes the puzzle like the site."""
 
-    fetched: list[str] = field(default_factory=list)
+    fetched: list[str] = Field(default_factory=list)
 
     def input(self, day: int) -> None:
         """Record the input fetch."""

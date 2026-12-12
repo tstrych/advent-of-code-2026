@@ -9,22 +9,22 @@ and editing pyproject.toml/uv.lock is denied. The appended system prompt is conf
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
+from lib.records import Record
 from tools.pipeline.accounting import usage
 from tools.process import Expired, run_in_root_within
 from tools.publishing import agent_log
 
 
-@dataclass(frozen=True)
-class NewSession:
+class NewSession(Record):
     """Start a fresh conversation (or: the run left no session to resume)."""
 
 
-@dataclass(frozen=True)
-class Resume:
+class Resume(Record):
     """Continue the conversation `session_id`."""
 
     session_id: str
@@ -38,16 +38,15 @@ def continued(previous: Session, latest: Session) -> Session:
     return latest if isinstance(latest, Resume) else previous
 
 
-@dataclass(frozen=True)
-class ClaudeRun:
+class ClaudeRun(Record):
     """What the runner uses from `claude -p --output-format json`; `session` is how to continue it."""
 
     reply: str = ""
     is_error: bool = False
     cost_usd: float = 0
-    session: Session = field(default_factory=NewSession)
+    session: Session = Field(default_factory=NewSession)
     turns: int = 0
-    tokens: usage.Usage = field(default_factory=dict)
+    tokens: usage.Usage = Field(default_factory=dict)
 
     @classmethod
     def from_json(cls, output: dict[str, object]) -> ClaudeRun:
@@ -59,7 +58,7 @@ class ClaudeRun:
             reply=str(output.get("result") or "").strip(),
             is_error=bool(output.get("is_error")),
             cost_usd=float(cost) if isinstance(cost, int | float) else 0,
-            session=Resume(session_id) if isinstance(session_id, str) and session_id else NewSession(),
+            session=Resume(session_id=session_id) if isinstance(session_id, str) and session_id else NewSession(),
             turns=turns if isinstance(turns, int) else 0,
             tokens=usage.from_cli_output(output),
         )

@@ -43,9 +43,9 @@ def _optional_kinds(node: ast.AST) -> Iterator[str]:
 
 def _annotation_findings(annotation: ast.expr, qualname: str) -> list[ScopedFinding]:
     if _is_none(annotation):
-        return [ScopedFinding(annotation.lineno, qualname, "bare None annotation")]
+        return [ScopedFinding(line=annotation.lineno, qualname=qualname, message="bare None annotation")]
     kinds = (kind for node in ast.walk(annotation) for kind in _optional_kinds(node))
-    return [ScopedFinding(annotation.lineno, qualname, f"{kind} annotation") for kind in kinds]
+    return [ScopedFinding(line=annotation.lineno, qualname=qualname, message=f"{kind} annotation") for kind in kinds]
 
 
 def _signature_args(arguments: ast.arguments) -> list[ast.arg]:
@@ -62,7 +62,9 @@ def _function_findings(function: ast.FunctionDef | ast.AsyncFunctionDef, qualnam
     findings = [finding for annotation_findings in per_annotation for finding in annotation_findings]
     defaults = (*arguments.defaults, *arguments.kw_defaults)
     findings.extend(
-        ScopedFinding(default.lineno, qualname, "default None") for default in defaults if _is_none(default)
+        ScopedFinding(line=default.lineno, qualname=qualname, message="default None")
+        for default in defaults
+        if _is_none(default)
     )
     return findings
 

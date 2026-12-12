@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord
 from tests.pipeline.conftest import GitHubSpy
 from tests.pipeline.dispatch.conftest import DayOutbox, green_day_agents, passing_advent_of_code_test
 from tools.answers import Answers, Part
@@ -28,19 +28,23 @@ def nothing_accepted(_day: int) -> Answers:
     return {}
 
 
-@dataclass
-class PartScript:
+class PartScript(MutableRecord):
     """Solves every part in round 1, except the `stuck` ones, and records the parts it was given."""
 
     stuck: frozenset[Part] = frozenset()
-    solved: list[Part] = field(default_factory=list)
+    solved: list[Part] = Field(default_factory=list)
 
     def __call__(self, _day: int, part: Part, _pipeline: PipelineSettings, _mode: RunMode) -> Solved | Stuck:
         """Mimic dispatch.agents.solve_part."""
         self.solved.append(part)
         if part in self.stuck:
-            return Stuck(STUCK_REASON, 4, NotMeasured(), Spend())
-        return Solved(str(part * 10), 1, NotMeasured(), Spend())
+            return Stuck(reason=STUCK_REASON, round_number=4, runtime=NotMeasured(), spend=Spend())
+        return Solved(
+            answer=str(part * 10),
+            round_number=1,
+            runtime=NotMeasured(),
+            spend=Spend(),
+        )
 
 
 @pytest.fixture(autouse=True)

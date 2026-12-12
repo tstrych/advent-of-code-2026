@@ -54,8 +54,8 @@ class TestAttemptsFile:
         """Recorded attempts come back in order from a fresh log of the same day."""
         day = FILES_DAY
         writer = AttemptLog(day)
-        writer.record(Part.ONE, "100", Outcome(Verdict.TOO_HIGH))
-        writer.record(Part.ONE, "42", Outcome(Verdict.RIGHT))
+        writer.record(Part.ONE, "100", Outcome(verdict=Verdict.TOO_HIGH))
+        writer.record(Part.ONE, "42", Outcome(verdict=Verdict.RIGHT))
         reread = AttemptLog(day).attempts
         assert reread == writer.attempts
         verdicts = [(attempt.answer, attempt.verdict) for attempt in reread]

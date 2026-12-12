@@ -7,9 +7,8 @@ run_diff(day, part, timeout)                  the part against its brute force o
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from config.settings import settings
+from lib.records import Record
 from tools.answers import Part
 from tools.process import Expired, run_in_root_within
 from tools.runner import wire
@@ -21,13 +20,11 @@ def solution_module(day: int, name: str = "solve") -> str:
     return f"days.day{day:02d}.solution.{name}"
 
 
-@dataclass(frozen=True)
-class WholeInput:
+class WholeInput(Record):
     """The part runs on the whole input file."""
 
 
-@dataclass(frozen=True)
-class FirstLines:
+class FirstLines(Record):
     """The part runs on the first `count` lines of the input file."""
 
     count: int
@@ -35,11 +32,10 @@ class FirstLines:
     @classmethod
     def from_text(cls, text: str) -> FirstLines:
         """`--lines N` as given on the command line."""
-        return cls(int(text))
+        return cls(count=int(text))
 
 
-@dataclass(frozen=True)
-class WithKeyword:
+class WithKeyword(Record):
     """The part runs with one keyword argument set: `assignment` is `name=value`."""
 
     assignment: str
@@ -61,7 +57,7 @@ def _run[Outcome](command: list[str], timeout: float, typed: wire.Typed[Outcome]
     if not finished.succeeded:
         limits = settings().limits
         tail = finished.stderr.strip().splitlines()[-limits.error_tail_lines :] or ["?"]
-        return wire.Crashed(" / ".join(tail)[: limits.error_max_chars])
+        return wire.Crashed(error=" / ".join(tail)[: limits.error_max_chars])
     return wire.read_line(finished.stdout, typed)
 
 

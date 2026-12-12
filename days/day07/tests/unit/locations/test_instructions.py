@@ -31,18 +31,22 @@ def test_dependencies_of(line: str, dependencies: tuple[str, ...]) -> None:
 
 def test_parse_fixed() -> None:
     """An `at` line gives a fixed instruction."""
-    assert parse_instruction("A is at 3,4") == Fixed("A", Position(3, 4))
+    assert parse_instruction("A is at 3,4") == Fixed(location="A", position=Position(3, 4))
 
 
 def test_parse_offset_with_signs() -> None:
     """Signed steps are read, including minus zero."""
-    assert parse_instruction("Y is -2,+8 from X") == Offset("Y", "X", Position(-2, 8))
-    assert parse_instruction("G is +0,-0 from H") == Offset("G", "H", Position(0, 0))
+    assert parse_instruction("Y is -2,+8 from X") == Offset(
+        location="Y",
+        anchor="X",
+        step=Position(-2, 8),
+    )
+    assert parse_instruction("G is +0,-0 from H") == Offset(location="G", anchor="H", step=Position(0, 0))
 
 
 def test_parse_midpoint() -> None:
     """A `between` line gives a midpoint instruction."""
-    assert parse_instruction("Z is between X and Y") == Midpoint("Z", "X", "Y")
+    assert parse_instruction("Z is between X and Y") == Midpoint(location="Z", first="X", second="Y")
 
 
 @pytest.mark.parametrize("line", ["A is at 1", "A is near B", "Z is between X", "Y is 1,2 to X"])
@@ -55,7 +59,16 @@ def test_parse_rejects_malformed_line(line: str) -> None:
 def test_parse_instructions_keeps_every_line() -> None:
     """Repeated locations are not merged."""
     text = "A is at 1,2\nA is at 1,2\n"
-    assert parse_instructions(text) == (Fixed("A", Position(1, 2)),) * 2
+    assert (
+        parse_instructions(text)
+        == (
+            Fixed(
+                location="A",
+                position=Position(1, 2),
+            ),
+        )
+        * 2
+    )
 
 
 def test_format_position() -> None:

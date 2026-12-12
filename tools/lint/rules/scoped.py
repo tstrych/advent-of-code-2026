@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import repo_relative
+from lib.records import Record
 from tools.lint.sources import checked_files
 
 type Line = int
 
 
-@dataclass(frozen=True)
-class ScopedFinding:
+class ScopedFinding(Record):
     """One finding of a custom rule: its line, the enclosing qualified name, and what was found there."""
 
     line: Line
