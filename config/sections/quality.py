@@ -34,14 +34,16 @@ class LintSettings(Section):
     constant_homes: tuple[str, ...] = (
         "config/**",
         "days/*/solution/constants.py",
-        "days/*/solution/test_*.py",
         "tests/**",
         "days/*/tests/**",
     )
-    none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
+    none_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**")
     none_allowed: tuple[str, ...] = ("tools/website/article.py::ArticleToMarkdown.handle_starttag",)
     exit_homes: tuple[str, ...] = ("tools/runtime.py",)
-    falsy_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**", "days/*/solution/test_*.py")
+    misplaced_tests: tuple[str, ...] = ("**/days/*/solution/**/test_*.py",)
+    solution_folder_part: str = "/solution/"
+    unit_tests_folder_part: str = "/tests/unit/"
+    falsy_homes: tuple[str, ...] = ("tests/**", "days/*/tests/**")
     falsy_allowed: tuple[str, ...] = (
         ".claude/hooks/quality_hooks.py::after_edit",
         ".claude/hooks/quality_hooks.py::before_stop",

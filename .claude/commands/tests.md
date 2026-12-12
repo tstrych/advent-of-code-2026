@@ -7,7 +7,9 @@ allowed-tools: Bash(uv run advent-of-code-test:*), Bash(uv run advent-of-code-mu
 Day $0 — TEST IMPLEMENTATION phase.
 
 1. Read the `## Test plan` section of `days/dayNN/output/PLAN.md` and the modules in `days/dayNN/solution/`.
-2. Write `days/dayNN/tests/test_<kind>.py`, one file per kind the plan names, exactly the planned cases:
+2. Write `days/dayNN/tests/test_<kind>.py`, one file per kind the plan names, exactly the planned cases; `unit` cases
+   go into `days/dayNN/tests/unit/test_<module>.py` (mirroring `solution/`), extending the implementer's file when
+   it exists, never a second file for the same module:
    - never write the examples' or the accepted answers' checks: `tests/test_days.py` is their one home and
      `advent-of-code-test N` runs it for this day (acceptance and regression kinds);
    - `test_smoke.py` is one test calling `day_files.example_seconds(...)` (see the plan) and asserting every

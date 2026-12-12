@@ -13,11 +13,17 @@ pytestmark = pytest.mark.unit
 CORRIDOR_TEXT = "####\n#@S#\n####"
 OPPOSED_TEXT = "#######\n#@S#S@#\n#######"
 STAGGER_TEXT = "######\n#@.S##\n####@#\n####S#\n######"
+START_FORMATION = (0,)
+SHELTER_FORMATION = (1,)
+LONE_GROUPS = (START_FORMATION,)
+PAIR_GROUPS = ((0, 1),)
+THREE_GROUPS = ((0, 1), (0, 2), (1, 2))
+SHAPE_CASES = ((CORRIDOR_TEXT, LONE_GROUPS), (STAGGER_TEXT, PAIR_GROUPS))
 
 
 def test_corridor_bound() -> None:
     """One broadcast from the start, none at the shelter."""
-    assert group_bound(mazes_of(parse_region(CORRIDOR_TEXT))) == {(1,): 0, (0,): 1}
+    assert group_bound(mazes_of(parse_region(CORRIDOR_TEXT))) == {SHELTER_FORMATION: 0, START_FORMATION: 1}
 
 
 def test_opposed_bound_has_only_shelter_formation() -> None:
@@ -34,16 +40,10 @@ def test_stagger_bound() -> None:
 
 def test_estimate_covers_known_formations() -> None:
     """Only formations in every bound are covered."""
-    estimate = Estimate(((0,),), ({(1,): 0, (0,): 1},))
-    assert estimate.covers((0,))
+    estimate = Estimate(LONE_GROUPS, ({SHELTER_FORMATION: 0, START_FORMATION: 1},))
+    assert estimate.covers(START_FORMATION)
     assert not estimate.covers((2,))
-    assert estimate.of((0,)) == 1
-
-
-LONE_GROUPS = ((0,),)
-PAIR_GROUPS = ((0, 1),)
-THREE_GROUPS = ((0, 1), (0, 2), (1, 2))
-SHAPE_CASES = ((CORRIDOR_TEXT, LONE_GROUPS), (STAGGER_TEXT, PAIR_GROUPS))
+    assert estimate.of(START_FORMATION) == 1
 
 
 @pytest.mark.parametrize(("text", "groups"), SHAPE_CASES)

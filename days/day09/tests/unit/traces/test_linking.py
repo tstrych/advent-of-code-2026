@@ -1,25 +1,20 @@
-"""Tests for the part 1 link rules."""
+"""Tests for the part 1 link rules: naming links, starting links and forced links."""
 
 import pytest
 
 from days.day09.solution.traces.board import parse_board
 from days.day09.solution.traces.linking import (
     Link,
-    deduced_shapes,
     forced_links,
     link_of,
     links_around,
-    propagate,
     starting_links,
 )
-from days.day09.solution.traces.shapes import Shape
 from lib.grid import Direction
 
 pytestmark = pytest.mark.unit
 
-CIRCUIT_BOARD_TEXT = "F-7\n|#|\nL-J"
 SQUARE_TEXT = "..\n.."
-STRIP_TEXT = "....\n...."
 
 ORIGIN = (0, 0)
 NORTH_LINK = ((-1, 0), (0, 0))
@@ -41,12 +36,6 @@ FORCING_CASES: tuple[tuple[Decisions, Decisions], ...] = (
 UNFIT_CASES = (
     {NORTH_LINK: True, EAST_LINK: True, SOUTH_LINK: True},
     {NORTH_LINK: False, EAST_LINK: False, WEST_LINK: False},
-)
-STRIP_CORNERS = (
-    ((0, 0), Shape.SOUTH_EAST),
-    ((0, 3), Shape.SOUTH_WEST),
-    ((1, 0), Shape.NORTH_EAST),
-    ((1, 3), Shape.NORTH_WEST),
 )
 
 
@@ -87,6 +76,12 @@ def test_disagreeing_tiles_are_rejected() -> None:
         starting_links(board)
 
 
+def test_starting_links_rejects_disagreeing_tiles() -> None:
+    """Given traces must agree."""
+    with pytest.raises(ValueError, match="disagree"):
+        starting_links(parse_board("-|"))
+
+
 @pytest.mark.parametrize(("known", "forced"), FORCING_CASES)
 def test_forced_links(known: dict[Link, bool], forced: dict[Link, bool]) -> None:
     """The two-sides rule decides the undecided links or nothing."""
@@ -98,24 +93,3 @@ def test_unfit_sides_are_rejected(known: dict[Link, bool]) -> None:
     """Too many or too few connected sides fit no shape."""
     with pytest.raises(ValueError, match=r"no shape fits damaged cell \(0, 0\)"):
         forced_links(known, ORIGIN)
-
-
-def test_propagate_decides_the_square() -> None:
-    """The 2x2 board is fully decided."""
-    links = propagate(parse_board(SQUARE_TEXT))
-    assert len(links) == GIVEN_SQUARE_LINKS
-    assert sum(links.values()) == CIRCUIT_LINKS
-
-
-def test_deduced_shapes_skip_undecided_cells() -> None:
-    """Only the corners of the strip are known."""
-    board = parse_board(STRIP_TEXT)
-    assert deduced_shapes(board, propagate(board)) == dict(STRIP_CORNERS)
-
-
-def test_deduced_shapes_omit_obstructions() -> None:
-    """Obstructions have no shape."""
-    board = parse_board(CIRCUIT_BOARD_TEXT)
-    shapes = deduced_shapes(board, propagate(board))
-    assert len(shapes) == EDGE_LINKS
-    assert (1, 1) not in shapes

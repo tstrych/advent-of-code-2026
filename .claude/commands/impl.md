@@ -8,7 +8,7 @@ Implement day/part: $ARGUMENTS — IMPLEMENTATION phase.
 
 1. Read `days/dayNN/output/PLAN.md` (the part you're implementing) and `days/dayNN/solution/solve.py`.
    Read `input/puzzle.md` only if the plan is unclear on a detail.
-2. Tests first: for every helper module the plan names, write `solution/test_<module>.py` (pytest, small
+2. Tests first: for every helper module the plan names, write `tests/unit/test_<module>.py`, mirroring the module's path under `solution/` (`days/day06/solution/panel/wiring.py` → `days/day06/tests/unit/panel/test_wiring.py`, `pytestmark = pytest.mark.unit`; pytest, small
    cases from the plan) and see it fail. Then implement exactly the planned algorithm, in the files the plan's
    "File structure" names, all inside
    `days/dayNN/solution/` (absolute imports: `from days.dayNN.solution.model import X`); `solve.py` only

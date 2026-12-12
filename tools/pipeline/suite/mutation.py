@@ -102,7 +102,7 @@ def mutmut_section(day: int) -> str:
         toml_array("also_copy", [*(f"{name}/" for name in testing.mutation_copied_folders), "days/", "tests/"]),
         toml_array("pytest_add_cli_args", mutation_pytest_args()),
         toml_array("pytest_add_cli_args_test_selection", [f"{day_folder}/", testing.answers_tests]),
-        toml_array("do_not_mutate", [f"*/{testing.day_test_files}", f"*/{settings().paths.explore_file}"]),
+        toml_array("do_not_mutate", [f"*/{settings().paths.explore_file}"]),
     )
     return "\n".join(["[tool.mutmut]", *lines, 'process_isolation = "spawn"', ""])
 
