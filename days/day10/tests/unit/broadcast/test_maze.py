@@ -13,7 +13,11 @@ UNEVEN_TEXT = "####\n#@.#\n####"
 NO_MATCHING_TEXT = "######\n#@#@S#\n#.#.S#\n######"
 STAGGER_TEXT = "######\n#@.S##\n####@#\n####S#\n######"
 STAY = (0, 1)
-CORRIDOR_MAZE = Maze((STAY, STAY, (0, 0), (1, 1)), 0, 1)
+CORRIDOR_MAZE = Maze(
+    transitions=(STAY, STAY, (0, 0), (1, 1)),
+    start=0,
+    shelter=1,
+)
 KEPT = ((0,), (1,))
 CORRIDOR_PREDECESSORS = (KEPT, KEPT, (STAY, ()), ((), STAY))
 SHAPE_CASES = (

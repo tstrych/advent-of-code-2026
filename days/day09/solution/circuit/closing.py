@@ -66,7 +66,7 @@ def _with_guess(board: Board, child: Progress, link: Link, *, connected: bool) -
 def _guess(board: Board, progress: Progress, link: Link) -> Progress:
     for connected in (True, False):
         with suppress(ValueError):
-            return _with_guess(board, progress.copy(), link, connected=connected)
+            return _with_guess(board, progress.copied(), link, connected=connected)
     raise BrokenCircuitError(f"no circuit through {link}")
 
 

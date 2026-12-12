@@ -44,20 +44,20 @@ def _is_determined(location: str, pivot_equation: Equation) -> bool:
 
 def test_equation_of_fixed() -> None:
     """A fixed instruction is one location equal to its position."""
-    equation = equation_of(Fixed(LOCATION_A, Position(3, 4)))
+    equation = equation_of(Fixed(location=LOCATION_A, position=Position(3, 4)))
     assert equation == _equation({LOCATION_A: ONE}, 3, 4)
 
 
 def test_equation_of_offset() -> None:
     """An offset is a difference equal to the step."""
-    equation = equation_of(Offset(LOCATION_A, LOCATION_B, Position(1, -2)))
+    equation = equation_of(Offset(location=LOCATION_A, anchor=LOCATION_B, step=Position(1, -2)))
     expected = {LOCATION_A: ONE, LOCATION_B: -ONE}
     assert equation == _equation(expected, 1, -2)
 
 
 def test_equation_of_repeated_location() -> None:
     """Repeated names accumulate and zeros are dropped."""
-    equation = equation_of(Midpoint(LOCATION_A, LOCATION_A, LOCATION_B))
+    equation = equation_of(Midpoint(location=LOCATION_A, first=LOCATION_A, second=LOCATION_B))
     expected = {LOCATION_A: ONE, LOCATION_B: -ONE}
     assert equation == _equation(expected, 0, 0)
 
@@ -65,7 +65,7 @@ def test_equation_of_repeated_location() -> None:
 def test_reduce_equation_removes_pivots() -> None:
     """Pivot locations are substituted away."""
     pivots = {LOCATION_A: _equation({LOCATION_A: ONE}, 3, 4)}
-    equation = equation_of(Offset(LOCATION_B, LOCATION_A, Position(1, 1)))
+    equation = equation_of(Offset(location=LOCATION_B, anchor=LOCATION_A, step=Position(1, 1)))
     reduced = reduce_equation(equation, pivots)
     assert reduced == _equation({LOCATION_B: ONE}, 4, 5)
 

@@ -37,7 +37,7 @@ jobs:
             - vague names (data, result, info, tmp, val, obj, item, helper, manager, handle, process, thing,
               or synonyms of them), abbreviations, misleading names, names that say how instead of what;
             - one concept called by different words across modules (e.g. outcome / result / verdict / report);
-            - two different things sharing one name, including type aliases and dataclass fields;
+            - two different things sharing one name, including type aliases and record fields;
             - modules and folders that are not nouns of their responsibility; modules mixing responsibilities;
             - literals that duplicate settings, sentinel values ("" / 0 / -1 meaning "nothing"), stale docstrings.
             Fix only what clearly improves reading; skip churn with no gain. Keep CLI entry points (advent-of-code-*),

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.pipeline import journal, metrics
 from tools.pipeline.review import phase as review_phase
 from tools.pipeline.suite import phase as suite_phase
@@ -27,14 +28,13 @@ def no_code_stats(_day: int) -> metrics.CodeStats:
     return metrics.CodeStats(files=1, lines=1, functions=1, classes=0, longest_function=1, quality_issues=0)
 
 
-@dataclass
-class GitHubSpy:
+class GitHubSpy(MutableRecord):
     """Records what would have been archived and pushed."""
 
-    pushed: list[str] = field(default_factory=list)
-    pushed_runs: list[RunRecord] = field(default_factory=list)
-    archived: list[str] = field(default_factory=list)
-    issues: list[str] = field(default_factory=list)
+    pushed: list[str] = Field(default_factory=list)
+    pushed_runs: list[RunRecord] = Field(default_factory=list)
+    archived: list[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
 
     def publish_day(self, _day: int, subject: str, _body: str, runs: list[RunRecord]) -> str:
         """Mimic github.publish_day."""

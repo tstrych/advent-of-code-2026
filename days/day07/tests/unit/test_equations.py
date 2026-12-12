@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 
 STEP_EQUATION = equation("17,-161", B=1, A=-1)
 ANCHOR = "A"
-STEP_OFFSET = Offset("B", ANCHOR, position_at("17,-161"))
+STEP_OFFSET = Offset(location="B", anchor=ANCHOR, step=position_at("17,-161"))
 MIDPOINT_EQUATION = equation(
     "0,0",
     Z=2,
@@ -37,12 +37,18 @@ MIDPOINT_EQUATION = equation(
 @pytest.mark.parametrize(
     ("instruction", "expected"),
     [
-        (Fixed("A", position_at("3,-4")), equation("3,-4", A=1)),
+        (Fixed(location="A", position=position_at("3,-4")), equation("3,-4", A=1)),
         (STEP_OFFSET, STEP_EQUATION),
-        (Midpoint("Z", "P", "Q"), MIDPOINT_EQUATION),
-        (Midpoint("Z", "P", "P"), equation("0,0", Z=2, P=-2)),
-        (Midpoint("Z", "Z", "Q"), equation("0,0", Z=1, Q=-1)),
-        (Offset("Y", "Y", position_at("1,1")), equation("1,1")),
+        (Midpoint(location="Z", first="P", second="Q"), MIDPOINT_EQUATION),
+        (
+            Midpoint(location="Z", first="P", second="P"),
+            equation("0,0", Z=2, P=-2),
+        ),
+        (
+            Midpoint(location="Z", first="Z", second="Q"),
+            equation("0,0", Z=1, Q=-1),
+        ),
+        (Offset(location="Y", anchor="Y", step=position_at("1,1")), equation("1,1")),
     ],
 )
 def test_equation_of(instruction: Instruction, expected: Equation) -> None:

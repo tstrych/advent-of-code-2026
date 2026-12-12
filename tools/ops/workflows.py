@@ -5,13 +5,11 @@ Read line by line (the files are plain, two-space indented YAML), so no YAML lib
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from config.settings import project_root, settings
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class WorkflowSummary:
+class WorkflowSummary(Record):
     """A GitHub workflow's triggers (a schedule with its cron) and jobs, in file order."""
 
     triggers: tuple[str, ...]
@@ -61,7 +59,10 @@ def top_level_keys(text: str, block: str) -> list[str]:
 
 def workflow_summary(text: str) -> WorkflowSummary:
     """The workflow's triggers (`on:`) and jobs (`jobs:`)."""
-    return WorkflowSummary(tuple(top_level_keys(text, "on")), tuple(top_level_keys(text, "jobs")))
+    return WorkflowSummary(
+        triggers=tuple(top_level_keys(text, "on")),
+        jobs=tuple(top_level_keys(text, "jobs")),
+    )
 
 
 def env_number(text: str, name: str) -> int:

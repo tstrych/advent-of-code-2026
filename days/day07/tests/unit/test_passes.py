@@ -20,15 +20,15 @@ pytestmark = pytest.mark.unit
 
 ZERO_PAIR = "0,0"
 ORIGIN = position_at(ZERO_PAIR)
-OFFSET = Offset("B", "A", position_at("1,1"))
-LONG_OFFSET = Offset("B", "A", position_at("17,-161"))
-MIDPOINT = Midpoint("Z", "P", "Q")
+OFFSET = Offset(location="B", anchor="A", step=position_at("1,1"))
+LONG_OFFSET = Offset(location="B", anchor="A", step=position_at("17,-161"))
+MIDPOINT = Midpoint(location="Z", first="P", second="Q")
 
 
 @pytest.mark.parametrize(
     ("instruction", "known", "expected"),
     [
-        (Fixed("A", ORIGIN), {}, True),
+        (Fixed(location="A", position=ORIGIN), {}, True),
         (OFFSET, {}, False),
         (OFFSET, known_positions(A=ZERO_PAIR), True),
         (MIDPOINT, known_positions(P=ZERO_PAIR), False),
@@ -43,9 +43,13 @@ def test_is_ready(instruction: Instruction, known: Mapping[Location, Position], 
 @pytest.mark.parametrize(
     ("instruction", "known", "expected"),
     [
-        (Fixed("A", position_at("3,4")), {}, "3,4"),
+        (Fixed(location="A", position=position_at("3,4")), {}, "3,4"),
         (LONG_OFFSET, known_positions(A="10606,13707"), "10623,13546"),
-        (Midpoint("D", "E", "B"), known_positions(E="10379,13888", B="10623,13546"), "10501,13717"),
+        (
+            Midpoint(location="D", first="E", second="B"),
+            known_positions(E="10379,13888", B="10623,13546"),
+            "10501,13717",
+        ),
         (MIDPOINT, known_positions(P="-3,0", Q="1,-4"), "-1,-2"),
     ],
 )

@@ -75,7 +75,7 @@ def test_implementer_package_request_stops(script: SolverScript) -> None:
 def test_missing_import_becomes_a_package_request(script: SolverScript) -> None:
     """A check failing with "No module named" asks for that module, though the implementer asked for nothing."""
     trace = "ModuleNotFoundError: No module named 'shapely.geometry'"
-    script.verifications = [Verification(passed=False, real_run=Crashed(trace), check_output=trace)]
+    script.verifications = [Verification(passed=False, real_run=Crashed(error=trace), check_output=trace)]
     outcome = stuck_part_one()
     prefix = settings().pipeline.package_request_prefix
     assert outcome.reason.startswith(f"{prefix}shapely.geometry: solution imports it, not installed")

@@ -3,31 +3,31 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord
 from tools.lint import stages
 from tools.process import Completed
 
 CHECKED = "x.py"
 LOCATED = "x.py:3: unused import 'os'"
 SUMMARY = "Found 1 issue"
-CLEAN = Completed(("tool",), 0, "all good\n", "")
+CLEAN = Completed(command=("tool",), status=0, stdout="all good\n", stderr="")
 
 
 def tool_failure(*output_lines: str) -> Completed:
     """A tool run that exited 1 printing these lines."""
-    return Completed(("tool",), 1, "\n".join(output_lines), "")
+    return Completed(command=("tool",), status=1, stdout="\n".join(output_lines), stderr="")
 
 
-@dataclass
-class ScriptedTools:
+class ScriptedTools(MutableRecord):
     """Stand-in for run_in_root: each tool (or python -m module) answers with its scripted run."""
 
     answers: Mapping[str, Completed]
-    commands: list[list[str]] = field(default_factory=list)
+    commands: list[list[str]] = Field(default_factory=list)
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """Record the command and answer for its tool."""
@@ -39,7 +39,7 @@ class ScriptedTools:
 
 def scripted_tools(monkeypatch: pytest.MonkeyPatch, **answers: Completed) -> ScriptedTools:
     """The stages run their tools through ScriptedTools with these answers (others exit 0)."""
-    tools = ScriptedTools(answers)
+    tools = ScriptedTools(answers=answers)
     monkeypatch.setattr(stages, "run_in_root", tools)
     return tools
 
@@ -98,7 +98,15 @@ def test_dead_code_keeps_located_lines(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_clones_are_read_from_any_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pyscn's `clone of` lines are issues even when it exits 0."""
     clone = "x.py:4 clone of y.py:8"
-    scripted_tools(monkeypatch, pyscn=Completed(("pyscn",), 0, f"{clone}\n{SUMMARY}\n", ""))
+    scripted_tools(
+        monkeypatch,
+        pyscn=Completed(
+            command=("pyscn",),
+            status=0,
+            stdout=f"{clone}\n{SUMMARY}\n",
+            stderr="",
+        ),
+    )
     assert stages.clone_issues([CHECKED]) == [clone]
 
 

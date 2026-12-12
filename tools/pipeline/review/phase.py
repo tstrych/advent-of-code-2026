@@ -13,10 +13,10 @@ under the REVIEW / FIX roles.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from config.sections.automation import PipelineSettings
 from config.settings import prompt
+from lib.records import Record
 from tools.pipeline.accounting.spend import Phase, Role
 from tools.pipeline.headless import ClaudeRun, NewSession, Session, claude, continued
 from tools.pipeline.journal import log
@@ -41,8 +41,7 @@ type ReadChanges = Callable[[int], str]
 type TakeSnapshot = Callable[[int], Snapshot]
 
 
-@dataclass(frozen=True)
-class ReviewAgents:
+class ReviewAgents(Record):
     """What the loop calls out to: headless Claude, the gate and the day's diff (fakes in tests)."""
 
     ask: Ask = claude
@@ -51,13 +50,11 @@ class ReviewAgents:
     snapshot: TakeSnapshot = day_snapshot
 
 
-@dataclass(frozen=True)
-class WholeDay:
+class WholeDay(Record):
     """Round 1: the reviewer reads the day's changes and new files in full."""
 
 
-@dataclass(frozen=True)
-class FixerChange:
+class FixerChange(Record):
     """Later rounds: the previous round's findings and the diff of the fix that answered them."""
 
     findings: tuple[Finding, ...]
@@ -103,7 +100,7 @@ class ReviewPhase:
         while not current.clean and current.round_number <= self._pipeline.review_rounds:
             fixer = self._fix(current)
             if fixer.gave_up:
-                return self._finish(Because(f"the fixer gave up: {fixer.reply[: self._pipeline.excerpt_chars]}"))
+                return self._finish(Because(text=f"the fixer gave up: {fixer.reply[: self._pipeline.excerpt_chars]}"))
             current = self._check(current.round_number + 1)
         self._rounds.append(current)
         return self._finish(Unexplained())
@@ -112,7 +109,7 @@ class ReviewPhase:
         gate = self._agents.run_gate(self.day)
         findings = self._review(round_number)
         log(f"day{self.day:02d} review round {round_number}: gate green={gate.green}, {len(findings)} finding(s)")
-        return ReviewRound(round_number, gate, findings)
+        return ReviewRound(round_number=round_number, gate=gate, findings=findings)
 
     def _review(self, round_number: int) -> tuple[Finding, ...]:
         rejected = "\n".join(f"- {line}" for line in self._rejected) or "- none"
@@ -130,11 +127,18 @@ class ReviewPhase:
         instruction = prompt("review_fix").format(day=self.day, gate=gate, findings=findings)
         before = self._agents.snapshot(self.day)
         reply = self._ask(instruction, self._fixer_session, current.round_number, Role.FIX)
-        self._scope = FixerChange(current.findings, fix_diff(before, self._agents.snapshot(self.day)))
+        self._scope = FixerChange(
+            findings=current.findings,
+            diff=fix_diff(before, self._agents.snapshot(self.day)),
+        )
         self._fixer_session = continued(self._fixer_session, reply.session)
         rejections = accepted_rejections(reply.reply, current.findings)
         self._rejected.extend(rejected_notes(current.findings, rejections))
-        self._rounds.append(ReviewRound(current.round_number, current.gate, current.findings, rejections))
+        self._rounds.append(
+            ReviewRound(
+                round_number=current.round_number, gate=current.gate, findings=current.findings, rejected=rejections
+            )
+        )
         return reply
 
     def _ask(self, instruction: str, session: Session, round_number: int, role: Role) -> ClaudeRun:
@@ -151,7 +155,12 @@ class ReviewPhase:
     def _finish(self, reason: PhaseReason) -> ReviewOutcome:
         status = ReviewStatus.CLEAN if self._rounds[-1].clean else ReviewStatus.OPEN
         log(" ".join((f"day{self.day:02d} review {status}", *reason.texts)))
-        return ReviewOutcome(status, reason, tuple(self._rounds), self._ledger.spend())
+        return ReviewOutcome(
+            status=status,
+            reason=reason,
+            rounds=tuple(self._rounds),
+            spend=self._ledger.spend(),
+        )
 
 
 def review_for(

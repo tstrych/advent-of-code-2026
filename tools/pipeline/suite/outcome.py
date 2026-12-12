@@ -7,10 +7,12 @@ and does not block publishing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from enum import StrEnum
 
+from pydantic import Field
+
 from config.settings import settings
+from lib.records import Record
 from tools.kinds import KindTally, SuiteSummary, missing_kinds
 from tools.pipeline import metrics
 from tools.pipeline.accounting.spend import Role, Spend
@@ -26,16 +28,15 @@ class SuiteStatus(StrEnum):
     SKIPPED = "skipped"
 
 
-@dataclass(frozen=True)
-class SuiteOutcome:
+class SuiteOutcome(Record):
     """Outcome of one day's test phase: the last advent-of-code-test summary plus what the phase spent."""
 
     status: SuiteStatus
     reason: PhaseReason
     summary: SuiteSummary
     fix_rounds: int = 0
-    spend: Spend = field(default_factory=Spend)
-    mutation: MutationReport = field(default_factory=MutationReport.none)
+    spend: Spend = Field(default_factory=Spend)
+    mutation: MutationReport = Field(default_factory=MutationReport.none)
     replans: int = 0
 
 
@@ -52,7 +53,7 @@ def passes(summary: SuiteSummary) -> bool:
 
 def skipped_suite(reason: str) -> SuiteOutcome:
     """The phase did not run (dry run, stuck part): nothing spent, no summary."""
-    return SuiteOutcome(SuiteStatus.SKIPPED, Because(reason), empty_summary())
+    return SuiteOutcome(status=SuiteStatus.SKIPPED, reason=Because(text=reason), summary=empty_summary())
 
 
 def passed_count(summary: SuiteSummary) -> int:

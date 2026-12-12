@@ -1,7 +1,5 @@
 """Parsing the optional block naming the anchor and query lights."""
 
-from dataclasses import dataclass
-
 from days.day06.solution.constants import (
     ANCHOR_COUNT,
     ANCHOR_SEPARATOR,
@@ -12,21 +10,20 @@ from days.day06.solution.constants import (
 )
 from days.day06.solution.panel.wiring import Light, Wiring
 from lib.parsing import lines
+from lib.records import Record
 
 type Point = tuple[int, int]
 type Anchor = tuple[Light, Point]
 
 
-@dataclass(frozen=True)
-class Placement:
+class Placement(Record):
     """Lights with known coordinates and the light being asked about."""
 
     anchors: tuple[Anchor, ...]
     query: Light
 
 
-@dataclass(frozen=True)
-class Manual:
+class Manual(Record):
     """The wiring together with what to place in it."""
 
     wiring: Wiring

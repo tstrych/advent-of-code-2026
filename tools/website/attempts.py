@@ -7,13 +7,13 @@ which saves lockout minutes, and it answers re-runs offline from the answer Adve
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, PlainSerializer, PlainValidator, RootModel, ValidationError
 from whenever import Instant
 
+from lib.records import Record
 from tools.answers import Part
 from tools.clock import iso_seconds, parse_instant
 from tools.day_files import output_files
@@ -36,8 +36,7 @@ class Verdict(StrEnum):
         return self not in {Verdict.REJECTED, Verdict.RATE_LIMITED}
 
 
-@dataclass(frozen=True)
-class Outcome:
+class Outcome(Record):
     """A verdict plus its detail: the reason of a refusal, the wait of a rate limit, a remark on a judgement."""
 
     verdict: Verdict
@@ -52,20 +51,18 @@ class Outcome:
         return f"{self.verdict}: {self.detail}"
 
 
-@dataclass(frozen=True)
-class Allowed:
+class Allowed(Record):
     """The answer may be sent to Advent of Code."""
 
 
-@dataclass(frozen=True)
-class Refused:
+class Refused(Record):
     """The answer must not be sent: Advent of Code would reject it anyway, for `reason`."""
 
     reason: str
 
     def outcome(self) -> Outcome:
         """The REJECTED outcome this refusal stands for."""
-        return Outcome(Verdict.REJECTED, self.reason)
+        return Outcome(verdict=Verdict.REJECTED, detail=self.reason)
 
 
 type Clearance = Allowed | Refused
@@ -93,7 +90,7 @@ class Attempt(BaseModel):
     @property
     def outcome(self) -> Outcome:
         """The verdict with its detail."""
-        return Outcome(self.verdict, self.detail)
+        return Outcome(verdict=self.verdict, detail=self.detail)
 
     def rules_out(self, answer: str) -> bool:
         """True if this earlier "too high"/"too low" verdict makes `answer` impossible."""
@@ -134,19 +131,19 @@ class AttemptLog:
         """Refused (repeated or impossible guess, with the reason) or Allowed."""
         for earlier in self.for_part(part):
             if earlier.answer == answer:
-                return Refused(f"already tried {answer} ({earlier.outcome})")
+                return Refused(reason=f"already tried {answer} ({earlier.outcome})")
             if earlier.rules_out(answer):
-                return Refused(f"{answer} impossible, {earlier.answer} was {earlier.outcome}")
+                return Refused(reason=f"{answer} impossible, {earlier.answer} was {earlier.outcome}")
         return Allowed()
 
     def offline_verdict(self, part: Part, answer: str) -> Outcome:
         """Re-run verdict without Advent of Code: compare with the answer Advent of Code accepted earlier."""
         accepted = [attempt.answer for attempt in self.for_part(part) if attempt.verdict is Verdict.RIGHT]
         if not accepted:
-            return Outcome(Verdict.REJECTED, "no accepted answer on record to compare with")
+            return Outcome(verdict=Verdict.REJECTED, detail="no accepted answer on record to compare with")
         if answer == accepted[-1]:
-            return Outcome(Verdict.RIGHT)
-        return Outcome(Verdict.WRONG, "differs from the answer Advent of Code accepted")
+            return Outcome(verdict=Verdict.RIGHT)
+        return Outcome(verdict=Verdict.WRONG, detail="differs from the answer Advent of Code accepted")
 
     def record(self, part: Part, answer: str, outcome: Outcome) -> None:
         """Append an outcome (verdict and detail), stamped now to the second (what the file keeps), and save."""

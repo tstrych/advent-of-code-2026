@@ -77,7 +77,7 @@ def test_repo_stage_reports_its_canary(label: str, isolated_project: IsolatedPro
 @pytest.mark.parametrize("api", banned_apis())
 def test_every_banned_api_is_reported(api: str, isolated_project: IsolatedProject) -> None:
     """Each TID251 family (sys, re, subprocess, datetime, wall-clock time) is refused outside its home."""
-    canary = Canary({"banned": banned_use(api)}, "TID251")
+    canary = Canary(modules={"banned": banned_use(api)}, expected="TID251")
     planted = plant(isolated_project, canary)
     found = reported(isolated_project.probe("path-stage", "ruff", *planted), canary)
     assert any(f"`{api}`" in issue for issue in found), f"TID251 stayed silent on {api}: {found}"

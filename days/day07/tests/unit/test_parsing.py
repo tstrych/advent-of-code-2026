@@ -19,10 +19,10 @@ pytestmark = pytest.mark.unit
 @pytest.mark.parametrize(
     ("line", "expected"),
     [
-        ("A is at 10606,13707", Fixed("A", position_at("10606,13707"))),
-        ("B is +17,-161 from A", Offset("B", "A", position_at("17,-161"))),
-        ("G is +0,-0 from H", Offset("G", "H", position_at("0,0"))),
-        ("SHOVEL is between F and C", Midpoint("SHOVEL", "F", "C")),
+        ("A is at 10606,13707", Fixed(location="A", position=position_at("10606,13707"))),
+        ("B is +17,-161 from A", Offset(location="B", anchor="A", step=position_at("17,-161"))),
+        ("G is +0,-0 from H", Offset(location="G", anchor="H", step=position_at("0,0"))),
+        ("SHOVEL is between F and C", Midpoint(location="SHOVEL", first="F", second="C")),
     ],
 )
 def test_parse_instruction(line: str, expected: Instruction) -> None:
@@ -48,8 +48,8 @@ def test_parse_instruction_rejects(line: str, message: str) -> None:
 def test_parse_instructions_skips_blank_lines() -> None:
     """Blank lines carry no instruction."""
     parsed = parse_instructions("C is at 10,20\n\nA is +4,-8 from X\n")
-    first = Fixed("C", position_at("10,20"))
-    assert parsed == (first, Offset("A", "X", position_at("4,-8")))
+    first = Fixed(location="C", position=position_at("10,20"))
+    assert parsed == (first, Offset(location="A", anchor="X", step=position_at("4,-8")))
 
 
 def test_parse_instructions_keeps_repeats() -> None:

@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+
+from pydantic import Field
 
 from config.settings import settings
 from lib.answer import Answer
+from lib.records import MutableRecord, Record
 from tools.answers import Part, PartAnswers, load_answers
 from tools.day_files import existing_days, input_dir, solution_files
 from tools.runner.launch import run_diff, run_part
@@ -25,8 +27,7 @@ from tools.runner.wire import Answered, Crashed, DiffAgreed, DiffMismatch, DiffO
 from tools.runtime import exit_with
 
 
-@dataclass(frozen=True)
-class CheckOptions:
+class CheckOptions(Record):
     """What to run for each day."""
 
     examples_only: bool
@@ -35,8 +36,7 @@ class CheckOptions:
     verbose: bool
 
 
-@dataclass(frozen=True)
-class FileRun:
+class FileRun(Record):
     """One input file being checked: its report label, whether it is the real input, and its time limit."""
 
     label: str
@@ -49,22 +49,20 @@ class FileRun:
         is_input = filename == settings().paths.input_file
         label = "in" if is_input else filename.removesuffix(".txt").replace("example", "ex")
         limit = options.timeout if is_input else min(options.timeout, settings().limits.example_hang_timeout_s)
-        return cls(label, is_input, limit)
+        return cls(label=label, is_input=is_input, limit=limit)
 
 
-@dataclass(frozen=True)
-class Entry:
+class Entry(Record):
     """One item of a day's summary line; a failed one flips the day to FAIL."""
 
     text: str
     failed: bool = False
 
 
-@dataclass
-class DayCheck:
+class DayCheck(MutableRecord):
     """Collected one-line entries for a day and whether everything passed."""
 
-    entries: list[Entry] = field(default_factory=list)
+    entries: list[Entry] = Field(default_factory=list)
 
     @property
     def passed(self) -> bool:
@@ -85,9 +83,9 @@ class DayCheck:
 def _verified_entries(tag: str, outcome: Answered, want: Answer, *, show_pass: bool) -> Iterator[Entry]:
     """A FAIL entry when the answer differs from the expectation, an ok entry only when passes are shown."""
     if str(want) != outcome.answer:
-        yield Entry(f"{tag} FAIL got {outcome.answer} want {want}", failed=True)
+        yield Entry(text=f"{tag} FAIL got {outcome.answer} want {want}", failed=True)
     elif show_pass:
-        yield Entry(f"{tag} ok {outcome.seconds:.2f}s")
+        yield Entry(text=f"{tag} ok {outcome.seconds:.2f}s")
 
 
 def _part_entries(
@@ -101,15 +99,15 @@ def _part_entries(
     tag = f"{file_run.label}.{key}"
     match outcome:
         case TimedOut():
-            yield Entry(f"{tag} SLOW >{file_run.limit:g}s", failed=True)
+            yield Entry(text=f"{tag} SLOW >{file_run.limit:g}s", failed=True)
         case Crashed(error=error):
-            yield Entry(f"{tag} ERR {error}", failed=True)
+            yield Entry(text=f"{tag} ERR {error}", failed=True)
         case Todo() if key in expected or options.verbose:
-            yield Entry(f"{tag} TODO")
+            yield Entry(text=f"{tag} TODO")
         case Todo():
             return
         case Answered() if key not in expected:
-            yield Entry(f"{tag}={outcome.answer}? {outcome.seconds:.2f}s")
+            yield Entry(text=f"{tag}={outcome.answer}? {outcome.seconds:.2f}s")
         case Answered():
             show_pass = options.verbose or file_run.is_input
             yield from _verified_entries(tag, outcome, expected[key], show_pass=show_pass)
@@ -129,11 +127,11 @@ def _diff_entries(part: Part, outcome: DiffOutcome) -> Iterator[Entry]:
     """The entry for one brute-vs-fast run; a todo or timed-out diff yields none."""
     match outcome:
         case DiffMismatch(note=note):
-            yield Entry(f"diff.{part.key} {note}", failed=True)
+            yield Entry(text=f"diff.{part.key} {note}", failed=True)
         case DiffAgreed():
-            yield Entry(f"diff.{part.key} ok")
+            yield Entry(text=f"diff.{part.key} ok")
         case Crashed(error=error):
-            yield Entry(f"diff.{part.key} ERR {error}", failed=True)
+            yield Entry(text=f"diff.{part.key} ERR {error}", failed=True)
         case _:
             return
 

@@ -6,10 +6,10 @@ solution folder is put back exactly as the snapshot taken before the fix holds i
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import settings
+from lib.records import Record
 from tools.commands import check_command
 from tools.day_files import solution_dir
 from tools.process import run_in_root
@@ -31,8 +31,7 @@ def _source_files(folder: Path) -> list[Path]:
     return [path for path in found if skipped.isdisjoint(path.parts)]
 
 
-@dataclass(frozen=True)
-class SolutionSnapshot:
+class SolutionSnapshot(Record):
     """Every source file of a day's solution folder as it was, to put back after a failed repair."""
 
     folder: Path
@@ -41,7 +40,7 @@ class SolutionSnapshot:
     @classmethod
     def of(cls, folder: Path) -> SolutionSnapshot:
         """The folder's files and their bytes, now."""
-        return cls(folder, {path: path.read_bytes() for path in _source_files(folder)})
+        return cls(folder=folder, saved={path: path.read_bytes() for path in _source_files(folder)})
 
     @classmethod
     def of_day(cls, day: int) -> SolutionSnapshot:

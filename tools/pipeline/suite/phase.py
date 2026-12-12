@@ -56,7 +56,7 @@ class SuitePhase:
         if planned.gave_up:
             planner = self._pipeline.plan_model
             reason = f"the test planner ({planner}) couldn't plan the tests: {excerpt(planned, self._pipeline)}"
-            return self._finish(empty_summary(reason), WriterTurns(), Because(reason), MutationReport.none())
+            return self._finish(empty_summary(reason), WriterTurns(), Because(text=reason), MutationReport.none())
         written = self._ask(self._pipeline.test_command.format(day=self.day), 1, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)
         turns = WriterTurns()
@@ -68,7 +68,7 @@ class SuitePhase:
             written = next_turn
             summary = self._agents.run_suite(self.day)
         if written.gave_up:
-            gave_up = Because(f"the test writer gave up: {excerpt(written, self._pipeline)}")
+            gave_up = Because(text=f"the test writer gave up: {excerpt(written, self._pipeline)}")
             return self._finish(summary, turns, gave_up, MutationReport.none())
         if not passes(summary):
             return self._finish(summary, turns, Unexplained(), MutationReport.none())
@@ -86,7 +86,7 @@ class SuitePhase:
         if planner_reply.gave_up and is_solution_bug(planner_reply.reply):
             return self._repair(planner_reply, turns)
         if planner_reply.gave_up:
-            return Because(f"the test planner upheld the writer's STUCK: {excerpt(planner_reply, self._pipeline)}")
+            return Because(text=f"the test planner upheld the writer's STUCK: {excerpt(planner_reply, self._pipeline)}")
         replanned_instruction = replanned_prompt(self.day, excerpt(planner_reply, self._pipeline))
         return self._ask(replanned_instruction, turns.round_number, Role.TEST_IMPLEMENT)
 
@@ -98,7 +98,9 @@ class SuitePhase:
         if repair.gave_up or not self._agents.run_check(self.day):
             snapshot.restore()
             log(f"day{self.day:02d} tests round {turns.round_number}: repair failed, solution restored")
-            return Because(f"solution bug not repaired, solution restored: {bug} | {excerpt(repair, self._pipeline)}")
+            return Because(
+                text=f"solution bug not repaired, solution restored: {bug} | {excerpt(repair, self._pipeline)}"
+            )
         log(f"day{self.day:02d} tests round {turns.round_number}: solution repaired, advent-of-code-check passes")
         return self._ask(
             repaired_prompt(self.day, excerpt(repair, self._pipeline)), turns.round_number, Role.TEST_IMPLEMENT
@@ -109,7 +111,7 @@ class SuitePhase:
         mutation = self._agents.run_mutation(self.day)
         if mutation.strong:
             return self._finish(summary, turns, Unexplained(), mutation)
-        strengthened = WriterTurns(turns.fix_round + 1, turns.replans)
+        strengthened = WriterTurns(fix_round=turns.fix_round + 1, replans=turns.replans)
         self._ask(mutants_prompt(self.day, mutation), strengthened.round_number, Role.TEST_IMPLEMENT)
         summary = self._agents.run_suite(self.day)
         if passes(summary):
@@ -134,7 +136,15 @@ class SuitePhase:
         status = SuiteStatus.GREEN if passes(summary) and mutation.strong else SuiteStatus.RED
         log(" ".join((f"day{self.day:02d} tests {status}", *reason.texts)))
         spend = self._ledger.spend()
-        return SuiteOutcome(status, reason, summary, turns.fix_round, spend, mutation, turns.replans)
+        return SuiteOutcome(
+            status=status,
+            reason=reason,
+            summary=summary,
+            fix_rounds=turns.fix_round,
+            spend=spend,
+            mutation=mutation,
+            replans=turns.replans,
+        )
 
 
 def suite_for(

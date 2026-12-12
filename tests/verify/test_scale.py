@@ -37,12 +37,13 @@ def size_of(scaling: Scaling) -> int:
 def quadratic(day: int, part: Part, filename: str, timeout: float, scaling: Scaling) -> RunOutcome:
     """A part whose runtime grows as n^2: 0.01s at n = 100."""
     seconds = BASE_SECONDS * (size_of(scaling) / BASE_SIZE) ** 2
-    return Answered(f"day{day} p{part} {filename}", min(seconds, timeout))
+    return Answered(answer=f"day{day} p{part} {filename}", seconds=min(seconds, timeout))
 
 
 def crashing(day: int, part: Part, filename: str, timeout: float, scaling: Scaling) -> RunOutcome:
     """A part that crashes at every size."""
-    return Crashed(f"boom on day{day} p{part} {filename} {timeout}s {size_of(scaling)}")
+    failure = f"boom on day{day} p{part} {filename} {timeout}s {size_of(scaling)}"
+    return Crashed(error=failure)
 
 
 def slow_from_second_size(day: int, part: Part, filename: str, timeout: float, scaling: Scaling) -> RunOutcome:

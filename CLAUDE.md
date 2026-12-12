@@ -42,8 +42,10 @@
   locals included (not `edge` for a wire and for a side's length). The words are fixed in PLAN.md's `## Vocabulary`
   (`- `word`: what it means in this puzzle`), written by the planner first and extended, never contradicted, by
   every later phase; a concept the vocabulary lacks is added there before it is named in code.
-- **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple`/
-  `dataclass(frozen=True)` for structured records, `Enum` for fixed sets. mypy --strict passes.
+- **Explicit types**: every signature fully typed; type aliases (`type Grid = dict[Point, str]`), `NamedTuple` or a
+  pydantic record for structured records (`from lib.records import Record`: frozen, strict, keyword-only;
+  `MutableRecord` only when it must change; never `dataclasses`, which the gate bans), `Enum` for fixed sets.
+  mypy --strict passes.
 - **No duplication**: shared logic goes to `lib/`; never magic numbers or the same string literal repeated.
 - **Settings in `config/`**: tunables are fields of the pydantic settings (`from config.settings import settings`,
   read inside functions); a day's puzzle constants go in `solution/constants.py`; fixed vocabularies are `Enum`s.
@@ -85,7 +87,7 @@
   - `output/`: `PLAN.md`, `answers.json`, `attempts.json`, `AGENT_LOG.md`, `emails/` (one archived e-mail per run).
   A day only creates files
   inside its own folder; logic useful to other days moves to `lib/`.
-- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel` (`ints`, `lines`, `blocks`, `grid`, `neighbors4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
+- `lib/`: shared helpers in `parsing`, `grid`, `search`, `sequences`, `parallel`, `records` (`Record`, `MutableRecord`, `ints`, `lines`, `blocks`, `grid`, `neighbors4/8`, `bfs`, `dijkstra`, `find_cycle`, `state_after`, `Direction`,
   `merge_intervals`, `pmap`). Import explicitly: `from lib.parsing import lines`, `from lib.grid import grid`.
 - Solution contract: `parse(text) -> Puzzle`, `part1(puzzle) -> Answer`, `part2(puzzle) -> Answer` (`from lib.answer import Answer`,
   int or str); raise `NotImplementedError` = not done yet.

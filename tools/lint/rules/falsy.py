@@ -72,7 +72,7 @@ def _parameter_findings(function: Function, qualname: str) -> Iterator[ScopedFin
     for argument, default in _defaulted(function.args):
         if _is_falsy_literal(default) and argument.arg in tested:
             kind = f"parameter {argument.arg} defaults to {ast.unparse(default)} and is tested for truth"
-            yield ScopedFinding(default.lineno, qualname, kind)
+            yield ScopedFinding(line=default.lineno, qualname=qualname, message=kind)
 
 
 def _return_findings(function: Function, qualname: str) -> Iterator[ScopedFinding]:
@@ -86,7 +86,7 @@ def _return_findings(function: Function, qualname: str) -> Iterator[ScopedFindin
     if literal and computed:
         first = min(literal, key=lambda expression: expression.lineno)
         kind = f"returns {ast.unparse(first)} in one branch and a computed {returned.id} in another"
-        yield ScopedFinding(first.lineno, qualname, kind)
+        yield ScopedFinding(line=first.lineno, qualname=qualname, message=kind)
 
 
 def _functions(tree: ast.Module) -> Iterator[tuple[str, Function]]:

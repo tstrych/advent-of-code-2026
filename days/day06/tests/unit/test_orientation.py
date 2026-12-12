@@ -27,7 +27,7 @@ def test_orientation_apply() -> None:
 
 def test_move_apply_adds_shift() -> None:
     """A move orients and then shifts."""
-    move = geometry.Move(FLIPPED, (10, 22))
+    move = geometry.Move(orientation=FLIPPED, shift=(10, 22))
     assert move.apply((1, 2)) == (11, 20)
 
 

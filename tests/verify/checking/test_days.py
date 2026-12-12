@@ -29,7 +29,12 @@ SOLVE_LESS_DAY = 94
 @pytest.mark.usefixtures("check_day_folder")
 def test_diff_outcomes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """--diff adds `diff.pN ok` or the mismatch note; a mismatch fails the day."""
-    diffs = TabledDiff({Part.ONE: DiffAgreed(5), Part.TWO: DiffMismatch("case 0")})
+    diffs = TabledDiff(
+        outcomes={
+            Part.ONE: DiffAgreed(cases=5),
+            Part.TWO: DiffMismatch(note="case 0"),
+        }
+    )
     monkeypatch.setattr(check, "run_diff", diffs)
     run = checked_day(monkeypatch, capsys, passing_table(), *EXAMPLES_AND_DIFF)
     assert run == CheckRun(1, "day95 FAIL | diff.p1 ok | diff.p2 case 0")
@@ -39,7 +44,7 @@ def test_diff_outcomes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFi
 @pytest.mark.usefixtures("check_day_folder")
 def test_diff_crash_and_silence(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """A crashed diff is an ERR; a TODO or timed-out diff adds nothing."""
-    diffs = TabledDiff({Part.ONE: Crashed("bad gen"), Part.TWO: TimedOut()})
+    diffs = TabledDiff(outcomes={Part.ONE: Crashed(error="bad gen"), Part.TWO: TimedOut()})
     monkeypatch.setattr(check, "run_diff", diffs)
     run = checked_day(monkeypatch, capsys, passing_table(), *EXAMPLES_AND_DIFF)
     assert run == CheckRun(1, "day95 FAIL | diff.p1 ERR bad gen")

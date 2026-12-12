@@ -47,7 +47,7 @@ def examples_check(day: int) -> Check:
 
 def edit_problems(path: str) -> list[str]:
     """Remember the edited day or repo file; what ruff and (for a day file) the day's examples still report."""
-    edit = EditedFile(path).classified()
+    edit = EditedFile(path=path).classified()
     if isinstance(edit, OtherEdit):
         return []
     HookState.load().track(edit)

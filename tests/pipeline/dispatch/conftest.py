@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
+from pydantic import Field
 
+from lib.records import MutableRecord
 from tests.pipeline.fakes import FakeClaude, FakeMutation, FakeSuite, green_summary
 from tests.pipeline.review.fakes import CLEAN_REVIEW, ScriptedReview, always_green, fixed_day_changes
 from tools.ops import new_day, notify
@@ -16,14 +16,13 @@ from tools.pipeline.review.phase import ReviewAgents
 from tools.pipeline.suite.turns import SuiteAgents
 
 
-@dataclass
-class DayOutbox:
+class DayOutbox(MutableRecord):
     """What a day's run scaffolded, recorded, e-mailed and journaled."""
 
-    scaffolded: list[int] = field(default_factory=list)
-    recorded: list[int] = field(default_factory=list)
-    mails: list[tuple[str, str]] = field(default_factory=list)
-    journal: list[str] = field(default_factory=list)
+    scaffolded: list[int] = Field(default_factory=list)
+    recorded: list[int] = Field(default_factory=list)
+    mails: list[tuple[str, str]] = Field(default_factory=list)
+    journal: list[str] = Field(default_factory=list)
 
     def scaffold(self, day: int) -> None:
         """Mimic new_day.scaffold."""
@@ -56,7 +55,9 @@ def outbox(monkeypatch: pytest.MonkeyPatch) -> DayOutbox:
 
 def green_day_agents(suite: FakeSuite, solve_part: SolvePart) -> DayAgents:
     """A green test suite (`suite`), a clean review and `solve_part` for the parts."""
-    review = ReviewAgents(ask=ScriptedReview([CLEAN_REVIEW]), run_gate=always_green(), read_changes=fixed_day_changes)
+    review = ReviewAgents(
+        ask=ScriptedReview(reviews=[CLEAN_REVIEW]), run_gate=always_green(), read_changes=fixed_day_changes
+    )
     return DayAgents(
         solve_part=solve_part,
         suite=SuiteAgents(ask=FakeClaude(), run_suite=suite, run_mutation=FakeMutation()),
@@ -66,4 +67,4 @@ def green_day_agents(suite: FakeSuite, solve_part: SolvePart) -> DayAgents:
 
 def passing_advent_of_code_test() -> FakeSuite:
     """advent-of-code-test passing at once."""
-    return FakeSuite([green_summary()])
+    return FakeSuite(queued=[green_summary()])

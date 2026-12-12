@@ -29,4 +29,4 @@ def test_zero_answer_is_solved_earlier(monkeypatch: pytest.MonkeyPatch) -> None:
     """Both parts come back as SolvedEarlier, 0 included."""
     monkeypatch.setattr(auto, "load_answers", zero_accepted)
     outcomes = auto.solve_day(DAY, settings().pipeline, RunMode.SUBMIT, DayAgents(solve_part=never_solve))
-    assert outcomes == {Part.ONE: SolvedEarlier("0"), Part.TWO: SolvedEarlier("7")}
+    assert outcomes == {Part.ONE: SolvedEarlier(answer="0"), Part.TWO: SolvedEarlier(answer="7")}

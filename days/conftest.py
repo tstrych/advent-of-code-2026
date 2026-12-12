@@ -10,16 +10,15 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from lib.answer import Answer
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class DayFiles:
+class DayFiles(Record):
     """The files of the day whose test is running (days/dayNN/)."""
 
     folder: Path
@@ -66,4 +65,4 @@ class DayFiles:
 def day_files(request: pytest.FixtureRequest) -> DayFiles:
     """The running test's day: the folder right under the days folder that holds the test module, at any depth."""
     days_folder = Path(__file__).parent
-    return DayFiles(next(folder for folder in request.path.parents if folder.parent == days_folder))
+    return DayFiles(folder=next(folder for folder in request.path.parents if folder.parent == days_folder))

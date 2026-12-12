@@ -9,12 +9,13 @@ from __future__ import annotations
 import os
 import plistlib
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from config.settings import project_root, settings
+from lib.records import MutableRecord
 from tools.ops import schedule
 from tools.process import Completed
 
@@ -36,20 +37,21 @@ def stop_schedule(message: str) -> None:
     raise ScheduleStoppedError(message)
 
 
-@dataclass
-class FakeLaunchctl:
+class FakeLaunchctl(MutableRecord):
     """Stands in for run_in_root: records each command and whether the plist existed; `failing` subcommands exit 1."""
 
     failing: frozenset[str] = frozenset()
-    commands: list[tuple[str, ...]] = field(default_factory=list)
-    plist_seen: list[bool] = field(default_factory=list)
+    commands: list[tuple[str, ...]] = Field(default_factory=list)
+    plist_seen: list[bool] = Field(default_factory=list)
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """The finished launchctl call."""
         self.commands.append(tuple(command))
         self.plist_seen.append(schedule.plist_path().exists())
         status = 1 if command[1] in self.failing else 0
-        return Completed(tuple(command), status, "", "launchctl said no\n" if status else "")
+        return Completed(
+            command=tuple(command), status=status, stdout="", stderr="launchctl said no\n" if status else ""
+        )
 
     def subcommands(self) -> list[str]:
         """The launchctl subcommands called, in order."""
@@ -125,7 +127,7 @@ def test_install_writes_and_loads_the_plist(
 @pytest.mark.usefixtures("agents")
 def test_refused_bootstrap_stops_install(monkeypatch: pytest.MonkeyPatch) -> None:
     """When launchd refuses the job, install stops with launchctl's own error."""
-    use_launchctl(monkeypatch, FakeLaunchctl(frozenset(("bootstrap",))))
+    use_launchctl(monkeypatch, FakeLaunchctl(failing=frozenset(("bootstrap",))))
     with pytest.raises(ScheduleStoppedError, match="launchctl said no"):
         schedule.install()
 
@@ -157,7 +159,7 @@ def test_status_asks_launchd(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], failing: frozenset[str], expected: str
 ) -> None:
     """`advent-of-code-schedule status` prints whether launchd knows the job's label."""
-    launchctl = use_launchctl(monkeypatch, FakeLaunchctl(failing))
+    launchctl = use_launchctl(monkeypatch, FakeLaunchctl(failing=failing))
     monkeypatch.setattr("sys.argv", ["advent-of-code-schedule", "status"])
     schedule.main()
     assert capsys.readouterr().out.strip() == expected

@@ -3,25 +3,27 @@
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass, field
 from urllib.request import Request
 
 import pytest
+from pydantic import ConfigDict, Field
 
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.website import api
 
 FAKE_COOKIE = "fake-session-cookie"
 
 
-@dataclass
-class FakeWebsite:
+class FakeWebsite(MutableRecord):
     """Serves `pages` by path below the year's URL and records every request it was sent."""
 
-    pages: dict[str, str] = field(default_factory=dict)
-    requests: list[Request] = field(default_factory=list)
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    pages: dict[str, str] = Field(default_factory=dict)
+    requests: list[Request] = Field(default_factory=list)
     timeouts: int = 0
-    waits: list[float] = field(default_factory=list)
+    waits: list[float] = Field(default_factory=list)
 
     def __call__(self, request: Request, timeout: float) -> io.BytesIO:
         """The canned page for the request's path, as urlopen's response; KeyError for a path not planted."""

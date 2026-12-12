@@ -30,7 +30,7 @@ def test_notebook_edits_name_their_path() -> None:
     """NotebookEdit's notebook_path counts as an edited file, like Edit's file_path."""
     event = parsed_event(f'{{"tool_name": "NotebookEdit", "tool_input": {{"notebook_path": "{NOTEBOOK}"}}}}')
     assert edited_paths(event) == (NOTEBOOK,)
-    assert EditedFile(NOTEBOOK).classified() == DayEdit(NOTEBOOK, 4)
+    assert EditedFile(path=NOTEBOOK).classified() == DayEdit(path=NOTEBOOK, day=4)
 
 
 def test_event_without_a_path_edits_nothing() -> None:
@@ -42,26 +42,26 @@ def test_event_without_a_path_edits_nothing() -> None:
 @pytest.mark.parametrize("name", settings().hook.repo_files)
 def test_gate_configuration_is_a_repo_edit(name: str) -> None:
     """days/conftest.py, pyproject.toml, tach.toml, ... trigger the full repo gate, absolute paths included."""
-    assert EditedFile(name).classified() == RepoEdit(name)
+    assert EditedFile(path=name).classified() == RepoEdit(path=name)
     absolute = f"{project_root()}/{name}"
-    assert EditedFile(absolute).classified() == RepoEdit(absolute)
+    assert EditedFile(path=absolute).classified() == RepoEdit(path=absolute)
 
 
 def test_code_outside_the_project_is_ignored() -> None:
     """A tools/*.py file in some other checkout does not trigger this repo's gate."""
     elsewhere = "/somewhere/else/tools/kinds.py"
-    assert EditedFile(elsewhere).classified() == OtherEdit(elsewhere)
+    assert EditedFile(path=elsewhere).classified() == OtherEdit(path=elsewhere)
 
 
 def test_other_files_are_ignored() -> None:
     """A README or a JSON file outside the days is nobody's concern."""
-    assert EditedFile("README.md").classified() == OtherEdit("README.md")
+    assert EditedFile(path="README.md").classified() == OtherEdit(path="README.md")
 
 
 def test_state_round_trip_and_validation(scratch_state: Path) -> None:
     """Tracked edits survive a reload; a malformed state file is refused, not half-read."""
-    HookState().track(DayEdit("days/day02/solution/solve.py", 2))
-    HookState.load().track(RepoEdit(f"{project_root()}/tools/kinds.py"))
+    HookState().track(DayEdit(path="days/day02/solution/solve.py", day=2))
+    HookState.load().track(RepoEdit(path=f"{project_root()}/tools/kinds.py"))
     assert HookState.load() == HookState(dirty_days=[2], dirty_files=["tools/kinds.py"], blocks=0)
     scratch_state.write_text('{"dirty_days": ["two"]}')
     with pytest.raises(ValidationError, match="dirty_days"):

@@ -9,25 +9,23 @@ Absolute paths are rewritten to `.` (project) and `~` (home).
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
 
 from whenever import Instant
 
 from config.settings import project_root
+from lib.records import Record
 from tools.clock import parse_instant
 from tools.publishing import transcripts
 
 type Entry = dict[str, object]
 
 
-@dataclass(frozen=True)
-class NoTranscript:
+class NoTranscript(Record):
     """The run left no session (it failed before starting one), so there is no transcript to curate."""
 
 
-@dataclass(frozen=True)
-class RunRecord:
+class RunRecord(Record):
     """One headless Claude run made by the daily runner, as the agent log heads it.
 
     `stage` is what the run worked on ("Part 1", "Tests", "Review") and `role_name` who it worked as (the

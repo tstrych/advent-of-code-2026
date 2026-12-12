@@ -9,21 +9,19 @@ that can't be applied back stays in `git stash list` under settings().publishing
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import repo_relative, settings
+from lib.records import Record
 from tools.day_files import day_dir
 from tools.process import git
 
 
-@dataclass(frozen=True)
-class NothingParked:
+class NothingParked(Record):
     """No other day had unpublished work."""
 
 
-@dataclass(frozen=True)
-class Parked:
+class Parked(Record):
     """The `folders` stashed as commit `stash`."""
 
     folders: tuple[str, ...]
@@ -61,7 +59,7 @@ def park(day: int) -> NothingParked | Parked:
     after = _stash_top()
     if after == before:
         return NothingParked()
-    return Parked(folders, after)
+    return Parked(folders=folders, stash=after)
 
 
 def unpark(held: NothingParked | Parked) -> tuple[str, ...]:

@@ -32,18 +32,18 @@ def parse_divide(token: str) -> Divide:
     if divisor == 0:
         message = f"zero divisor in {token!r}, expected [/A] with A greater than 0"
         raise ValueError(message)
-    return Divide(divisor)
+    return Divide(divisor=divisor)
 
 
 def parse_numeric(token: str) -> Append | Multiply | Divide:
     """A `*A`, `/A` or `A` token; anything else is an unknown button."""
     operand = token[1:]
     if token.startswith(MULTIPLY_PREFIX) and operand.isdecimal():
-        return Multiply(int(operand))
+        return Multiply(factor=int(operand))
     if token.startswith(DIVIDE_PREFIX) and operand.isdecimal():
         return parse_divide(token)
     if token.isdecimal():
-        return Append(token)
+        return Append(digits=token)
     message = f"unknown button {token!r}, expected [A], [*A], [/A], [A->B], [oct] or [bksp]"
     raise ValueError(message)
 
@@ -56,7 +56,7 @@ def parse_button(token: str) -> Button:
         return Backspace()
     if is_replace(token):
         old_digits, new_digits = token.split(REPLACE_ARROW, 1)
-        return Replace(old_digits, new_digits)
+        return Replace(old_digits=old_digits, new_digits=new_digits)
     return parse_numeric(token)
 
 

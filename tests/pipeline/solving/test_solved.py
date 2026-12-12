@@ -33,7 +33,7 @@ def solve(part: Part, mode: RunMode) -> Solved:
 def test_submit_run_solves_in_round_one(script: SolverScript) -> None:
     """Plan, implement, check, submit once: solved in round 1 with the real input's runtime."""
     outcome = solve(Part.ONE, RunMode.SUBMIT)
-    assert (outcome.answer, outcome.round_number, outcome.runtime) == (ANSWER, 1, Seconds(REAL_SECONDS))
+    assert (outcome.answer, outcome.round_number, outcome.runtime) == (ANSWER, 1, Seconds(elapsed=REAL_SECONDS))
     assert script.submissions == [(ANSWER, False)]
     assert outcome.spend.submissions == 1
 

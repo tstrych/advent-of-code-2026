@@ -6,11 +6,10 @@ status says it all. `texts` is what the report and the journal show: one line, o
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class Because:
+class Because(Record):
     """A phase's reason, in one line."""
 
     text: str
@@ -21,8 +20,7 @@ class Because:
         return (self.text,)
 
 
-@dataclass(frozen=True)
-class Unexplained:
+class Unexplained(Record):
     """A phase whose status says it all: no reason to show."""
 
     @property

@@ -23,7 +23,7 @@ COLLINEAR_ANCHORS = (
     (2, (0, 1)),
     (3, (0, 2)),
 )
-SHIFTED = Placement(SHIFTED_ANCHORS, 9)
+SHIFTED = Placement(anchors=SHIFTED_ANCHORS, query=9)
 SWAP = Orientation(swap=True, sign_x=1, sign_y=1)
 
 
@@ -37,7 +37,7 @@ def test_cell_of_known_and_unknown_light() -> None:
 def test_move_onto_computes_shift() -> None:
     """The anchor fixes the translation."""
     move = move_onto(SQUARE_CELLS, SHIFTED_ANCHORS[0], IDENTITY)
-    assert move == Move(IDENTITY, (10, 20))
+    assert move == Move(orientation=IDENTITY, shift=(10, 20))
 
 
 def test_shifted_query_fits_or_not() -> None:
@@ -48,12 +48,12 @@ def test_shifted_query_fits_or_not() -> None:
 
 def test_place_finds_swapped_fit() -> None:
     """The swap orientation is found."""
-    placement = Placement(SWAPPED_ANCHORS, 9)
+    placement = Placement(anchors=SWAPPED_ANCHORS, query=9)
     assert place(SQUARE_CELLS, placement) == (2, 2)
 
 
 def test_place_rejects_collinear_anchors() -> None:
     """Collinear anchors leave two fits."""
-    placement = Placement(COLLINEAR_ANCHORS, 9)
+    placement = Placement(anchors=COLLINEAR_ANCHORS, query=9)
     with pytest.raises(ValueError, match="2 orientations fit"):
         place(SQUARE_CELLS, placement)

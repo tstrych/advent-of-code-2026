@@ -15,7 +15,7 @@ from days.day08.solution.tracing import (
 pytestmark = pytest.mark.contract
 
 EXAMPLE_TEXT = "Seed: abcde\nPassword start: 60\nPassword length: 8\n"
-EXAMPLE_SPEC = PasswordSpec("abcde", 60, 8)
+EXAMPLE_SPEC = PasswordSpec(seed="abcde", start=60, size=8)
 NEGATIVE_SOURCE = -88
 LATE_POSITION = 100
 

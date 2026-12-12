@@ -5,30 +5,27 @@ Every folder and file name comes from settings().paths; nothing else in tools/ s
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import project_root, settings
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class InputFiles:
+class InputFiles(Record):
     """Private puzzle material of a day (git-ignored)."""
 
     puzzle: Path
     real_input: Path
 
 
-@dataclass(frozen=True)
-class SolutionFiles:
+class SolutionFiles(Record):
     """The modules of a day's solution package the tools look for."""
 
     solve: Path
     explore: Path
 
 
-@dataclass(frozen=True)
-class OutputFiles:
+class OutputFiles(Record):
     """What the agents and tools write for a day."""
 
     answers: Path
@@ -73,13 +70,19 @@ def day_tests_dir(day: int) -> Path:
 def input_files(day: int) -> InputFiles:
     """input/puzzle.md and input/input.txt."""
     paths = settings().paths
-    return InputFiles(input_dir(day) / paths.puzzle_file, input_dir(day) / paths.input_file)
+    return InputFiles(
+        puzzle=input_dir(day) / paths.puzzle_file,
+        real_input=input_dir(day) / paths.input_file,
+    )
 
 
 def solution_files(day: int) -> SolutionFiles:
     """solution/solve.py and solution/explore.py."""
     paths = settings().paths
-    return SolutionFiles(solution_dir(day) / paths.solve_file, solution_dir(day) / paths.explore_file)
+    return SolutionFiles(
+        solve=solution_dir(day) / paths.solve_file,
+        explore=solution_dir(day) / paths.explore_file,
+    )
 
 
 def output_files(day: int) -> OutputFiles:

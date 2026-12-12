@@ -14,14 +14,13 @@ import argparse
 import json
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 from config.settings import project_root, prompt, settings
+from lib.records import Record
 from tools.runtime import exit_with, fail
 
 
-@dataclass(frozen=True)
-class Question:
+class Question(Record):
     """What the reader is asked and the strings a right answer contains."""
 
     ask: str
@@ -33,8 +32,7 @@ class Question:
         return all(expected.lower() in plain for expected in self.expect)
 
 
-@dataclass(frozen=True)
-class Miss:
+class Miss(Record):
     """A question the reader got wrong, numbered from 1."""
 
     number: int
@@ -51,7 +49,7 @@ def questions() -> list[Question]:
     """The questions of settings().readme.cold_read_questions, in order."""
     source = project_root() / settings().readme.cold_read_questions
     listed = tomllib.loads(source.read_text())["questions"]
-    return [Question(entry["ask"], tuple(entry["expect"])) for entry in listed]
+    return [Question(ask=entry["ask"], expect=tuple(entry["expect"])) for entry in listed]
 
 
 def numbered_line(numbered: tuple[int, Question]) -> str:
@@ -74,7 +72,7 @@ def misses(asked: list[Question], answers: Mapping[str, str]) -> list[Miss]:
     for number, question in enumerate(asked, start=1):
         answer = str(answers.get(str(number), settings().readme.cold_read_unanswered))
         if not question.answered_by(answer):
-            found.append(Miss(number, question, answer))
+            found.append(Miss(number=number, question=question, answer=answer))
     return found
 
 

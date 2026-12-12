@@ -30,7 +30,7 @@ WRITER_TURNS_BEFORE_MUTANTS = 2
 
 def run_mutation_phase(suite: FakeSuite, mutation: FakeMutation, fake_claude: FakeClaude) -> SuiteOutcome:
     """The phase for a day whose two parts are solved, on a submit run."""
-    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier(answer="1"), Part.TWO: SolvedEarlier(answer="2")}
     agents = SuiteAgents(ask=fake_claude, run_suite=suite, run_mutation=mutation)
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
@@ -38,7 +38,7 @@ def run_mutation_phase(suite: FakeSuite, mutation: FakeMutation, fake_claude: Fa
 def test_strong_mutation_is_green_at_once() -> None:
     """Green suite and enough mutants caught: GREEN, mutation run once, no extra turn."""
     fake_claude, mutation = FakeClaude(), FakeMutation()
-    suite = run_mutation_phase(FakeSuite([green_summary()]), mutation, fake_claude)
+    suite = run_mutation_phase(FakeSuite(queued=[green_summary()]), mutation, fake_claude)
     assert suite.status is SuiteStatus.GREEN
     assert suite.mutation == strong_mutation()
     assert (mutation.runs, len(fake_claude.calls)) == (1, WRITER_TURNS_BEFORE_MUTANTS)
@@ -46,21 +46,21 @@ def test_strong_mutation_is_green_at_once() -> None:
 
 def test_weak_then_strong_mutation_is_green() -> None:
     """Too few caught: one writer turn with the mutants prompt in the writer's session, then strong is GREEN."""
-    fake_claude, mutation = FakeClaude(), FakeMutation([weak_mutation(), strong_mutation()])
-    fake_suite = FakeSuite([green_summary()])
+    fake_claude, mutation = FakeClaude(), FakeMutation(queued=[weak_mutation(), strong_mutation()])
+    fake_suite = FakeSuite(queued=[green_summary()])
     suite = run_mutation_phase(fake_suite, mutation, fake_claude)
     assert suite.status is SuiteStatus.GREEN
     assert (mutation.runs, fake_suite.runs, suite.fix_rounds) == (2, 2, 1)
     mutants_turn, session, _model = fake_claude.calls[-1]
     assert mutants_turn == instructions.mutants_prompt(DAY, weak_mutation())
     writer_model = settings().pipeline.impl_model
-    assert session == Resume(f"session-{writer_model}")
+    assert session == Resume(session_id=f"session-{writer_model}")
 
 
 def test_still_weak_mutation_is_red() -> None:
     """Still too few caught after the extra turn: RED, and the red digest names the mutation score."""
-    mutation = FakeMutation([weak_mutation()])
-    suite = run_mutation_phase(FakeSuite([green_summary()]), mutation, FakeClaude())
+    mutation = FakeMutation(queued=[weak_mutation()])
+    suite = run_mutation_phase(FakeSuite(queued=[green_summary()]), mutation, FakeClaude())
     assert suite.status is SuiteStatus.RED
     assert weak_mutation().text() in red_digest(suite)
     assert any(weak_mutation().text() in line for line in suite_section_lines(suite))
@@ -68,8 +68,8 @@ def test_still_weak_mutation_is_red() -> None:
 
 def test_suite_broken_by_the_mutants_turn_is_red() -> None:
     """When the extra turn turns the suite red, mutation is not re-run and the suite is RED."""
-    mutation = FakeMutation([weak_mutation()])
-    fake_suite = FakeSuite([green_summary(), red_summary()])
+    mutation = FakeMutation(queued=[weak_mutation()])
+    fake_suite = FakeSuite(queued=[green_summary(), red_summary()])
     suite = run_mutation_phase(fake_suite, mutation, FakeClaude())
     assert suite.status is SuiteStatus.RED
     assert mutation.runs == 1
@@ -79,7 +79,7 @@ def test_suite_broken_by_the_mutants_turn_is_red() -> None:
 def test_red_suite_never_mutates() -> None:
     """Mutation testing only runs on a green suite; a red one reports mutation not run."""
     mutation = FakeMutation()
-    suite = run_mutation_phase(FakeSuite([red_summary()]), mutation, FakeClaude())
+    suite = run_mutation_phase(FakeSuite(queued=[red_summary()]), mutation, FakeClaude())
     assert suite.status is SuiteStatus.RED
     assert not mutation.runs
     assert suite.mutation == MutationReport.none()

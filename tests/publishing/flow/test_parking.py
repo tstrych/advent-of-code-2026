@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
 
 import pytest
+from pydantic import ConfigDict, Field
 
+from lib.records import MutableRecord
 from tools.process import Completed
 from tools.publishing import parking
 
@@ -23,27 +24,33 @@ MODIFIED = "days/day03/output/PLAN.md\n"
 RESTORED = "parked days/day03, days/day05 during the commit, restored"
 
 
-@dataclass
-class ParkingGit:
+class ParkingGit(MutableRecord):
     """Stands in for parking.git: planned output per subcommand, `stash_tops` read in turn; records every call."""
 
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
     untracked: str = UNTRACKED
-    stash_tops: Iterator[str] = field(default_factory=lambda: iter((OLDER_STASH, STASH)))
+    stash_tops: Iterator[str] = Field(default_factory=lambda: iter((OLDER_STASH, STASH)))
     stash_entries: str = f"{STASH}\n{OLDER_STASH}\n"
     apply_status: int = 0
-    calls: list[tuple[str, ...]] = field(default_factory=list)
+    calls: list[tuple[str, ...]] = Field(default_factory=list)
 
     def __call__(self, *arguments: str) -> Completed:
         """The finished git call."""
         self.calls.append(arguments)
         key = arguments[1] if arguments[0] == "stash" else arguments[0]
         if key == "rev-parse":
-            return Completed(("git", *arguments), 0, next(self.stash_tops), "")
+            return Completed(
+                command=("git", *arguments),
+                status=0,
+                stdout=next(self.stash_tops),
+                stderr="",
+            )
         planned = {"ls-files": self.untracked, "diff": MODIFIED, "list": self.stash_entries}
         status = self.apply_status if key == "apply" else 0
         error = "conflict" if status else ""
         printed = planned.get(key, "")
-        return Completed(("git", *arguments), status, printed, error)
+        return Completed(command=("git", *arguments), status=status, stdout=printed, stderr=error)
 
     def stash_steps(self) -> list[str]:
         """The stash subcommands called, in order."""

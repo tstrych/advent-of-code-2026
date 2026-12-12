@@ -13,10 +13,10 @@ import ast
 import fnmatch
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from config.settings import repo_relative, settings
+from lib.records import Record
 from tools.lint.rules.scoped import Line
 from tools.lint.sources import python_files
 
@@ -26,8 +26,7 @@ type Place = tuple[str, Line]
 type PlacesByName = dict[tuple[str, str], list[Place]]
 
 
-@dataclass(frozen=True)
-class Clash:
+class Clash(Record):
     """`name`, defined at `path:line`, is also defined in `other`."""
 
     path: str
@@ -103,7 +102,16 @@ def _clashes_of(name: str, places: list[Place]) -> list[Clash]:
     paths = [path for path, _ in places]
     found: list[Clash] = []
     for path, line in places:
-        found.extend(Clash(path, line, name, other) for other in paths if other != path)
+        found.extend(
+            Clash(
+                path=path,
+                line=line,
+                name=name,
+                other=other,
+            )
+            for other in paths
+            if other != path
+        )
     return found
 
 

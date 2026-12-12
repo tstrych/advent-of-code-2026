@@ -37,13 +37,13 @@ def test_brute1_finds_centre() -> None:
 
 def test_shifted_queries_from_one_corner() -> None:
     """Only the translating layout contributes."""
-    puzzle = Manual(SQUARE_WIRING, Placement(SHIFTED_ANCHORS, 9))
+    puzzle = Manual(wiring=SQUARE_WIRING, placement=Placement(anchors=SHIFTED_ANCHORS, query=9))
     assert solve.shifted_queries(puzzle, 1) == {(12, 22)}
 
 
 def test_brute2_rejects_ambiguous_anchors() -> None:
     """Collinear anchors give two points."""
-    puzzle = Manual(SQUARE_WIRING, Placement(COLLINEAR_ANCHORS, 9))
+    puzzle = Manual(wiring=SQUARE_WIRING, placement=Placement(anchors=COLLINEAR_ANCHORS, query=9))
     with pytest.raises(ValueError, match="matching layouts give"):
         solve.brute2(puzzle)
 

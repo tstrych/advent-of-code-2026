@@ -7,11 +7,12 @@ nothing spent now). The solution's real-input runtime is Seconds once measured, 
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
 from enum import Enum
 
+from pydantic import Field
 from whenever import Instant
 
+from lib.records import MutableRecord, Record
 from tools.answers import Part
 from tools.pipeline.accounting import usage
 from tools.pipeline.accounting.spend import (
@@ -41,23 +42,20 @@ class RunMode(Enum):
         return (Part.ONE,) if self is RunMode.DRY else tuple(Part)
 
 
-@dataclass(frozen=True)
-class Seconds:
+class Seconds(Record):
     """A measured runtime."""
 
     elapsed: float
 
 
-@dataclass(frozen=True)
-class NotMeasured:
+class NotMeasured(Record):
     """The solution never ran on the real input."""
 
 
 type Runtime = Seconds | NotMeasured
 
 
-@dataclass(frozen=True)
-class Solved:
+class Solved(Record):
     """The part's answer was found (and accepted, unless dry) in round `round_number`."""
 
     answer: str
@@ -66,8 +64,7 @@ class Solved:
     spend: Spend
 
 
-@dataclass(frozen=True)
-class Stuck:
+class Stuck(Record):
     """The part stopped unsolved in round `round_number`, for `reason`."""
 
     reason: str
@@ -76,8 +73,7 @@ class Stuck:
     spend: Spend
 
 
-@dataclass(frozen=True)
-class SolvedEarlier:
+class SolvedEarlier(Record):
     """Advent of Code accepted `answer` in an earlier run, so this run spent nothing on the part."""
 
     answer: str
@@ -91,30 +87,26 @@ class SolvedEarlier:
 type PartOutcome = Solved | Stuck | SolvedEarlier
 
 
-@dataclass(frozen=True)
-class NextRound:
+class NextRound(Record):
     """A round step's verdict that the part goes on: to the implementer, or back to the planner next round."""
 
 
 type Step = Solved | Stuck | NextRound
 
 
-@dataclass(frozen=True)
-class Verified:
+class Verified(Record):
     """The implementation passes its check and answered the real input."""
 
     answer: str
 
 
-@dataclass(frozen=True)
-class Problem:
+class Problem(Record):
     """Why an implementation round failed; the planner revises next."""
 
     reason: str
 
 
-@dataclass(frozen=True)
-class PackageNeeded:
+class PackageNeeded(Record):
     """The implementer asked for a package, or the solution imports one that is not installed."""
 
     request: str
@@ -123,8 +115,7 @@ class PackageNeeded:
 type RoundOutcome = Verified | Problem | PackageNeeded
 
 
-@dataclass(frozen=True)
-class RunStart:
+class RunStart(Record):
     """Who a headless run works as, at which stage and round, and when it started."""
 
     stage: Stage
@@ -136,23 +127,22 @@ class RunStart:
     @classmethod
     def now(cls, stage: Stage, round_number: int, role: Role, model: str) -> RunStart:
         """A run starting at this moment."""
-        return cls(stage, round_number, role, model, Instant.now())
+        return cls(stage=stage, round_number=round_number, role=role, model=model, started_at=Instant.now())
 
 
-@dataclass
-class RunLedger:
+class RunLedger(MutableRecord):
     """What one part, the test phase or the review loop spent and tried; `solved` / `stuck` end a part."""
 
-    cost: Cost = field(default_factory=no_cost)
-    tokens: usage.Usage = field(default_factory=dict)
-    role_tokens: RoleUsage = field(default_factory=dict)
-    runs: list[agent_log.RunRecord] = field(default_factory=list)
-    history: list[str] = field(default_factory=list)
+    cost: Cost = Field(default_factory=no_cost)
+    tokens: usage.Usage = Field(default_factory=dict)
+    role_tokens: RoleUsage = Field(default_factory=dict)
+    runs: list[agent_log.RunRecord] = Field(default_factory=list)
+    history: list[str] = Field(default_factory=list)
     turns: int = 0
     submissions: int = 0
     wrong_answers: int = 0
-    runtime: Runtime = field(default_factory=NotMeasured)
-    started: float = field(default_factory=time.monotonic)
+    runtime: Runtime = Field(default_factory=NotMeasured)
+    started: float = Field(default_factory=time.monotonic)
 
     def add_run(self, reply: ClaudeRun, start: RunStart) -> None:
         """Count one headless Claude run: cost and tokens under its role, turns and its agent-log record."""
@@ -187,8 +177,8 @@ class RunLedger:
 
     def solved(self, round_number: int, answer: str) -> Solved:
         """The part solved with `answer` in `round_number`."""
-        return Solved(answer, round_number, self.runtime, self.spend())
+        return Solved(answer=answer, round_number=round_number, runtime=self.runtime, spend=self.spend())
 
     def stuck(self, round_number: int, reason: str) -> Stuck:
         """The part given up in `round_number` for `reason`."""
-        return Stuck(reason, round_number, self.runtime, self.spend())
+        return Stuck(reason=reason, round_number=round_number, runtime=self.runtime, spend=self.spend())

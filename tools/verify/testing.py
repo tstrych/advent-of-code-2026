@@ -15,11 +15,11 @@ from __future__ import annotations
 
 import argparse
 import tempfile
-from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
 
 from config.settings import project_root, settings
+from lib.records import Record
 from tools.day_files import day_tests_dir, solution_dir
 from tools.kinds import (
     PuzzleFiles,
@@ -106,8 +106,7 @@ def scratch_root() -> Path:
     return root
 
 
-@dataclass(frozen=True)
-class DaySuite:
+class DaySuite(Record):
     """One run of a day's suite, judged: the summary for tests.json, why it is red (none when green), pytest's run."""
 
     summary: SuiteSummary
@@ -134,7 +133,7 @@ def day_suite(day: int, extra: list[str]) -> DaySuite:
     if PytestExit.is_broken(completed.status):
         reasons = [PytestExit.problem(completed.status), *reasons]
     summary["green"] = not reasons
-    return DaySuite(summary, reasons, completed.status, completed.output.strip())
+    return DaySuite(summary=summary, reasons=reasons, exit_code=completed.status, report=completed.output.strip())
 
 
 def run_day_tests(day: int, extra: list[str]) -> bool:

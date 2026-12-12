@@ -9,7 +9,7 @@ from days.day08.solution.spec import PasswordSpec
 
 pytestmark = pytest.mark.unit
 
-EXAMPLE_SPEC = PasswordSpec("abcde", 60, 8)
+EXAMPLE_SPEC = PasswordSpec(seed="abcde", start=60, size=8)
 OFFSET = 100_000_000_000_000
 FIRST = 59
 SHORT_POSITIONS = range(OFFSET, OFFSET + 3)
@@ -19,7 +19,7 @@ EXAMPLE_POSITIONS = range(EXAMPLE_FIRST, EXAMPLE_FIRST + 8)
 
 def test_offset_positions() -> None:
     """The offset is added to the 0-based start."""
-    assert solve.offset_positions(PasswordSpec("ab", 1, 3)) == SHORT_POSITIONS
+    assert solve.offset_positions(PasswordSpec(seed="ab", start=1, size=3)) == SHORT_POSITIONS
     assert solve.offset_positions(EXAMPLE_SPEC) == EXAMPLE_POSITIONS
 
 

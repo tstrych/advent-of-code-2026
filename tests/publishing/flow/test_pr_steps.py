@@ -6,12 +6,13 @@ run_in_root is replaced by a recorder, so no real fetch, push or pull request ev
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.process import Completed
 from tools.publishing import pull_request
 
@@ -22,21 +23,20 @@ BRANCH = "day/05-20261205-053012"
 TITLE = "day 05: solved"
 
 
-@dataclass
-class FakeRemote:
+class FakeRemote(MutableRecord):
     """Stands in for run_in_root: each command's second word in `failing` exits 1 with `error`; gh prints PR_URL."""
 
     failing: frozenset[str] = frozenset()
     error: str = "remote: permission denied"
-    commands: list[tuple[str, ...]] = field(default_factory=list)
+    commands: list[tuple[str, ...]] = Field(default_factory=list)
 
     def __call__(self, command: Sequence[str]) -> Completed:
         """The finished git or gh call."""
         self.commands.append(tuple(command))
         if command[1] in self.failing:
-            return Completed(tuple(command), 1, "", self.error)
+            return Completed(command=tuple(command), status=1, stdout="", stderr=self.error)
         printed = f"{PR_URL}\n" if command[0] == settings().publishing.gh else ""
-        return Completed(tuple(command), 0, printed, "")
+        return Completed(command=tuple(command), status=0, stdout=printed, stderr="")
 
     def steps(self) -> list[str]:
         """The second word of each command: fetch, merge, push, pr."""
@@ -61,7 +61,7 @@ def test_sync_fast_forwards_from_the_remote(monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.parametrize(("failing", "step"), [("fetch", "fetch failed"), ("merge", "fast-forward failed")])
 def test_sync_failure_is_a_status_not_an_error(monkeypatch: pytest.MonkeyPatch, failing: str, step: str) -> None:
     """A failed fetch or a diverged base is reported in the status line with the step and git's error."""
-    use_remote(monkeypatch, FakeRemote(frozenset((failing,))))
+    use_remote(monkeypatch, FakeRemote(failing=frozenset((failing,))))
     status = pull_request.sync_base()
     assert status.startswith("not synced with")
     assert step in status
@@ -84,7 +84,7 @@ def test_pull_request_pushes_head_then_opens(monkeypatch: pytest.MonkeyPatch, pr
 def test_failed_push_opens_no_pull_request(monkeypatch: pytest.MonkeyPatch, project_scratch: Path) -> None:
     """A rejected push raises PublishError naming the step, its error cut short, and gh is never called."""
     long_error = "x" * (settings().publishing.push_error_chars * 2)
-    remote = use_remote(monkeypatch, FakeRemote(frozenset(("push",)), long_error))
+    remote = use_remote(monkeypatch, FakeRemote(failing=frozenset(("push",)), error=long_error))
     with pytest.raises(pull_request.PublishError, match=r"^push failed") as raised:
         pull_request.open_pull_request(BRANCH, TITLE, project_scratch / "body.md")
     assert remote.steps() == ["push"]
@@ -103,6 +103,6 @@ def test_red_day_opens_an_issue(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_failed_issue_is_a_status_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Gh failing (offline, no auth) never stops the run: the status says why."""
-    use_remote(monkeypatch, FakeRemote(frozenset(("issue",))))
+    use_remote(monkeypatch, FakeRemote(failing=frozenset(("issue",))))
     status = pull_request.open_issue(TITLE, Path("email.md"))
     assert status.startswith("issue not opened: gh issue create failed")

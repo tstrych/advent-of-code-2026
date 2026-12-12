@@ -8,10 +8,12 @@ run's `total_cost_usd`; tokens stay per model inside each role.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
 from enum import StrEnum
 
+from pydantic import Field
+
 from config.settings import settings
+from lib.records import Record
 from tools.answers import Part
 from tools.pipeline.accounting import usage
 from tools.publishing import agent_log
@@ -52,18 +54,17 @@ def no_cost() -> Cost:
     return dict.fromkeys(Role, 0)
 
 
-@dataclass(frozen=True)
-class Spend:
+class Spend(Record):
     """What a part or the test phase spent: dollars and tokens by role, time, turns, submissions, runs, history."""
 
-    cost: Cost = field(default_factory=no_cost)
-    tokens: usage.Usage = field(default_factory=dict)
-    role_tokens: RoleUsage = field(default_factory=dict)
+    cost: Cost = Field(default_factory=no_cost)
+    tokens: usage.Usage = Field(default_factory=dict)
+    role_tokens: RoleUsage = Field(default_factory=dict)
     seconds: float = 0
     turns: int = 0
     submissions: int = 0
-    runs: list[agent_log.RunRecord] = field(default_factory=list)
-    history: list[str] = field(default_factory=list)
+    runs: list[agent_log.RunRecord] = Field(default_factory=list)
+    history: list[str] = Field(default_factory=list)
 
 
 def total_cost(costs: Iterable[Cost]) -> Cost:

@@ -48,7 +48,7 @@ def _translated_position(position: Position, translation: Position) -> Position:
 
 def _translated_instruction(instruction: Instruction, translation: Position) -> Instruction:
     if isinstance(instruction, Fixed):
-        return Fixed(instruction.location, _translated_position(instruction.position, translation))
+        return Fixed(location=instruction.location, position=_translated_position(instruction.position, translation))
     return instruction
 
 
@@ -82,9 +82,9 @@ def test_part2_ignores_line_order(instruction_lines: list[str]) -> None:
 def test_parse_round_trip(location: str, anchor: str, position: Position) -> None:
     """Formatted lines parse back."""
     position_text = format_position(position)
-    assert parse_instruction(f"{location} is at {position_text}") == Fixed(location, position)
+    assert parse_instruction(f"{location} is at {position_text}") == Fixed(location=location, position=position)
     signed = ",".join(format(axis, "+d") for axis in position)
-    expected = Offset(location, anchor, position)
+    expected = Offset(location=location, anchor=anchor, step=position)
     assert parse_instruction(f"{location} is {signed} from {anchor}") == expected
 
 
@@ -115,5 +115,5 @@ def test_midpoint_symmetry(first: Position, half_gap: Position) -> None:
     """The order of the two ends does not matter."""
     midpoint_position = _translated_position(first, half_gap)
     known = {"P": first, "Q": _translated_position(midpoint_position, half_gap)}
-    assert position_of(Midpoint("Z", "P", "Q"), known) == midpoint_position
-    assert position_of(Midpoint("Z", "Q", "P"), known) == midpoint_position
+    assert position_of(Midpoint(location="Z", first="P", second="Q"), known) == midpoint_position
+    assert position_of(Midpoint(location="Z", first="Q", second="P"), known) == midpoint_position

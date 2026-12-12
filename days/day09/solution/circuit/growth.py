@@ -74,7 +74,7 @@ def random_circuit_text(rng: random.Random) -> str:
     """A small damaged board whose circuit is unique."""
     height = rng.randint(GEN_MIN_SIZE, GEN_CIRCUIT_SIZE)
     width = rng.randint(GEN_MIN_SIZE, GEN_CIRCUIT_SIZE)
-    board = Board((OBSTRUCTION * width,) * height, height, width)
+    board = Board(tiles=(OBSTRUCTION * width,) * height, height=height, width=width)
     circuit = _random_circuit(rng, board)
     tiles = _circuit_tiles(circuit)
     for cell in rng.sample(circuit, len(circuit)):

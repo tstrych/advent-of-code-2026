@@ -40,7 +40,7 @@ def test_stagger_bound() -> None:
 
 def test_estimate_covers_known_formations() -> None:
     """Only formations in every bound are covered."""
-    estimate = Estimate(LONE_GROUPS, ({SHELTER_FORMATION: 0, START_FORMATION: 1},))
+    estimate = Estimate(groups=LONE_GROUPS, bounds=({SHELTER_FORMATION: 0, START_FORMATION: 1},))
     assert estimate.covers(START_FORMATION)
     assert not estimate.covers((2,))
     assert estimate.of(START_FORMATION) == 1

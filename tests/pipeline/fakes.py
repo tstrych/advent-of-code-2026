@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pydantic import Field
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import MutableRecord
 from tools.kinds import KindTally, SuiteSummary
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, Resume, Session
@@ -34,27 +35,25 @@ def red_summary() -> SuiteSummary:
     return {"green": False, "kinds": kinds, "coverage": 50, "failures": ["days/day03/tests/test_unit.py::test_parse"]}
 
 
-@dataclass
-class FakeClaude:
+class FakeClaude(MutableRecord):
     """Answers every prompt with a fixed-cost run and records (instruction, session, model).
 
     The replies are the queued ones in order (a `STUCK: ...` makes that run give up), then "done".
     """
 
-    calls: list[tuple[str, Session, str]] = field(default_factory=list)
-    replies: list[str] = field(default_factory=list)
+    calls: list[tuple[str, Session, str]] = Field(default_factory=list)
+    replies: list[str] = Field(default_factory=list)
 
     def __call__(self, instruction: str, session: Session, model: str, _pipeline: PipelineSettings) -> ClaudeRun:
         """Mimic tools.pipeline.headless.claude."""
         self.calls.append((instruction, session, model))
         tokens = {model: ModelUsage(input_tokens=RUN_TOKENS, cost_usd=RUN_COST_USD)}
         reply = self.replies.pop(0) if self.replies else "done"
-        session = Resume(f"session-{model}")
+        session = Resume(session_id=f"session-{model}")
         return ClaudeRun(reply=reply, cost_usd=RUN_COST_USD, session=session, turns=1, tokens=tokens)
 
 
-@dataclass
-class FakeSuite:
+class FakeSuite(MutableRecord):
     """Returns the queued summaries one advent-of-code-test run at a time and counts the runs."""
 
     queued: list[SuiteSummary]
@@ -77,11 +76,10 @@ def weak_mutation() -> MutationReport:
     return MutationReport(caught=MUTANTS // 2, total=MUTANTS, survivors=survivors)
 
 
-@dataclass
-class FakeMutation:
+class FakeMutation(MutableRecord):
     """Returns the queued mutation reports one run at a time and counts the runs; never runs mutmut."""
 
-    queued: list[MutationReport] = field(default_factory=lambda: [strong_mutation()])
+    queued: list[MutationReport] = Field(default_factory=lambda: [strong_mutation()])
     runs: int = 0
 
     def __call__(self, _day: int) -> MutationReport:

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from config.settings import settings
+from lib.records import Record
 from tests.pipeline.fakes import FakeClaude, FakeMutation, FakeSuite, green_summary, red_summary
 from tools.answers import Part
 from tools.day_files import solution_dir
@@ -47,13 +47,17 @@ def solved_day(days: Path) -> Path:
 
 def run_repair(fake_claude: FakeClaude, run_check: Callable[[int], bool]) -> SuiteOutcome:
     """The phase with a STUCK writer whose bug the planner confirms; the suite is green after the repair."""
-    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier("1"), Part.TWO: SolvedEarlier("2")}
-    agents = SuiteAgents(fake_claude, FakeSuite([red_summary(), green_summary()]), FakeMutation(), run_check)
+    outcomes: dict[Part, PartOutcome] = {Part.ONE: SolvedEarlier(answer="1"), Part.TWO: SolvedEarlier(answer="2")}
+    agents = SuiteAgents(
+        ask=fake_claude,
+        run_suite=FakeSuite(queued=[red_summary(), green_summary()]),
+        run_mutation=FakeMutation(),
+        run_check=run_check,
+    )
     return phase.suite_for(DAY, settings().pipeline, outcomes, RunMode.SUBMIT, agents)
 
 
-@dataclass(frozen=True)
-class BrokenByTheFix:
+class BrokenByTheFix(Record):
     """An advent-of-code-check that finds the implementer's edits (a changed module, a new one) and fails."""
 
     folder: Path
@@ -78,7 +82,7 @@ def test_confirmed_bug_is_repaired() -> None:
     model = settings().pipeline.impl_model
     (implementer, *implementer_run), (writer, *writer_run) = fake_claude.calls[3:]
     assert suite.status is SuiteStatus.GREEN
-    writer_session = Resume(f"session-{model}")
+    writer_session = Resume(session_id=f"session-{model}")
     assert [implementer_run, writer_run] == [[NewSession(), model], [writer_session, model]]
     assert BUG_TEXT in implementer
     assert REPAIR in writer
@@ -89,7 +93,7 @@ def test_failed_repair_restores_the_solution(scratch_days: Path) -> None:
     """advent-of-code-check failing after the fix: the folder is put back exactly, the day is red and says why."""
     folder = solved_day(scratch_days)
     fake_claude = FakeClaude(replies=["planned", WRITER_STUCK, confirmed_bug(), REPAIR])
-    suite = run_repair(fake_claude, BrokenByTheFix(folder))
+    suite = run_repair(fake_claude, BrokenByTheFix(folder=folder))
     assert suite.status is SuiteStatus.RED
     assert ((folder / SOLVE).read_text(), (folder / STRAY).exists()) == (ORIGINAL, False)
     assert any("solution restored" in text and BUG_TEXT in text for text in suite.reason.texts)

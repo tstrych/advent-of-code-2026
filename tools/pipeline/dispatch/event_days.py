@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from whenever import Instant, hours
 
 from config.sections.automation import PipelineSettings
 from config.settings import settings
+from lib.records import Record
 from tools.clock import puzzle_time, unlock
 from tools.ops import schedule
 from tools.pipeline import journal, ledger
@@ -59,8 +58,7 @@ def scheduled_days(pipeline: PipelineSettings, now: Instant, *, catch_up: bool) 
     return pending
 
 
-@dataclass(frozen=True)
-class Scheduled:
+class Scheduled(Record):
     """No day on the command line: run the scheduled days."""
 
 

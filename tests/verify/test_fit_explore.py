@@ -73,7 +73,7 @@ def test_points_below_the_noise_floor_are_dropped() -> None:
 @pytest.mark.unit
 def test_no_point_at_all_may_mean_too_slow() -> None:
     """advent-of-code-measure-scaling with no timing at all admits the part may already be too slow."""
-    probe = scale.Probe("n", 1, lambda _size: TimedOut())
+    probe = scale.Probe(label="n", budget=1, run_at=lambda _size: TimedOut())
     summary, passed = scale.summarize(probe, [CUT_TEXT_LINES], [], scale.NoTarget())
     assert summary.endswith("(or it's already too slow)")
     assert not passed
@@ -101,7 +101,7 @@ def explorable_day(project_scratch: Path, monkeypatch: pytest.MonkeyPatch) -> Pa
     """advent-of-code-explore-input runs tests/verify/toy_solution.py's explore() on an example in a scratch folder."""
     module_file = Path(toy_solution.__file__)
     (project_scratch / EXAMPLE).write_text(TOY_TEXT)
-    monkeypatch.setattr(explore, "solution_files", lambda _day: SolutionFiles(module_file, module_file))
+    monkeypatch.setattr(explore, "solution_files", lambda _day: SolutionFiles(solve=module_file, explore=module_file))
     monkeypatch.setattr(explore, "solution_module", lambda _day, _name: toy_solution.__name__)
     monkeypatch.setattr(explore, "input_dir", lambda _day: project_scratch)
     return project_scratch

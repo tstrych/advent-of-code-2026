@@ -71,14 +71,14 @@ def test_hook_event_file_path_never_raises(event: dict[str, object]) -> None:
     paths = edited_paths(event)
     assert all(isinstance(path, str) and path for path in paths)
     for path in paths:
-        assert isinstance(EditedFile(path).classified(), DayEdit | RepoEdit | OtherEdit)
+        assert isinstance(EditedFile(path=path).classified(), DayEdit | RepoEdit | OtherEdit)
 
 
 @hypothesis_settings(max_examples=FUZZ_EXAMPLES)
 @given(joined(PATH_PIECES))
 def test_hook_day_edits_are_two_digit_days(path: str) -> None:
     """A day edit names a day 0..99, and only for a path inside its days/dayNN/ folder."""
-    edit = EditedFile(path).classified()
+    edit = EditedFile(path=path).classified()
     if isinstance(edit, DayEdit):
         folder = day_dir(edit.day).relative_to(project_root())
         assert 0 <= edit.day <= LAST_DAY_FOLDER

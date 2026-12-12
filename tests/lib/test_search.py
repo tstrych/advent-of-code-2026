@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Hashable, Mapping, Sequence
-from dataclasses import dataclass
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from lib import grid, search
+from lib.records import Record
 
 MAZE = "#.S\n..#\nE.."
 MAZE_PATH_LENGTH = 4
@@ -21,8 +21,7 @@ type Steps[Node] = Sequence[tuple[Node, int]]
 type Adjacency = list[list[int]]
 
 
-@dataclass(frozen=True)
-class Graph[Node: Hashable]:
+class Graph[Node: Hashable](Record):
     """A directed graph given by its adjacency lists."""
 
     edges: Mapping[Node, Sequence[Node]]
@@ -36,8 +35,7 @@ class Graph[Node: Hashable]:
         return [(following, 1) for following in self.successors(node)]
 
 
-@dataclass(frozen=True)
-class WeightedGraph[Node: Hashable]:
+class WeightedGraph[Node: Hashable](Record):
     """A directed graph whose edges carry costs."""
 
     edges: Mapping[Node, Steps[Node]]
@@ -47,8 +45,7 @@ class WeightedGraph[Node: Hashable]:
         return self.edges.get(node, ())
 
 
-@dataclass(frozen=True)
-class Maze:
+class Maze(Record):
     """Open cells of a parsed grid; `#` is a wall."""
 
     cells: Mapping[grid.Point, str]
@@ -96,7 +93,7 @@ class TestBfs:
         cells, _, _ = grid.grid(MAZE)
         start = grid.grid_find(cells, "S")[0]
         end = grid.grid_find(cells, "E")[0]
-        assert search.bfs(start, Maze(cells).open_neighbours)[end] == MAZE_PATH_LENGTH
+        assert search.bfs(start, Maze(cells=cells).open_neighbours)[end] == MAZE_PATH_LENGTH
 
 
 @pytest.mark.unit
@@ -104,7 +101,7 @@ class TestDijkstra:
     """Weighted shortest distances."""
 
     edges = WeightedGraph(
-        {
+        edges={
             0: ((1, 7), (2, 2)),
             2: ((1, 3),),
             1: ((3, 1),),
@@ -129,7 +126,7 @@ class TestDijkstra:
 
     def test_states_need_not_be_orderable(self) -> None:
         """Equal costs never fall back to comparing the (complex, unorderable) states."""
-        plane = WeightedGraph({0j: ((1j, 1), (-1j, 1))})
+        plane = WeightedGraph(edges={0j: ((1j, 1), (-1j, 1))})
         assert search.dijkstra(0j, plane.steps) == {0j: 0, 1j: 1, -1j: 1}
 
 
@@ -140,7 +137,7 @@ class TestSearchProperties:
     @given(adjacency_lists)
     def test_distances_obey_the_triangle_property(self, adjacency: Adjacency) -> None:
         """Every edge u -> v from a reached node reaches v, and d(v) <= d(u) + 1."""
-        graph = Graph(dict(enumerate(adjacency)))
+        graph = Graph(edges=dict(enumerate(adjacency)))
         distances = search.bfs(0, graph.successors)
         assert distances[0] == 0
         for node, distance in distances.items():
@@ -149,7 +146,7 @@ class TestSearchProperties:
     @given(adjacency_lists)
     def test_unit_costs_match_bfs(self, adjacency: Adjacency) -> None:
         """With every edge costing 1, Dijkstra and BFS agree."""
-        graph = Graph(dict(enumerate(adjacency)))
+        graph = Graph(edges=dict(enumerate(adjacency)))
         assert search.dijkstra(0, graph.unit_steps) == search.bfs(0, graph.successors)
 
 

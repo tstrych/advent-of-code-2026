@@ -3,12 +3,12 @@
 import itertools
 from collections import deque
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 import deal
 
 from days.day10.solution.broadcast.maze import Maze, Predecessors, predecessors
 from days.day10.solution.constants import GROUP_SIZE
+from lib.records import Record
 
 type Formation = tuple[int, ...]
 type Bound = dict[Formation, int]
@@ -50,8 +50,7 @@ def group_bound(group: tuple[Maze, ...]) -> Bound:
     return bound
 
 
-@dataclass(frozen=True)
-class Estimate:
+class Estimate(Record):
     """A lower bound on the broadcasts left: the largest bound over all groups of mazes."""
 
     groups: tuple[tuple[int, ...], ...]
@@ -82,4 +81,4 @@ def estimate_for(mazes: tuple[Maze, ...]) -> Estimate:
     size = min(GROUP_SIZE, len(mazes))
     groups = tuple(itertools.combinations(range(len(mazes)), size))
     bounds = tuple(_bound_of_group(mazes, group) for group in groups)
-    return Estimate(groups, bounds)
+    return Estimate(groups=groups, bounds=bounds)

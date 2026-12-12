@@ -14,17 +14,16 @@ import shutil
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 
 from config.settings import project_root, repo_relative, settings
+from lib.records import Record
 from tools.day_files import day_dir
 from tools.process import Expired, git, run_in_folder_with
 from tools.runtime import python_executable
 
 
-@dataclass(frozen=True)
-class GateRun:
+class GateRun(Record):
     """One run of the whole gate: green or not, and the tail of its output."""
 
     green: bool

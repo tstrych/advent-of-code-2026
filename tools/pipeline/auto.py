@@ -47,7 +47,7 @@ def accepted_parts(day: int, mode: ledger.RunMode) -> dict[Part, ledger.SolvedEa
         return {}
     recorded = load_answers(day).get(settings().paths.input_file, {})
     earlier = {Part.from_text(key): str(answer) for key, answer in recorded.items()}
-    return {part: ledger.SolvedEarlier(answer) for part, answer in earlier.items()}
+    return {part: ledger.SolvedEarlier(answer=answer) for part, answer in earlier.items()}
 
 
 def solve_day(
@@ -78,7 +78,13 @@ def run_day(day: int, pipeline: PipelineSettings, mode: ledger.RunMode, agents: 
     suite = suite_for(day, pipeline, outcomes, mode, agents.suite)
     review = review_for(day, pipeline, suite, mode, agents.review)
     report = DayReport(
-        day, outcomes, pipeline, mode, suite=suite, review=review, tokens=day_tokens(outcomes, suite, review)
+        day=day,
+        outcomes=outcomes,
+        pipeline=pipeline,
+        mode=mode,
+        suite=suite,
+        review=review,
+        tokens=day_tokens(outcomes, suite, review),
     )
     record_usage(report)
     published = report.publish()

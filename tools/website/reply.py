@@ -35,9 +35,9 @@ def verdict(html: str) -> Outcome:
     """Classify the website's reply page: rate limited (with the wait), first ReplyMarker in <article>, else wrong."""
     reply = _reply_text(html)
     if "answer too recently" in reply:
-        return Outcome(Verdict.RATE_LIMITED, _wait_time(reply))
+        return Outcome(verdict=Verdict.RATE_LIMITED, detail=_wait_time(reply))
     found = next((Verdict[marker.name] for marker in ReplyMarker if marker in reply), Verdict.WRONG)
-    return Outcome(found)
+    return Outcome(verdict=found)
 
 
 class WebsiteUnreachableError(Exception):
@@ -55,5 +55,5 @@ def settled(day_page: str, part: int, answer: str) -> Outcome:
     """An "already solved" reply judged by the day page: right when `answer` is the part's accepted one, else wrong."""
     accepted = day_page_answers(day_page)
     if len(accepted) >= part and accepted[part - 1] == answer:
-        return Outcome(Verdict.RIGHT, "accepted earlier, confirmed on the day page")
-    return Outcome(Verdict.WRONG, "not the answer the day page shows as accepted")
+        return Outcome(verdict=Verdict.RIGHT, detail="accepted earlier, confirmed on the day page")
+    return Outcome(verdict=Verdict.WRONG, detail="not the answer the day page shows as accepted")

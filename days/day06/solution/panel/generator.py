@@ -95,7 +95,7 @@ def random_move(rng: random.Random) -> Move:
     """A random orientation and translation."""
     across = rng.randint(-MAX_SHIFT, MAX_SHIFT)
     along = rng.randint(-MAX_SHIFT, MAX_SHIFT)
-    return Move(rng.choice(orientations()), (across, along))
+    return Move(orientation=rng.choice(orientations()), shift=(across, along))
 
 
 def anchor_lines(rng: random.Random, labels: list[Light], side: int) -> list[str]:

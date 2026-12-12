@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 
 import pytest
 
 from config.settings import settings
+from lib.records import Record
 from tools.pipeline.accounting.usage import ModelUsage
 from tools.pipeline.headless import ClaudeRun, NewSession, Resume, claude, claude_command, continued
 from tools.process import Completed, Expired
@@ -40,8 +40,7 @@ def cli_reply() -> dict[str, object]:
     }
 
 
-@dataclass(frozen=True)
-class Finished:
+class Finished(Record):
     """A stand-in for run_in_root_within whose command ends with exit status 0 and this output."""
 
     stdout: str
@@ -49,12 +48,12 @@ class Finished:
 
     def __call__(self, command: Sequence[str], _timeout_s: float) -> Completed:
         """The command, run to its end."""
-        return Completed(tuple(command), 0, self.stdout, self.stderr)
+        return Completed(command=tuple(command), status=0, stdout=self.stdout, stderr=self.stderr)
 
 
 def claude_expired(command: Sequence[str], timeout_s: float) -> Expired:
     """A stand-in for run_in_root_within whose command hits its time limit."""
-    return Expired(tuple(command), timeout_s)
+    return Expired(command=tuple(command), timeout_s=timeout_s)
 
 
 def run_claude(monkeypatch: pytest.MonkeyPatch, runner: Runner) -> ClaudeRun:
@@ -65,10 +64,10 @@ def run_claude(monkeypatch: pytest.MonkeyPatch, runner: Runner) -> ClaudeRun:
 
 def test_cli_json_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
     """Reply (stripped), cost, session, turns and per-model tokens come from the CLI's JSON object."""
-    run = run_claude(monkeypatch, Finished(json.dumps(cli_reply())))
+    run = run_claude(monkeypatch, Finished(stdout=json.dumps(cli_reply())))
     expected_tokens = {MODEL: ModelUsage(output_tokens=OUTPUT_TOKENS, cost_usd=COST)}
     expected = ClaudeRun(
-        reply="implemented", cost_usd=COST, session=Resume(SESSION_ID), turns=TURNS, tokens=expected_tokens
+        reply="implemented", cost_usd=COST, session=Resume(session_id=SESSION_ID), turns=TURNS, tokens=expected_tokens
     )
     assert run == expected
     assert run.transcript_id == SESSION_ID
@@ -88,7 +87,7 @@ def test_non_json_output_keeps_the_error_tail(monkeypatch: pytest.MonkeyPatch) -
     tail_chars = settings().pipeline.claude_error_tail_chars
     padding = "x" * tail_chars
     stderr = f"{padding}Error: credit balance too low"
-    run = run_claude(monkeypatch, Finished("not json", stderr))
+    run = run_claude(monkeypatch, Finished(stdout="not json", stderr=stderr))
     assert run.is_error
     assert run.reply.endswith("credit balance too low")
     assert len(run.reply) == tail_chars
@@ -96,7 +95,7 @@ def test_non_json_output_keeps_the_error_tail(monkeypatch: pytest.MonkeyPatch) -
 
 def test_json_that_is_no_object_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """A JSON array on stdout (and nothing on stderr) is a failed run quoting stdout."""
-    run = run_claude(monkeypatch, Finished("[1, 2]"))
+    run = run_claude(monkeypatch, Finished(stdout="[1, 2]"))
     assert run == ClaudeRun(reply="[1, 2]", is_error=True)
 
 
@@ -121,7 +120,7 @@ def test_command_resumes_only_a_known_session() -> None:
     """--resume is added for a Resume session and absent for a new one; model and budget are always set."""
     pipeline = settings().pipeline
     fresh = claude_command("/day 3", NewSession(), MODEL, pipeline)
-    resumed = claude_command("/day 3", Resume(SESSION_ID), MODEL, pipeline)
+    resumed = claude_command("/day 3", Resume(session_id=SESSION_ID), MODEL, pipeline)
     assert "--resume" not in fresh
     assert resumed[-2:] == ["--resume", SESSION_ID]
     assert fresh[fresh.index("--model") + 1] == MODEL
@@ -131,6 +130,6 @@ def test_command_resumes_only_a_known_session() -> None:
 
 def test_continued_keeps_the_last_known_session() -> None:
     """A run that left no session does not lose the conversation to resume."""
-    previous = Resume(SESSION_ID)
+    previous = Resume(session_id=SESSION_ID)
     assert continued(previous, NewSession()) == previous
-    assert continued(previous, Resume("newer")) == Resume("newer")
+    assert continued(previous, Resume(session_id="newer")) == Resume(session_id="newer")

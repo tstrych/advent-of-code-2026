@@ -2,7 +2,6 @@
 
 import random
 import string
-from dataclasses import dataclass
 
 from days.day08.solution.constants import (
     GEN_ALPHABET,
@@ -15,10 +14,10 @@ from days.day08.solution.constants import (
     START_LABEL,
 )
 from lib.parsing import lines
+from lib.records import Record
 
 
-@dataclass(frozen=True)
-class PasswordSpec:
+class PasswordSpec(Record):
     """Seed letters, 1-based start and size of the password."""
 
     seed: str
