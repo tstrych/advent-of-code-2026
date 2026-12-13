@@ -4,6 +4,38 @@ Each [Advent of Code](https://adventofcode.com) 2026 puzzle is solved here by Cl
 implements**, and a strict gate (lint, types, tests, mutation testing, an AI review) decides what may be published.
 Every night a scheduled run solves the newest puzzle on its own; you can also solve a day interactively.
 
+## Why this repo exists
+
+What it sets out to do:
+
+- **Solve hard tasks**, not only easy ones: a plan written by a stronger model, an implementation by a cheaper one,
+  and escape routes (cycles, intervals, solvers) for puzzles a naive loop cannot finish.
+- **Deliver on its own**: the nightly run solves, tests, reviews and opens the pull request, which merges itself once
+  the gate and the AI review are clean.
+- **Test until the code is hard to break**: eleven kinds of tests, runtime type checks, a coverage floor and mutation
+  testing, so a passing day means more than "the answer was right once".
+- **Lean on well-maintained libraries** (pydantic, whenever, hypothesis, tach, wemake, ruff, mypy) instead of
+  home-made code, for better quality and readability.
+- **Use every day to improve the pipeline**: each new puzzle tests the tooling again and shows the quality it
+  produces, so a weakness found on one day becomes a rule or a check for the next.
+- **Make the rules executable**: what [`CLAUDE.md`](CLAUDE.md) asks for, the gate checks (custom rules such as
+  NAME002 or TESTHOME001), so an agent cannot skip a rule it forgot.
+- **Show what quality costs**: every run records its spend per day and per role, and each day's pull request title
+  carries it.
+
+What it does not solve:
+
+- **Finding and reusing what exists, as the code grows.** In larger, more connected services, agents get worse at
+  using the methods already there and at choosing the right place for new code.
+- **Quality drifting down in big repositories over time.** This repo is large, but its daily tasks are not
+  connected, so it shows little of the decay a long-lived product suffers.
+- **Tests that share the code's blind spots.** The same family of models writes the code and its tests; mutation
+  testing and a separate review narrow the gap but do not close it.
+- **A puzzle has an oracle; real work rarely does.** Advent of Code says whether an answer is right, which makes
+  "solved" far easier to verify here than in a service.
+- **Strict limits shape the code too.** An agent can satisfy a size or complexity limit by splitting code where it
+  should be redesigned; the AI review catches some of this, not all.
+
 ## Start here
 
 Python is a uv project pinned to 3.15: run `uv sync` once, then every command runs through `uv run`.
