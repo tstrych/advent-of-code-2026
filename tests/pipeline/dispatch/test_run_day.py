@@ -77,6 +77,17 @@ def test_stuck_part_stops_the_day(outbox: DayOutbox, github_spy: GitHubSpy) -> N
     assert any(STUCK_REASON in line for line in outbox.journal)
 
 
+def test_last_day_leaves_closing_star(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
+    """The last day has no part 2 puzzle: part 1 is solved, tested and published; the e-mail says to claim it."""
+    parts = PartScript()
+    agents = green_day_agents(passing_advent_of_code_test(), parts)
+    report = auto.run_day(settings().website.last_day, settings().pipeline, RunMode.SUBMIT, agents)
+    assert (parts.solved, report.stuck_parts) == ([Part.ONE], {})
+    assert github_spy.pushed == [report.subject()]
+    assert "solved ⭐ (" in report.subject()
+    assert settings().pipeline.closing_star_note in outbox.mails[0][1]
+
+
 def test_dry_run_solves_part_one_only(outbox: DayOutbox, github_spy: GitHubSpy) -> None:
     """A dry run tries part 1, runs no tests, publishes nothing and still e-mails."""
     parts = PartScript()

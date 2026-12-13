@@ -58,8 +58,9 @@ def solve_day(
     On a submit run, parts Advent of Code already accepted are skipped; a re-run's whole point is to solve them again.
     """
     accepted = accepted_parts(day, mode).items()
-    outcomes: dict[Part, ledger.PartOutcome] = {part: earlier for part, earlier in accepted if part in mode.parts}
-    for part in mode.parts:
+    parts = mode.parts_of(day)
+    outcomes: dict[Part, ledger.PartOutcome] = {part: earlier for part, earlier in accepted if part in parts}
+    for part in parts:
         if part in outcomes:
             continue
         outcome = agents.solve_part(day, part, pipeline, mode)

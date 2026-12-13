@@ -12,6 +12,7 @@ from enum import Enum
 from pydantic import Field
 from whenever import Instant
 
+from config.settings import settings
 from lib.records import MutableRecord, Record
 from tools.answers import Part
 from tools.pipeline.accounting import usage
@@ -40,6 +41,12 @@ class RunMode(Enum):
     def parts(self) -> tuple[Part, ...]:
         """The parts to solve: a dry run stops after part 1, whose answer it cannot submit to unlock part 2."""
         return (Part.ONE,) if self is RunMode.DRY else tuple(Part)
+
+    def parts_of(self, day: int) -> tuple[Part, ...]:
+        """The parts to solve on `day`: the event's last day has no part 2 puzzle, only the site's closing star."""
+        if day == settings().website.last_day:
+            return tuple(part for part in self.parts if part is Part.ONE)
+        return self.parts
 
 
 class Seconds(Record):

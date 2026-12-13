@@ -53,6 +53,18 @@ def solved_rounds(outcomes: dict[Part, PartOutcome]) -> str:
     return ", ".join(labels)
 
 
+def solved_status(mode: RunMode, outcomes: dict[Part, PartOutcome]) -> str:
+    """Like "solved ⭐⭐ (p1 round 1, p2 round 3)": a re-run says it was only verified; one star per part."""
+    rerun = mode is RunMode.RERUN
+    verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
+    return f"{verb} {'⭐' * len(outcomes)} ({solved_rounds(outcomes)})"
+
+
+def leaves_closing_star(day: int, mode: RunMode) -> bool:
+    """True when part 2 was left out because the day's second star is the event's closing one."""
+    return mode is not RunMode.DRY and Part.TWO not in mode.parts_of(day)
+
+
 def runtime_text(outcome: PartOutcome) -> str:
     """The solution's real-input runtime, or "n/a" when it was not measured in this run."""
     if isinstance(outcome, SolvedEarlier) or not isinstance(outcome.runtime, Seconds):
@@ -101,20 +113,20 @@ class DayReport(Record):
         if stuck:
             failed = next(iter(stuck))
             return f"{self._failure_subject(failed, stuck[failed])} · {cost_tag}"
-        rounds = solved_rounds(self.outcomes)
         if self.mode is RunMode.DRY:
-            return f"Advent of Code day {self.day}: dry run OK ({rounds}) · {cost_tag}"
-        rerun = self.mode is RunMode.RERUN
-        verb = "re-solved (verified against accepted answers, not submitted)" if rerun else "solved"
+            return f"Advent of Code day {self.day}: dry run OK ({solved_rounds(self.outcomes)}) · {cost_tag}"
         phase_tags = (*suite_subject_tags(self.suite), *review_subject_tags(self.review))
         tags = " · ".join((*phase_tags, cost_tag))
-        return f"Advent of Code {settings().website.year} day {self.day}: {verb} ⭐⭐ ({rounds}) · {tags}"
+        status = solved_status(self.mode, self.outcomes)
+        return f"Advent of Code {settings().website.year} day {self.day}: {status} · {tags}"
 
     def body(self) -> str:
         """Per part: status + round, reason, history, cost; then resume hint, total cost and models."""
         lines: list[str] = []
         for part, outcome in self.outcomes.items():
             lines.extend(self._part_lines(part, outcome))
+        if leaves_closing_star(self.day, self.mode):
+            lines.append(f"{self.pipeline.closing_star_note}\n")
         stuck = self.stuck_parts
         if stuck:
             first_stuck = next(iter(stuck))

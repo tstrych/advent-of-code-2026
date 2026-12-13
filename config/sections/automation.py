@@ -50,6 +50,10 @@ class PipelineSettings(Section):
     review_denied_tools: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash")
     need_package_marker: str = "NEED PACKAGE:"
     package_request_prefix: str = "PACKAGE REQUEST: "
+    closing_star_note: str = (
+        "Part 2: the closing star. The event's last day has no part 2 puzzle: Advent of Code gives this star once "
+        "every other star is earned, so claim it on the site."
+    )
     vocabulary_heading: str = "## Vocabulary"
     vocabulary_entry_prefix: str = "- `"
     next_section: str = "\n## "
